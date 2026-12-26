@@ -12,6 +12,7 @@ import {
 	schema,
 	summary,
 } from "./domain";
+import { preview } from "./history";
 import { setup } from "./setup";
 export interface Store {
 	query(
@@ -28,12 +29,11 @@ export function api(
 	) => Promise<string | { uid: string; email: string }>,
 ) {
 	const app = new Hono();
-	app.use(
-		"*",
+	app.use("*", (c, next) =>
 		bodyLimit({
-			maxSize: 8192,
+			maxSize: c.req.query("import") === "history" ? 140000 : 8192,
 			onError: (c) => c.json({ error: "fields" }, 413),
-		}),
+		})(c, next),
 	);
 	app.all("/api/:tenant?/:branch?", async (c) => {
 		c.header("Cache-Control", "no-store");
@@ -107,6 +107,48 @@ export function api(
 					: {}),
 			});
 		if (c.req.method !== "POST") return c.json({ error: "denied" }, 405);
+		if (c.req.query("import") === "history") {
+			if (s.role !== "owner") return c.json({ error: "denied" }, 403);
+			const body = z
+				.strictObject({ csv: z.string() })
+				.safeParse(await c.req.json().catch(() => null));
+			if (!body.success) return c.json({ error: "fields" }, 400);
+			const now = new Date();
+			const { records, issues } = preview(
+				body.data.csv,
+				day(now),
+				state.events,
+			);
+			if (issues.length) return c.json({ error: "fields", issues }, 422);
+			const entries = records.map((command) => ({
+				id: crypto.randomUUID(),
+				command,
+			}));
+			// A single statement prevents partial imports. A concurrent append invalidates the preview.
+			const saved = await db.query(
+				`INSERT INTO journal(tenant,branch,seq,id,actor,time,payload)
+SELECT ?,?,?+j.key,json_extract(j.value,'$.id'),?,?,json_extract(j.value,'$.command')
+FROM json_each(?) j WHERE EXISTS (${membership} AND tenant=? AND branch=? AND role='owner' AND industry=?)
+AND (SELECT COALESCE(MAX(seq),0) FROM journal WHERE tenant=? AND branch=?)=?
+RETURNING seq`,
+				tenant,
+				branch,
+				rows.length + 1,
+				uid,
+				now.toISOString(),
+				JSON.stringify(entries),
+				uid,
+				tenant,
+				branch,
+				s.industry,
+				tenant,
+				branch,
+				rows.length,
+			);
+			return saved.length === records.length
+				? c.json({ imported: saved.length })
+				: c.json({ error: "retry" }, 409);
+		}
 		const parsed = z
 			.strictObject({ id: z.uuid(), command: schema })
 			.safeParse(await c.req.json().catch(() => null));

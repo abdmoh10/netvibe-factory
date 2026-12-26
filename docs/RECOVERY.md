@@ -22,6 +22,12 @@ The utility authenticates and decrypts the file, checks its schema and replays e
 
 ## Remaining before pilot
 
-- Preview CSV imports, show rejected rows and duplicate references, and support private original reports. Keep opening balances distinct from historical summaries.
+- Add private original report attachments and native workbook support. CSV preview and duplicate checks are available. Keep opening balances distinct from historical summaries.
 - Implement scheduled encrypted backups of all required server data to an independent destination, with retention, last successful backup, failure alerts and recovery drills. Decide retention and cost before provisioning anything.
-- Test device replacement, partial loss, corruption and branch-specific restore without exposing another tenant. Provide an owner-friendly restore preview and reconcile outstanding offline queues.
+- Test device replacement, partial loss, corruption and branch-specific restore without exposing another tenant. Add authorized recovery after read-only verification and reconcile outstanding offline queues.
+
+## Verification and bulk history
+
+The owner can decrypt a branch file locally and replay its journal without uploading the file or overwriting anything. A match compares ordered IDs, actors, timestamps and commands against the loaded journal. Refresh and finish syncing before comparing. The check covers neither unsynced devices nor independent server backups.
+
+CSV history preview accepts up to 100 rows and 65,536 input bytes. The server independently parses and validates the entire batch, checks branch ownership again at insertion and rejects stale journal positions. Each imported record is a normal archive event and survives encrypted export. A retry with duplicate references is rejected. Check history before trying again after a lost response.

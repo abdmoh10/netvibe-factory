@@ -50,3 +50,7 @@ Follow [the offline delivery plan](OFFLINE.md) during phase 7 and packaging. Reo
 ### Historical entry and recovery
 
 Owner-only historical records, month filtering, short text report import, manual encrypted branch downloads and isolated SQLite recovery are implemented in development. Local lint, TypeScript, 23 tests and both builds passed. Tests covered report import in a simulated form, access isolation, unchanged balances, failed decryption, refusal to overwrite and successful journal reconstruction. No live backups or remote restores were performed. See [recovery plan](RECOVERY.md) for automation, CSV, original attachments and recovery drills still needed. Continue phase 7 with those requirements and docs/OFFLINE.md.
+
+### Bulk history and backup checks
+
+Implemented bilingual owner CSV template, preview, issue list, explicit confirmation, all-or-nothing branch journal insertion and read-only local .nvf verification. Verified 26 automated tests, lint, typecheck, web and Worker builds. A 360 px Chromium run imported a report, downloaded the encrypted journal and reopened it for comparison. Synthetic local SQLite only. No real backup storage, device recovery, original attachments or direct Excel workbook support yet. Next prioritize automated backup preparation and isolated restore drills under docs/RECOVERY.md, plus the open phase 7 and offline milestones.

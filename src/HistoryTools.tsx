@@ -1,0 +1,250 @@
+import { useState } from "react";
+import type { Scope } from "./access";
+import { recover } from "./backup";
+import { historicalTypes, type State } from "./domain";
+import { preview, template, types } from "./history";
+import { request, type Session } from "./session";
+
+type Props = {
+	site: Scope;
+	user: Session;
+	events: State["events"];
+	today: string;
+	t: (en: string, am: string) => string;
+	w: (s: string) => string;
+	refresh: () => Promise<void>;
+	blocked: boolean;
+};
+export function HistoryTools({
+	site,
+	user,
+	events,
+	today,
+	t,
+	w,
+	refresh,
+	blocked,
+}: Props) {
+	const [csv, setCsv] = useState("");
+	const [msg, say] = useState("");
+	const [busy, wait] = useState(false);
+	const [check, result] = useState("");
+	const { records, issues } = csv
+		? preview(csv, today, events)
+		: { records: [], issues: [] };
+	const path = `/api/${encodeURIComponent(site.tenant)}/${encodeURIComponent(site.branch)}`;
+	const errors: Record<string, string> = {
+		format: t(
+			"Check column names, commas and quotes.",
+			"የዓምድ ስሞችንና ኮማዎችን ያረጋግጡ።",
+		),
+		limit: t(
+			"Use at most 100 records and 64 KB.",
+			"እስከ 100 መዝገቦችና 64 ኪባ ይጠቀሙ።",
+		),
+		amount: t(
+			"Use ETB with up to two decimal places.",
+			"የብር መጠን እስከ ሁለት አስርዮሽ ቦታ ያስገቡ።",
+		),
+	};
+	async function save() {
+		if (blocked || busy || issues.length || !records.length) return;
+		wait(true);
+		try {
+			const { imported } = await request<{ imported: number }>(
+				user,
+				`${path}?import=history`,
+				{ csv },
+			);
+			setCsv("");
+			say(`${t("Records saved", "የተመዘገቡ መረጃዎች")} · ${imported}`);
+			try {
+				await refresh();
+			} catch {
+				say(t("Saved. Refresh to see records.", "ተቀምጧል። ለማየት ያድሱ።"));
+			}
+		} catch {
+			say(
+				t(
+					"Refresh to check for duplicates before retrying.",
+					"ከመድገምዎ በፊት ያድሱና ድግግሞሽ ያረጋግጡ።",
+				),
+			);
+		} finally {
+			wait(false);
+		}
+	}
+	return (
+		<>
+			<details>
+				<summary>
+					{t("Import previous records (CSV)", "የቀድሞ መረጃዎች ያስገቡ (CSV)")}
+				</summary>
+				<p>
+					{t(
+						"Save your spreadsheet as CSV UTF-8. Use YYYY-MM-DD dates. Leave ETB blank if unknown. Stock and cash will stay unchanged.",
+						"ሠንጠረዡን በCSV UTF-8 ያስቀምጡ። ቀኑን YYYY-MM-DD ይጻፉ። መጠኑ ካልታወቀ ባዶ ይተዉ። ክምችትና ገንዘብ አይቀየሩም።",
+					)}
+				</p>
+				<a
+					download="factory-history.csv"
+					href={`data:text/csv;charset=utf-8,${encodeURIComponent(`\uFEFF${template}\r\n`)}`}
+				>
+					{t("Download blank template", "ባዶ ቅጽ ያውርዱ")}
+				</a>
+				<p>
+					{types.map((v, i) => `${v} = ${w(historicalTypes[i])}`).join(" · ")}
+				</p>
+				<label>
+					{t(
+						"Select CSV · 100 records, 64 KB maximum",
+						"CSV ይምረጡ · እስከ 100 መዝገቦች፣ 64 ኪባ",
+					)}
+					<input
+						type="file"
+						disabled={busy}
+						accept=".csv,text/csv"
+						onChange={async (e) => {
+							const file = e.currentTarget.files?.[0];
+							e.currentTarget.value = "";
+							if (!file) return;
+							setCsv("");
+							say("");
+							wait(true);
+							try {
+								if (file.size > 65536) return say(errors.limit);
+								const data = new TextDecoder("utf-8", { fatal: true }).decode(
+									await file.arrayBuffer(),
+								);
+								if (!data.trim()) return say(errors.format);
+								setCsv(data);
+							} catch {
+								say(errors.format);
+							} finally {
+								wait(false);
+							}
+						}}
+					/>
+				</label>
+				{issues.map((i) => (
+					<p role="alert" key={i.row}>
+						{t("Record", "መዝገብ")} {i.row} · {errors[i.reason] ?? w(i.reason)}
+					</p>
+				))}
+				{csv && (
+					<>
+						<p>
+							{t("Review before saving", "ከማስቀመጥዎ በፊት ያረጋግጡ")} ·{" "}
+							{site.location ?? site.branch} · {records.length}
+						</p>
+						<div style={{ maxHeight: 300, overflow: "auto" }}>
+							{records.map((c) => (
+								<article key={JSON.stringify([c.kind, c.documentRef])}>
+									{c.recordDate} · {w(c.kind)} · {c.documentRef}
+									<br />
+									{c.details}{" "}
+									{c.cents !== undefined && `${(c.cents / 100).toFixed(2)} ETB`}
+								</article>
+							))}
+						</div>
+						<button
+							type="button"
+							disabled={blocked || busy || !!issues.length || !records.length}
+							onClick={save}
+						>
+							{t("Confirm import", "ማስገባት ያረጋግጡ")}
+						</button>
+						<button
+							type="button"
+							disabled={busy}
+							onClick={() => {
+								setCsv("");
+								say("");
+							}}
+						>
+							{t("Cancel import", "ያቋርጡ")}
+						</button>
+					</>
+				)}
+				<p role="status">{msg}</p>
+			</details>
+			<details>
+				<summary>{t("Check a backup", "መጠባበቂያ ቅጂ ይፈትሹ")}</summary>
+				<p>
+					{t(
+						"Checks this branch’s file on this device. No data will be replaced.",
+						"የዚህን ቅርንጫፍ ቅጂ በዚህ መሣሪያ ይፈትሻል። መረጃ አይቀየርም።",
+					)}
+				</p>
+				<form
+					onChange={() => result("")}
+					onSubmit={async (e) => {
+						e.preventDefault();
+						const form = e.currentTarget;
+						const d = new FormData(form);
+						const file = d.get("copy");
+						if (!(file instanceof File)) return;
+						wait(true);
+						result("");
+						try {
+							const { doc, state } = await recover(
+								new Uint8Array(await file.arrayBuffer()),
+								String(d.get("secret")),
+							);
+							if (
+								doc.tenant !== site.tenant ||
+								doc.branch !== site.branch ||
+								doc.industry !== site.industry
+							)
+								throw Error();
+							const matches =
+								doc.events.length === events.length &&
+								doc.events.every(
+									(e, i) =>
+										e.id === events[i].id &&
+										e.time === events[i].time &&
+										e.actor === events[i].actor &&
+										JSON.stringify(e.command) ===
+											JSON.stringify(events[i].command),
+								);
+							form.reset();
+							result(
+								[
+									t("Readable backup", "ሊነበብ የሚችል ቅጂ"),
+									doc.created,
+									`${t("Records", "መዝገቦች")} ${doc.events.length}`,
+									`${t("Batches", "ምርቶች")} ${state.lots.length}`,
+									matches
+										? t("Matches the loaded journal.", "ከተጫነው መዝገብ ጋር ይዛመዳል።")
+										: t("Differs from the loaded journal.", "ከተጫነው መዝገብ ይለያል።"),
+								].join(" · "),
+							);
+						} catch {
+							result(
+								t(
+									"Check the file, password and branch.",
+									"ፋይሉን፣ የይለፍ ቃሉንና ቅርንጫፉን ያረጋግጡ።",
+								),
+							);
+						} finally {
+							wait(false);
+						}
+					}}
+				>
+					<label>
+						{t("Backup file", "የቅጂ ፋይል")}
+						<input required type="file" name="copy" accept=".nvf" />
+					</label>
+					<label>
+						{t("Backup password", "የቅጂ ይለፍ ቃል")}
+						<input type="password" required name="secret" autoComplete="off" />
+					</label>
+					<button disabled={busy} type="submit">
+						{t("Verify file", "ፋይል ያረጋግጡ")}
+					</button>
+					<p role="status">{check}</p>
+				</form>
+			</details>
+		</>
+	);
+}

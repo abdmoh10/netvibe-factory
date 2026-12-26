@@ -15,6 +15,7 @@ import {
 	schema,
 	type summary,
 } from "./domain";
+import { HistoryTools } from "./HistoryTools";
 import { queue } from "./queue";
 import { reservedLots } from "./reservations";
 import type { Session } from "./session";
@@ -831,14 +832,27 @@ export function Workspace({
 						</details>
 					)}
 					{view.events && site.role === "owner" && (
-						<BackupPanel
-							site={site}
-							user={user}
-							events={view.events}
-							t={t}
-							w={w}
-							pending={pending.length > 0}
-						/>
+						<>
+							{" "}
+							<HistoryTools
+								site={site}
+								user={user}
+								t={t}
+								w={w}
+								events={view.events}
+								today={view.today}
+								blocked={busy || pending.length > 0}
+								refresh={async () => show(await q.read())}
+							/>
+							<BackupPanel
+								site={site}
+								user={user}
+								events={view.events}
+								t={t}
+								w={w}
+								pending={pending.length > 0}
+							/>
+						</>
 					)}
 					{view.events && (
 						<details>

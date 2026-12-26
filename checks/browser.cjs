@@ -132,6 +132,36 @@ const { chromium: engine } = require("playwright-core");
 				await p.getByText("Retry sync").waitFor({ state: "detached" });
 				await p.getByText("4 pieces", { exact: false }).first().waitFor();
 				await check("two disconnected sales reconciled");
+				await details("Import previous records");
+				const upload = p.locator('input[accept*=".csv"]');
+				const csv =
+					"date,type,reference,details,etb\n2024-04-01,report,APR-24,April records,100.25";
+				await upload.setInputFiles({
+					name: "history.csv",
+					mimeType: "text/csv",
+					buffer: Buffer.from(csv),
+				});
+				await p.getByText("Review before saving", { exact: false }).waitFor();
+				await click("Confirm import");
+				await p.getByText("Records saved", { exact: false }).waitFor();
+				await details("Previous records and reports");
+				await p.getByText("APR-24", { exact: true }).first().waitFor();
+				await check("CSV preview and save");
+				await details("Back up this branch");
+				const password = "synthetic mobile test only";
+				await input("password", password);
+				await input("repeat", password);
+				const download = p.waitForEvent("download");
+				await click("Download encrypted backup");
+				const file = await download;
+				await details("Check a backup");
+				await p.locator("input[name=copy]").setInputFiles(await file.path());
+				await input("secret", password);
+				await click("Verify file");
+				await p
+					.getByText("Matches the loaded journal.", { exact: false })
+					.waitFor();
+				await check("encrypted download and local verification");
 			} catch (e) {
 				console.log((await p.locator("body").innerText()).slice(0, 750));
 				throw e;

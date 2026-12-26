@@ -69,3 +69,16 @@ The [offline delivery plan](docs/OFFLINE.md) covers Windows desktop (.exe), Andr
 As Owner, select Add past record. Choose an original Gregorian date, type and unique reference. Enter details or load a short UTF-8 .txt summary, review it and save. Optionally record the amount in ETB. Find records by month under Previous records and reports. These entries leave live inventory and financial totals unchanged.
 
 After syncing, open Back up this branch and download an encrypted .nvf file. Store it separately from the device and keep the password somewhere safe. Repeat for each branch. See [backup coverage and recovery](docs/RECOVERY.md) before relying on it.
+
+### Import records from a spreadsheet
+
+In the owner's branch, open **Import previous records (CSV)** and download the blank template. Save the spreadsheet as a comma-separated UTF-8 CSV file. Use the exact five columns below.
+
+| date | type | reference | details | etb |
+| --- | --- | --- | --- | --- |
+| 2024-06-01 | sale | INV-001 | Bread delivery | 250.50 |
+| 2024-06-30 | report | JUN-24 | June production summary | |
+
+Use Gregorian dates and one of sale, purchase, production, expense, stock or report. Leave missing amounts blank. Limit each file to 100 records and 64 KiB. Preview the selected branch and rows, fix any errors in the spreadsheet and select the file again. Confirm only when ready. Imports require a connection and do not change live stock or cash.
+
+Use **Check a backup** to verify a downloaded .nvf file against the loaded branch. Refresh first for the latest records. Verification happens on the device and replaces nothing.
