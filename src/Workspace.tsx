@@ -90,6 +90,7 @@ export function Workspace({
 			.sort((a, b) => a.expiry.localeCompare(b.expiry));
 	const shortage = plan.some((i) => !available(i).length);
 	const syncing = useRef(false);
+	const resumeOnLoad = useRef(false);
 	const [locked, lock] = useState(false);
 	const [busy, wait] = useState(false);
 	const [pending, update] = useState<Awaited<ReturnType<typeof q.list>>>([]);
@@ -101,6 +102,7 @@ export function Workspace({
 		])
 			.then(([v, p]) => {
 				if (live) {
+					resumeOnLoad.current = p.length > 0;
 					show(v);
 					update(p);
 				}
@@ -117,7 +119,15 @@ export function Workspace({
 	}, [q, device]);
 	useEffect(() => {
 		const reconnect = async () => {
-			if (device || syncing.current || !pending.length) return;
+			if (
+				device ||
+				locked ||
+				syncing.current ||
+				!pending.length ||
+				document.hidden ||
+				!navigator.onLine
+			)
+				return;
 			syncing.current = true;
 			wait(true);
 			try {
@@ -131,9 +141,17 @@ export function Workspace({
 				wait(false);
 			}
 		};
+		if (resumeOnLoad.current) {
+			resumeOnLoad.current = false;
+			void reconnect();
+		}
 		window.addEventListener("online", reconnect);
-		return () => window.removeEventListener("online", reconnect);
-	}, [pending, q, device]);
+		document.addEventListener("visibilitychange", reconnect);
+		return () => {
+			window.removeEventListener("online", reconnect);
+			document.removeEventListener("visibilitychange", reconnect);
+		};
+	}, [pending, q, device, locked]);
 	async function save(data?: FormData) {
 		if (syncing.current) return;
 		syncing.current = true;

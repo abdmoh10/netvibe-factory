@@ -50,7 +50,7 @@ Use a newly registered practice factory. Under Subscriptions select the sample p
 
 ### Interrupted sales and mobile checks
 
-After online sign-in the open sales screen accepts multiple disconnected sales. Queued deductions appear immediately. Financial totals are confirmed by the server. Reconnection retries entries in order with stable IDs. Resolve a rejected entry before later ones can sync. Do not clear site storage while records are pending. Use a dedicated device profile for synthetic data. Use the separate device setup below for offline restarts.
+After online sign-in the open sales screen accepts multiple disconnected sales. Queued deductions appear immediately. Financial totals are confirmed by the server. The signed-in workspace retries entries in order with stable IDs when you reconnect, return to the app or reopen the same workspace online. Resolve a rejected entry before later ones can sync. Do not clear site storage while records are pending. Use a dedicated device profile for synthetic data. Use the separate device setup below for offline restarts.
 
 With a compatible local Chromium executable set CHROME_BIN to its path, then run `npm run test:browser`. The optional mobile test starts an isolated local server on port 5187 and stops it on exit. The regular CI checks run without a browser.
 

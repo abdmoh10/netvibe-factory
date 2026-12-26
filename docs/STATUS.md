@@ -114,3 +114,7 @@ Owners can attach one PDF, JPEG or PNG up to 64 KiB to a manual historical recor
 The bilingual sign-in screen now explains Home Screen setup. New service workers validate each cached file before activation. Local 320px Chromium checks rejected a mismatched update and rotated the shell version with unchanged app assets. With the server stopped, reopening required unlock and retained one pending sale and six remaining units. Lint, typecheck, 46 tests, build, snapshot drill and mobile browser checks passed locally.
 
 Next verify actual Home Screen installation, device restart, update and sync on iOS. Android APK and Windows installer packaging and device verification remain open. Independent backup retention and external alert delivery still need verification.
+
+### Resuming interrupted sales
+
+The signed-in retry queue now resumes on workspace load and return to the foreground as well as reconnect. A mobile Chromium test queued two synthetic sales of three units each, interrupted writes on reconnect and simulated foreground return, checked the same operation ID and signed in again. The queue cleared and four of ten units remained. This covers browser retries only. Physical iOS suspension, installed app upgrades, Android and Windows remain unverified. Next check device-specific startup and the authenticated offline copy renewal flow.

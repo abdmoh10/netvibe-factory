@@ -1,3 +1,4 @@
+const assert = require("node:assert/strict");
 const { spawn } = require("node:child_process");
 
 const { chromium: engine } = require("playwright-core");
@@ -128,7 +129,42 @@ const { chromium: engine } = require("playwright-core");
 					await p.getByText(customer, { exact: false }).first().waitFor();
 				}
 				await p.getByText("4 pieces", { exact: false }).first().waitFor();
-				await p.context().setOffline(false);
+				// Simulate a reachable network with an unavailable write endpoint.
+				const attempts = [];
+				const blockWrites = async (route) => {
+					const req = route.request();
+					if (req.method() !== "POST") return route.continue();
+					attempts.push(req.postDataJSON().id);
+					await route.abort();
+				};
+				await p.route("**/api/**", blockWrites);
+				const waitForRetry = async (trigger) => {
+					const failed = p.waitForEvent(
+						"requestfailed",
+						(req) => req.method() === "POST",
+					);
+					await trigger();
+					await failed;
+					await p
+						.locator("button:enabled")
+						.filter({ hasText: "Retry sync" })
+						.waitFor();
+				};
+				await waitForRetry(() => p.context().setOffline(false));
+				await waitForRetry(() =>
+					p.evaluate(() =>
+						document.dispatchEvent(new Event("visibilitychange")),
+					),
+				);
+				assert.equal(attempts.length, 2);
+				assert(attempts[0] && attempts[0] === attempts[1]);
+				await p.unroute("**/api/**", blockWrites);
+				await p.reload();
+				await login("owner");
+				await p
+					.getByRole("button", { name: "Refresh", exact: true })
+					.first()
+					.waitFor();
 				await p.getByText("Retry sync").waitFor({ state: "detached" });
 				await p.getByText("4 pieces", { exact: false }).first().waitFor();
 				await check("two disconnected sales reconciled");
@@ -153,13 +189,11 @@ const { chromium: engine } = require("playwright-core");
 				await input("documentRef", "MAY-24");
 				await p.locator("textarea[name=details]").fill("May sample");
 				const image = require("node:fs").readFileSync("dist/factory-180.png");
-				await p
-					.locator("input[name=attachment]")
-					.setInputFiles({
-						name: "sample.png",
-						mimeType: "image/png",
-						buffer: image,
-					});
+				await p.locator("input[name=attachment]").setInputFiles({
+					name: "sample.png",
+					mimeType: "image/png",
+					buffer: image,
+				});
 				await click("Save");
 				const originalDownload = p.waitForEvent("download");
 				await p.getByRole("button", { name: /Download original/ }).click();
