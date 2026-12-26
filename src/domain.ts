@@ -1,0 +1,79 @@
+import {z} from 'zod'
+import {allowed,type Scope} from './access'
+import {bakery} from './industries/bakery'
+import {mill} from './industries/mill'
+import {dairy} from './industries/dairy'
+export const recipes={bakery,mill,dairy}
+const label=z.string().trim().min(1).max(80)
+const qty=z.int().positive().max(1e9)
+const lot={lot:label}
+const intake={...lot,qty,expiry:z.iso.date()}
+const amount={cents:qty}
+export const schema=z.discriminatedUnion('action',[
+ z.strictObject({action:z.literal('receive'),...intake,supplier:label,...amount}),
+ z.strictObject({action:z.literal('make'),...intake,source:label,used:qty,bran:qty.optional(),record:label.optional()}),
+ z.strictObject({action:z.literal('release'),...lot,record:label}),
+ z.strictObject({action:z.literal('reject'),...lot,record:label}),
+ z.strictObject({action:z.literal('sell'),...lot,qty,...amount,customer:label}),
+ z.strictObject({action:z.literal('expense'),...amount,note:label}),
+ z.strictObject({action:z.literal('payment'),...amount,reference:label,method:z.enum(['bank','telebirr'])})
+])
+export type Command=z.infer<typeof schema>
+export type Lot={lot:string,item:string,unit:string,qty:number,expiry:string,raw:boolean,status:'hold'|'released'|'rejected',source?:string,supplier?:string,check?:string}
+type Entry={id:string,actor:string,time:string,command:Command}
+export type State={lots:Lot[],events:Entry[]}
+export function day(date:Date){return new Date(date.getTime()+10800000).toISOString().slice(0,10)}
+export function apply(s:Scope,state:State,e:Entry){
+ const c=schema.parse(e.command)
+ if(!allowed(s,c.action))throw Error('denied')
+ const today=day(new Date(e.time))
+ const r=recipes[s.industry]
+ const get=(id:string)=>state.lots.find(l=>l.lot===id)
+ function take(id:string,n:number,raw:boolean){
+ const l=get(id)
+ if(!l||l.raw!==raw||l.status!=='released'||l.expiry<=today||l.qty<n)throw Error('stock')
+ l.qty-=n
+ }
+ switch(c.action){
+ case 'receive':case 'make':{
+ if(c.expiry<=today)throw Error('expiry')
+ if(get(c.lot)||('secondary' in r&&get(c.lot+'-B')))throw Error('duplicate')
+ const base={lot:c.lot,qty:c.qty,expiry:c.expiry,status:'hold' as const}
+ if(c.action==='receive'){
+ state.lots.push({...base,item:r.input,unit:r.unit,raw:true,supplier:c.supplier})
+ break
+ }
+ if(('requiresRecord' in r)!==Boolean(c.record)||('secondary' in r)!==Boolean(c.bran))throw Error('fields')
+ if(r.unit===r.output&&c.qty+(c.bran??0)>c.used)throw Error('yield')
+ if(r.output==='pcs'&&c.qty%1000)throw Error('whole')
+ if(c.bran&&c.lot.length>78)throw Error('fields')
+ take(c.source,c.used,true)
+ state.lots.push({...base,item:r.product,unit:r.output,raw:false,source:c.source})
+ if('secondary' in r&&c.bran)state.lots.push({...base,item:r.secondary,lot:c.lot+'-B',qty:c.bran,unit:r.output,raw:false,source:c.source})
+ break
+ }
+ case 'release':case 'reject':{
+ const l=get(c.lot)
+ if(!l||l.status==='rejected'||(c.action==='release'&&(l.status!=='hold'||l.expiry<=today)))throw Error('stock')
+ l.status=c.action==='release'?'released':'rejected'
+ l.check=c.record
+ if(c.action==='reject')for(const child of state.lots)if(child.source===c.lot)child.status='rejected'
+ break
+ }
+ case 'sell':
+ if(get(c.lot)?.unit==='pcs'&&c.qty%1000)throw Error('whole')
+ take(c.lot,c.qty,false)
+ break
+ case 'payment':
+ if(state.events.some(({command:p})=>p.action==='payment'&&p.reference===c.reference))throw Error('duplicate')
+ }
+ state.events.push(e)
+}
+export function summary(state:State){
+ let sales=0,costs=0
+ for(const {command:c} of state.events){
+ if(c.action==='sell')sales+=c.cents
+ if(c.action==='receive'||c.action==='expense')costs+=c.cents
+ }
+ return {sales,costs,net:sales-costs}
+}
