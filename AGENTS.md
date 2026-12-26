@@ -1,0 +1,9 @@
+# NetVibeFactory — agent instructions
+
+- Work exclusively in abdmoh10/netvibe-factory. NetVibePos is read-only reference material; never change its code, deployments, databases, credentials or settings.
+- Simplicity first: role-based screens, plain language, mobile-first, minimal required fields, automatic calculations, clear validation, English and Amharic throughout. Test workflows with realistic novice users.
+- Independent multi-tenant manufacturing SaaS: bakery, flour milling (flour and bran), pasteurized dairy. Separate industry modules, tenant-scoped configuration and server-side authorization on every data operation; branch scoping and cross-tenant regression tests. No cross-tenant customization leakage.
+- Proposed stack: React/Vite/TypeScript, Hono on Cloudflare Workers, separate D1, separate Firebase Auth project, Dexie offline queues. Do not introduce Firestore unless justified. Web first, Android and Windows later. Ethiopian/Gregorian calendars, ETB, configurable units. Manual subscription payments.
+- Work in small tested phases. First establish architecture, local development, accessible UI shell, domain types, test/CI foundation and security boundaries. Then implement shared inventory and production engine, bakery, flour, dairy, finance and offline workflows. Food quality and traceability are mandatory before pilot.
+- Use feature branches and pull requests for implementation. Run lint/typecheck/tests/build and document failures honestly. Never force-push, deploy production, apply remote migrations or create billable resources without explicit approval. Use separate staging resources and synthetic data. Never commit secrets.
+- Keep README and docs/STATUS.md current with completed work, evidence, blockers and next task. Prefer simple maintainable solutions and free quotas; no AI Studio dependency. Do not claim untested functionality works.
