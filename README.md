@@ -50,7 +50,7 @@ Use a newly registered practice factory. Under Subscriptions select the sample p
 
 ### Interrupted sales and mobile checks
 
-After online sign-in the open sales screen accepts multiple disconnected sales. Queued deductions appear immediately. Financial totals are confirmed by the server. Reconnection retries entries in order with stable IDs. Resolve a rejected entry before later ones can sync. Do not clear site storage while records are pending. Use a dedicated device profile for synthetic data. Fresh offline startup is not supported.
+After online sign-in the open sales screen accepts multiple disconnected sales. Queued deductions appear immediately. Financial totals are confirmed by the server. Reconnection retries entries in order with stable IDs. Resolve a rejected entry before later ones can sync. Do not clear site storage while records are pending. Use a dedicated device profile for synthetic data. Opening private branch data after a fresh start still requires a connection.
 
 With a compatible local Chromium executable set CHROME_BIN to its path, then run `npm run test:browser`. The optional mobile test starts an isolated local server on port 5187 and stops it on exit. The regular CI checks run without a browser.
 
@@ -86,3 +86,7 @@ Use **Check a backup** to verify a downloaded .nvf file against the loaded branc
 ### Server recovery drill
 
 Run `npm run build` and `npm run test:snapshot` with Node 24. This starts a local Cloudflare emulator with synthetic D1 and R2 data, invokes the scheduled backup handler and tests recovery into an isolated SQLite file. The drill also runs in PR checks. It does not schedule or upload a live backup. See [server recovery](docs/RECOVERY.md#server-snapshots) for coverage, prerequisites and limits.
+
+### Test disconnected startup
+
+After building, use the same Chromium configuration as the mobile checks and run `npm run test:offline`. This serves the production build locally, verifies cache contents, closes the page, stops the server and opens a fresh page offline. See [offline milestones](docs/OFFLINE.md) for limits. The public interface can reopen without a connection. Accessing a private branch after restart still needs sign-in online.

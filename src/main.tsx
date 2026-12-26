@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { grants, type Scope } from "./access";
 import { BillingPanel } from "./BillingPanel";
@@ -14,6 +14,42 @@ function App() {
 	const [am, set] = useState(localStorage.lang === "am");
 	const t: T = (en, et) => (am ? et : en);
 	const w = (name: string) => words[name]?.[am ? 1 : 0] ?? name;
+	const [offline, setOffline] = useState(false);
+	const [cacheError, setCacheError] = useState(false);
+	useEffect(() => {
+		if (!import.meta.env.PROD) return;
+		let active = true;
+		const status = () => {
+			setOffline(!navigator.onLine);
+			if (!navigator.onLine) return;
+			if (!("serviceWorker" in navigator)) {
+				setCacheError(true);
+				return;
+			}
+			navigator.serviceWorker
+				.register("/sw.js", { updateViaCache: "none" })
+				.then((registration) => {
+					if (!active) return;
+					setCacheError(false);
+					const worker = registration.installing;
+					worker?.addEventListener("statechange", () => {
+						if (active && worker.state === "redundant" && !registration.active)
+							setCacheError(true);
+					});
+				})
+				.catch(() => {
+					if (active) setCacheError(true);
+				});
+		};
+		status();
+		window.addEventListener("online", status);
+		window.addEventListener("offline", status);
+		return () => {
+			active = false;
+			window.removeEventListener("online", status);
+			window.removeEventListener("offline", status);
+		};
+	}, []);
 	const [loading, busy] = useState(false);
 	const [Workspace, setWorkspace] =
 		useState<typeof import("./Workspace").Workspace>();
@@ -41,6 +77,27 @@ function App() {
 					{t("አማርኛ", "English")}
 				</button>
 			</header>
+			{offline && (
+				<p role="status">
+					{user
+						? t(
+								"Offline. Check pending work when you reconnect.",
+								"ከመስመር ውጭ። ሲገናኙ ያልተመሳሰለውን ሥራ ይፈትሹ።",
+							)
+						: t(
+								"Offline. Reconnect to sign in. Pending work needs a connection to sync.",
+								"ከመስመር ውጭ። ለመግባት ኢንተርኔት ያስፈልጋል።",
+							)}
+				</p>
+			)}
+			{cacheError && (
+				<p role="status">
+					{t(
+						"Offline startup unavailable on this device.",
+						"በዚህ መሣሪያ ያለ ኢንተርኔት መክፈት አይቻልም።",
+					)}
+				</p>
+			)}
 			{!user ? (
 				<div className="gate">
 					<Brand title={t("Factory workspace", "የፋብሪካ የሥራ ቦታ")} />
@@ -123,11 +180,15 @@ function App() {
 								</label>
 							</>
 						)}
-						<button type="submit" disabled={loading}>
+						<button type="submit" disabled={loading || offline}>
 							{loading ? t("Loading…", "በመጫን ላይ…") : t("Sign in", "ይግቡ")}
 						</button>
 						{!import.meta.env.DEV && (
-							<button type="submit" disabled={loading} value="register">
+							<button
+								type="submit"
+								disabled={loading || offline}
+								value="register"
+							>
 								{t("Create account", "መለያ ይፍጠሩ")}
 							</button>
 						)}

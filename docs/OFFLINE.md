@@ -21,3 +21,11 @@ All three platforms are required. Track each independently until verified on its
 Prepare online, disconnect, close completely, restart offline, record multiple operations, restart again, reconnect with an interrupted response and verify one server record per operation. Check totals, traceability, wrong-user isolation and pending records across updates. Test low storage, stale data, weak networks and older devices. If local data is unavailable, require recovery online and explain the limitation. Never claim unsynced data survives clearing device storage or uninstalling the app.
 
 Record device, OS, build and results in STATUS.md. Browser simulation alone cannot complete device sign-off.
+
+## Current implementation
+
+The production build creates a manifest, 180/192/512 px branded icons and a versioned service worker for an origin dedicated to NetVibeFactory at its root. Publish the whole dist directory together when staging is authorized. Use HTTPS and ensure /sw.js is JavaScript and missing assets return errors. The browser caches only the listed application files, including the lazy workspace. The cache excludes API requests, bearer-authenticated requests and query strings. A new worker waits for the prior app windows to close before retiring older caches.
+
+On an iPhone test device, open the prepared site in Safari while online, use Share and Add to Home Screen, then open the installed app. Confirm startup in airplane mode and repeat with an update. This is a test procedure awaiting device verification.
+
+The current offline relaunch reaches the bilingual sign-in page only. A fresh login requires a connection. Existing signed-in sessions can queue sales during disconnection. No Offline ready badge is shown yet. The remaining milestones include protected branch storage, bounded offline unlock, sync after reauthentication, version migration and actual device tests.

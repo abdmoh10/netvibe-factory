@@ -39,7 +39,7 @@ Keep the supplied NetVibe branding, bilingual mobile-first layouts and low-bandw
 
 ### Required offline platform milestones
 
-Follow [the offline delivery plan](OFFLINE.md) during phase 7 and packaging. Reopening offline after initial setup is required on every platform. Current tests only cover interrupted sales in an open browser.
+Follow [the offline delivery plan](OFFLINE.md) during phase 7 and packaging. Reopening offline after initial setup is required on every platform. Tests cover interrupted sales and public interface relaunch in Chromium. Private offline unlock remains open.
 
 - [ ] Shared persistent branch data, offline unlock and multiple operational workflows
 - [ ] Installable iPhone and iPad PWA with offline relaunch
@@ -60,3 +60,7 @@ Implemented bilingual owner CSV template, preview, issue list, explicit confirma
 A separate scheduled Worker now encrypts all eight application tables and reads back each object before writing a verification marker. A local recovery tool restores a new database and replays each branch. Clean install, lint, strict TypeScript, 30 tests, three builds, simulated 360 px browser flows and an isolated Miniflare D1/R2 scheduled invocation passed. Tests covered cross-tenant table fidelity, corrupted storage, incorrect keys, schema changes, journal gaps, trigger behavior and overwrite refusal.
 
 There is no deployed timer, independent live archive or notification channel. The current implementation buffers up to 8 MiB of serialized data. See docs/RECOVERY.md. Next continue offline startup and bounded session recovery per docs/OFFLINE.md. Keep monitoring, retention decisions, large-data drills and private attachment coverage open before live use.
+
+### Public offline relaunch
+
+Added a manifest, branded icons, versioned public shell and bilingual disconnected state. Production-build Chromium test at 320 px verified a second page after the first closed with server stopped, language persistence, no API caching and reconnect controls. Clean install, lint, typecheck, 30 automated tests, builds, Miniflare recovery and mobile flows passed. Startup budget is 92,780 compressed bytes including linked icon and manifest. Background installation of the offline files uses additional bandwidth. No iOS hardware test, offline branch unlock or native builds yet. Next implement protected device enrollment and expiring offline access with user and branch isolation.
