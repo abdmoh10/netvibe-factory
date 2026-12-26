@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { Miniflare } from "miniflare";
-import { checkArchives } from "../src/snapshots/monitor";
+import monitor, { checkArchives } from "../src/snapshots/monitor";
 import { migrate, recoverServer } from "./serverRecovery";
 
 const key = randomBytes(32).toString("hex");
@@ -16,7 +16,7 @@ const mf = new Miniflare({
 	scriptPath: "dist-worker/snapshot.js",
 	compatibilityDate: "2025-06-01",
 	d1Databases: ["DB"],
-	r2Buckets: ["ARCHIVE", "REPLICA"],
+	r2Buckets: ["ARCHIVE", "REPLICA", "HEARTBEATS"],
 	bindings: { FACTORY_SOURCE: source, SNAPSHOT_KEY: key },
 });
 const dir = mkdtempSync(join(tmpdir(), "factory-worker-"));
@@ -63,6 +63,16 @@ try {
 		FACTORY_SOURCE: source,
 		MAX_AGE_HOURS: "24",
 	};
+	const { checkHeartbeat } = await import("../src/snapshots/watchdog");
+	const HEARTBEATS = await mf.getR2Bucket("HEARTBEATS");
+	const watch = { HEARTBEATS, FACTORY_SOURCE: source, MAX_CHECK_MINUTES: "15" };
+	await assert.rejects(checkHeartbeat(watch), /Missing/);
+	await monitor.scheduled({} as ScheduledController, { ...env, HEARTBEATS });
+	await checkHeartbeat(watch);
+	await assert.rejects(
+		checkHeartbeat(watch, Date.now() + 16 * 60000),
+		/Overdue/,
+	);
 	const current = await checkArchives(env);
 	assert.equal(current.bytes, stored.size);
 	await assert.rejects(
@@ -70,6 +80,14 @@ try {
 		/overdue/,
 	);
 	await replica.delete(file.key);
+	const stamp = () => HEARTBEATS.head(source + "/monitor-ok");
+	const previous = await stamp();
+	assert(previous);
+	await assert.rejects(
+		monitor.scheduled({} as ScheduledController, { ...env, HEARTBEATS }),
+		/replica-missing/,
+	);
+	assert.equal((await stamp())?.version, previous.version);
 	await assert.rejects(checkArchives(env), /replica-missing/);
 	console.log("Backup freshness and missing replica detection passed");
 	console.log("Local scheduled Worker, D1, R2 and isolated restore passed");

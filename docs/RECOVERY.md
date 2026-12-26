@@ -68,3 +68,17 @@ Monitor both destinations separately. Compare paths and timestamps, and treat a 
 The build emits dist-worker/monitor.js separately from the snapshot writer. It needs read access to ARCHIVE and REPLICA, the same FACTORY_SOURCE and an explicit MAX_AGE_HOURS from 1 to 168. No database or decryption key is required. Set the allowed age above the approved backup interval plus normal completion time. Run the check independently after the expected completion window. An in-progress copy can trigger an unverified result.
 
 The monitor scans recent UTC prefixes in the primary bucket and checks the newest upload and its matching secondary copy. It checks marker paths, sizes and timestamps. It fails the scheduled invocation on missing, overdue or inconsistent evidence. A storage outage yields a generic error without provider details. Metadata checks cannot detect equal-size corruption. Keep running authenticated isolated restores. Independent monitoring of missed checks and external alert delivery remain unconfigured.
+
+### Recovering with a damaged primary
+
+For a local drill, obtain both encrypted files from the same archive path and independently confirm the expected snapshot creation time in UTC. Supply the key via stdin as above. Append the replica filename and the exact creation timestamp to the normal recovery command. This example uses fictional data.
+
+```sh
+printf '%s' "$snapshot_key" | npm run recover:server -- netvibe-factory-staging primary.nvfs drill.sqlite replica.nvfs 2026-12-27T00:00:00.000Z
+```
+
+The tool reports which copy it restored. If the primary is missing, damaged or has a different source or creation time, it tries the secondary. Both must pass the same checks to qualify. An existing destination or a replay failure stops the drill. Keep the recovered plaintext file private.
+
+### Detect a stopped monitor
+
+Optionally bind HEARTBEATS to a separate private status bucket. Only a successful check of both archives updates the source-specific monitor-ok object. It contains no records or keys. The independently built dist-worker/watchdog.js needs only read access to HEARTBEATS, the same FACTORY_SOURCE and MAX_CHECK_MINUTES (1 to 10080). Use a threshold longer than the intended monitoring interval plus expected delays. The watchdog fails on absent, future, unreadable or overdue storage timestamps. Schedule it separately and monitor its own execution externally. No live schedule or notification channel is enabled.

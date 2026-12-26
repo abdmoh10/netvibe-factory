@@ -1,6 +1,9 @@
+import { heartbeatPath } from "./watchdog";
+
 // Read-only monitor. No encryption key, database or network notification required.
 type Bucket = Pick<R2Bucket, "list" | "get" | "head">;
 type Env = {
+	HEARTBEATS?: Pick<R2Bucket, "put">;
 	ARCHIVE: Bucket;
 	REPLICA: Bucket;
 	FACTORY_SOURCE: string;
@@ -77,6 +80,11 @@ export default {
 	async scheduled(_event: ScheduledController, env: Env) {
 		try {
 			const result = await checkArchives(env);
+			if (
+				env.HEARTBEATS &&
+				!(await env.HEARTBEATS.put(heartbeatPath(env.FACTORY_SOURCE), "ok"))
+			)
+				throw Error("heartbeat write failed");
 			console.info("Factory backup check passed", result.created);
 		} catch (e) {
 			const reason =

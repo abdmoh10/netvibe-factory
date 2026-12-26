@@ -193,3 +193,48 @@ test("corrupt replica fails the job without losing the verified primary", async 
 		db.close();
 	}
 });
+
+test("damaged primary falls back only to the requested recovery point", async (t) => {
+	const { batch, archive, secret, source, db } = fixture();
+	const dir = mkdtempSync(join(tmpdir(), "factory-copies-"));
+	t.after(() => {
+		db.close();
+		rmSync(dir, { recursive: true, force: true });
+	});
+	const { recoverCopies } = await import("../checks/serverRecovery");
+	const marker = await runSnapshot(batch, archive, source, secret);
+	const clean = await archive.read(marker.path);
+	const broken = clean.slice();
+	broken[broken.length - 1] ^= 1;
+	const path = join(dir, "copy.sqlite");
+	const restore = (time: string) =>
+		recoverCopies(
+			source,
+			secret,
+			time,
+			path,
+			() => broken,
+			() => clean,
+		);
+	await assert.rejects(restore("2000-01-01T00:00:00.000Z"), /Neither copy/);
+	assert(!existsSync(path));
+	const result = await restore(marker.created);
+	assert.equal(result.copy, "replica");
+	assert.equal(result.events, 1);
+	let retried = false;
+	await assert.rejects(
+		recoverCopies(
+			source,
+			secret,
+			marker.created,
+			path,
+			() => clean,
+			() => {
+				retried = true;
+				return clean;
+			},
+		),
+		/EEXIST/,
+	);
+	assert.equal(retried, false);
+});

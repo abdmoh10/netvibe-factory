@@ -98,3 +98,7 @@ Optional encrypted replica support verified locally with synthetic D1 and two si
 ### 27 December 2026 · Backup monitoring
 
 Added a separate read-only monitor for missing or overdue snapshot copies and invalid verification markers. Lint, typecheck, 42 tests, build, local Worker checks and the isolated replica restore passed. The synthetic monitor drill detected a missing replica after restoration. No live schedule, alert destination, retention rule or infrastructure change. Next verify monitoring of missed check runs and recovery from damaged copies.
+
+### 27 December 2026 · Missed checks and damaged primary recovery
+
+The local recovery tool can select a matching replica when primary authentication fails. A separate watchdog checks the storage timestamp of successful monitor runs. Synthetic drills covered missing and overdue status, unchanged status after replica loss, refusal of mismatched recovery dates and overwrite protection. Lint, typecheck, 43 tests, build and local Worker drills passed. External monitoring, retention and notifications remain unconfigured. Next address private historical report attachments and their backup coverage. Device sign-off and native installers remain pending.

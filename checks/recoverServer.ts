@@ -1,17 +1,29 @@
 import { readFileSync } from "node:fs";
-import { recoverServer } from "./serverRecovery";
+import { recoverCopies, recoverServer } from "./serverRecovery";
 
-const [source, file, destination] = process.argv.slice(2);
+const [source, file, destination, replica, expected, ...extra] =
+	process.argv.slice(2);
+if (extra.length || Boolean(replica) !== Boolean(expected))
+	throw Error("Supply both replica and expected UTC time");
 if (!source || !file || !destination || process.stdin.isTTY)
 	throw Error(
 		"Supply source, encrypted file and new local database. Pipe the key via stdin.",
 	);
 const key = readFileSync(0, "utf8").trim();
 console.log(
-	await recoverServer(
-		new Uint8Array(readFileSync(file)),
-		key,
-		source,
-		destination,
-	),
+	replica && expected
+		? await recoverCopies(
+				source,
+				key,
+				expected,
+				destination,
+				() => new Uint8Array(readFileSync(file)),
+				() => new Uint8Array(readFileSync(replica)),
+			)
+		: await recoverServer(
+				new Uint8Array(readFileSync(file)),
+				key,
+				source,
+				destination,
+			),
 );
