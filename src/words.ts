@@ -1,4 +1,7 @@
 export const words: Record<string, [string, string]> = {
+	reviewer: ["Payment reviewer", "የክፍያ አረጋጋጭ"],
+	pending: ["Pending", "በመጠባበቅ ላይ"],
+	approved: ["Approved", "ጸድቋል"],
 	setupError: [
 		"Check access, invitation or duplicate name.",
 		"መዳረሻ፣ ግብዣ ወይም ተደጋጋሚ ስም ያረጋግጡ።",

@@ -43,3 +43,7 @@ In **Record sale**, choose the batch, then select a pack or the base unit. Enter
 Choose New owner, create a business and open Staff and branches. Invite newstaff@example.org to one branch, sign out and choose New staff to accept. Invitations appear in the app for seven days. They send no external messages. Remove a pending or accepted invitation to withdraw access. Reinvite to change roles. New branches inherit the industry and start with empty stock. The demo identities are local only.
 
 The production client includes Firebase account creation and verification. A verified session is required to accept an invitation. No real account or email is needed for tests. Apply local schema files in numerical order on a fresh test database.
+
+### Practice manual billing
+
+Use a newly registered practice factory. Under Subscriptions select the sample plan and report a fictional bank or Telebirr reference. Sign in as Payment reviewer to approve or reject it. Reviewers are provisioned separately in the database, never by a browser role selector outside development. Submitted months and total price are preserved when a plan is retired. An approval extends the recorded end date by calendar months. No funds move and access enforcement is disabled. No real plans or reviewers are seeded by migrations.

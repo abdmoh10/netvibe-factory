@@ -20,3 +20,7 @@ Clean Node 24 install, lint, strict TypeScript, 17 automated tests and both bund
 ### Phase 5 · setup
 
 Added Firebase registration UI, one factory per founding account in this prototype, branch creation, scoped in-app invitations, acceptance and removal. SQLite API tests cover wrong-account claims, cross-branch access and revocation. Firebase email delivery is unverified. Next implement platform review of payment reports and configurable plans, then offline recovery. No production decisions on pricing or entitlement enforcement.
+
+### Phase 5 · billing
+
+Added separate plan administration, manual review, one pending report per factory, reference deduplication, reviewer identity, no self-approval and calendar-month renewal. Pricing is synthetic only. No payment gateway, receipt uploads or subscription lockout. Legacy demo branches retain the earlier report action. New factories use Subscriptions. Next test offline recovery and shared device isolation.

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { grants, type Scope } from "./access";
+import { BillingPanel } from "./BillingPanel";
 import {
 	batches,
 	ingredients,
@@ -84,7 +85,12 @@ function App() {
 						<label>
 							{t("Practice role · sample data", "የልምምድ ሚና")}
 							<select name="role">
-								{[...Object.keys(grants), "newowner", "newstaff"].map((r) => (
+								{[
+									...Object.keys(grants),
+									"newowner",
+									"newstaff",
+									"reviewer",
+								].map((r) => (
 									<option key={r} value={r}>
 										{w(r)}
 									</option>
@@ -145,6 +151,13 @@ function App() {
 							{t("Sign out", "ይውጡ")}
 						</button>
 					</div>
+					<BillingPanel
+						key={sites[index]?.tenant}
+						user={user}
+						site={sites[index]}
+						t={t}
+						w={w}
+					/>
 					<SetupPanel
 						key={`${sites[index]?.tenant}:${sites[index]?.branch}`}
 						user={user}
@@ -410,6 +423,7 @@ function Workspace({
 					{!pending.length && !action && (
 						<nav>
 							{grants[site.role]
+								.filter((a) => a !== "payment" || !site.company)
 								.filter((a) => a !== "recipe" || site.industry === "bakery")
 								.map((a) => (
 									<button

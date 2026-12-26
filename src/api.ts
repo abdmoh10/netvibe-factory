@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import type { Scope } from "./access";
+import { billing } from "./billing";
 import {
 	apply,
 	day,
@@ -44,17 +45,26 @@ export function api(
 			typeof identity === "string" ? "" : identity.email.toLowerCase();
 		if (!uid) return c.json({ error: "signin" }, 401);
 		const { tenant, branch } = c.req.param();
-		if (tenant === "setup" && !branch) {
+		if ((tenant === "setup" || tenant === "billing") && !branch) {
 			if (!["GET", "POST"].includes(c.req.method))
 				return c.json({ error: "denied" }, 405);
-			const result = await setup(
-				db,
-				uid,
-				email,
-				c.req.method === "GET"
-					? undefined
-					: await c.req.json().catch(() => null),
-			);
+			const result =
+				tenant === "billing"
+					? await billing(
+							db,
+							uid,
+							c.req.method === "GET"
+								? undefined
+								: await c.req.json().catch(() => null),
+						)
+					: await setup(
+							db,
+							uid,
+							email,
+							c.req.method === "GET"
+								? undefined
+								: await c.req.json().catch(() => null),
+						);
 			return result ? c.json(result) : c.json({ error: "setupError" }, 403);
 		}
 		const scopes = (await db.query(

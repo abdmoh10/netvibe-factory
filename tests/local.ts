@@ -5,6 +5,10 @@ export function local() {
 	const db = new DatabaseSync(":memory:");
 	db.exec(readFileSync("migrations/0001_factory.sql", "utf8"));
 	db.exec(readFileSync("migrations/0002_setup.sql", "utf8"));
+	db.exec(readFileSync("migrations/0003_billing.sql", "utf8"));
+	db.exec(
+		"INSERT INTO reviewers VALUES ('reviewer'); INSERT INTO offers VALUES ('sample','Demo',1,10000,1)",
+	);
 	for (const industry of ["bakery", "mill", "dairy"]) {
 		db.prepare("INSERT INTO sites VALUES (?,?,?)").run(
 			"demo",
