@@ -1,6 +1,6 @@
 # Development status · 26 December 2026
 
-Local prototype only. No remote migrations, staging provisioning or production deployment.
+Staging infrastructure partially provisioned. No production deployment.
 
 | Phase | Implemented | Evidence |
 | --- | --- | --- |
@@ -71,7 +71,7 @@ Encrypted branch enrollment, shift-limited unlock, local stock validation and au
 
 Offline stock, expiry and duplicate batch conflicts now go to owner review without posting balances. The competing sale test covers retry, recall tracing, owner-only closure and encrypted restore. Mobile Chromium verified a later expense synced and the resolution appeared in activity.
 
-37 automated tests, lint, typecheck, client and Worker builds, local snapshot drill and both Chromium checks passed. The production-build offline check seeded enrollment from a synthetic API, stopped the server, reopened, recorded a sale, reloaded and verified persisted stock. The separate mobile check covered enrollment through the UI, local expense entry and authenticated sync. Initial compressed budget is 94,065 bytes.
+38 automated tests, lint, typecheck, client and Worker builds, local snapshot drill and both Chromium checks passed. The production-build offline check seeded enrollment from a synthetic API, stopped the server, reopened, recorded a sale, reloaded and verified persisted stock. The separate mobile check covered enrollment through the UI, local expense entry and authenticated sync. Initial compressed budget is 94,065 bytes.
 
 Owner daily cash, activity and recall dates now use Ethiopian local days for synced transactions. Tests cover midnight, future clock fallback, disputed entries and mobile date selection. Device clocks remain unverified.
 
@@ -81,6 +81,12 @@ Owner daily cash, activity and recall dates now use Ethiopian local days for syn
 - The browser test simulated membership removal on reconnect and verified sign-out and denial of offline unlock. Tests also covered changed roles, retained work and reauthorization. A first test run hung on a Node timer. Using the browser timer tied to the app window fixed teardown.
 - Chromium recovered a missing public file and rejected content from a different build. Checks ran at 320 and 360 px using Chromium 133 on Linux.
 - Journal reads use 200-row pages with a fixed upper sequence. A 402-entry test covered totals, missing records and sales privacy. The Worker still holds the replayed state in memory and sends full history to the owner. Large branches need snapshots and load tests.
-- The compiled API Worker passed local signed identity, verified email, audience, authorization, duplicate write, D1 and revocation checks. All keys and accounts were synthetic. Real Firebase, remote migrations and HTTPS installation are unverified.
+- The compiled API Worker passed local signed identity, verified email, audience, authorization, duplicate write, D1 and revocation checks. All keys and accounts were synthetic. Live Firebase sign-in and HTTPS installation remain unverified.
 
-Next obtain authorization for isolated staging and remote test migrations. Validate installed iOS and older hardware before pilot. Native APK and Windows .exe builds remain pending.
+### Isolated staging
+
+The dedicated NetVibeFactory Cloudflare account has a new netvibefactory-staging D1 database. Console migrations 0001–0003 were verified against eight tables, three triggers and three application indexes. The Firebase Spark project with the same ID has email/password enabled and one Web app. Cloudflare can now select the Factory repository. No live Worker has been verified.
+
+Wrangler dry run confirmed the staging bindings. The local Wrangler server could not enumerate host interfaces in the sandbox. Miniflare instead verified static assets, missing files and API authentication. Chromium passed offline reopening with a redirect on /index.html after the cache was changed to request / directly.
+
+Next configure Workers Builds with staging-only access, verify the live Worker and test synthetic sign-in. Validate installed iOS and older hardware before pilot. Native APK and Windows .exe builds remain pending.

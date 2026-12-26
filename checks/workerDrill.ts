@@ -1,5 +1,6 @@
 // Local-only keys, database and identity provider. No external requests.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { Response as LocalResponse, Miniflare } from "miniflare";
@@ -11,10 +12,18 @@ const kid = "local";
 const keys = [
 	{ ...(await exportJWK(publicKey)), kid, alg: "RS256", use: "sig" },
 ];
+const stage = JSON.parse(readFileSync("wrangler.staging.json", "utf8"));
 const mf = new Miniflare({
 	modules: true,
-	scriptPath: "dist-worker/index.js",
-	compatibilityDate: "2025-06-01",
+	scriptPath: stage.main,
+	assets: {
+		directory: stage.assets.directory,
+		routerConfig: {
+			has_user_worker: true,
+			static_routing: { user_worker: stage.assets.run_worker_first },
+		},
+	},
+	compatibilityDate: stage.compatibility_date,
 	d1Databases: ["DB"],
 	bindings: { FIREBASE_PROJECT_ID: project },
 	outboundService: async (req) => {
@@ -47,6 +56,20 @@ const request = async (auth: string, body?: unknown) =>
 		...(body ? { method: "POST", body: JSON.stringify(body) } : {}),
 	});
 try {
+	for (const [path, status] of Object.entries({
+		"/": 200,
+		"/sw.js": 200,
+		"/factory.webmanifest": 200,
+		"/missing.js": 404,
+		"/api": 401,
+		"/api/demo/main": 401,
+	})) {
+		const response = await mf.dispatchFetch(`https://factory.invalid${path}`, {
+			redirect: "manual",
+		});
+		assert.equal(response.status, status, path);
+		await response.text();
+	}
 	const db = await mf.getD1Database("DB");
 	const source = new DatabaseSync(":memory:");
 	migrate(source);

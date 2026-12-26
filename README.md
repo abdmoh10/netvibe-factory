@@ -109,3 +109,11 @@ Sync outstanding work before a planned role change. A confirmed removal locks th
 ### Daily cash
 
 Online branch owners can open **Daily cash** below the all-time balance. Choose a Gregorian date to see sales less purchases and expenses in ETB. The displayed date follows the selected calendar. This assumes immediate payments and excludes historical imports, pending entries and conflicts. It measures cash movement, not profit. Check device clocks before offline work.
+
+### Isolated staging
+
+Use the NetVibeFactory account and the netvibefactory-staging Worker only. The staging D1 database already contains migrations 0001–0003 applied through the console. Do not run those migrations again. No automatic database migration runs on deployment.
+
+Set the Workers Builds source branch to `feat/factory-web`, disable other branch builds and use Node 24. Set the three VITE_FIREBASE variables described above using the registered staging Web app. Keep credentials out of Git. Use `node checks/staging.cjs && npm run build` as the build command and `node checks/staging.cjs && npx wrangler@4.177.0 deploy --config wrangler.staging.json` as the deploy command. This configuration does not publish backups, attach custom domains or configure production.
+
+After deployment check that the root, service worker and manifest return 200 without redirects. An unauthenticated /api must return 401. Verify sign-in using only approved synthetic accounts before testing offline installation.

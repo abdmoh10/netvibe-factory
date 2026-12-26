@@ -37,6 +37,8 @@ const server = http.createServer((req, res) => {
 					],
 				}),
 			);
+	if (req.url === "/index.html")
+		return res.writeHead(307, { Location: "/" }).end();
 	const path = req.url === "/" ? "/index.html" : req.url;
 	if (path === "/api/probe")
 		return res
@@ -82,7 +84,7 @@ async function run() {
 			const entries = await (await caches.open(keys[0])).keys();
 			return entries.map((req) => new URL(req.url).pathname);
 		});
-		assert(cached.includes("/index.html"));
+		assert(cached.includes("/"));
 		assert(cached.some((p) => p.includes("Workspace-")));
 		assert(!cached.some((p) => p.startsWith("/api")));
 		// Seed only the encrypted device slot via the real enrollment module.
@@ -99,7 +101,7 @@ async function run() {
 		assert.equal(await verify(), true);
 		await page.evaluate(async () => {
 			const cache = await caches.open((await caches.keys())[0]);
-			await cache.delete("/index.html");
+			await cache.delete("/");
 		});
 		mismatch = true;
 		assert.equal(await verify(), false);

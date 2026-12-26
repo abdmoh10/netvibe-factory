@@ -15,7 +15,7 @@ async function generate() {
 			.toFile(`dist/factory-${size}.png`);
 	}
 	const paths = [
-		"/index.html",
+		"/",
 		"/factory.webmanifest",
 		...sizes.map((n) => `/factory-${n}.png`),
 		...readdirSync("dist/assets")
@@ -28,7 +28,9 @@ async function generate() {
 	hash.update(worker);
 	const digests = {};
 	for (const path of paths) {
-		const bytes = readFileSync(`dist${path}`);
+		const bytes = readFileSync(
+			path === "/" ? "dist/index.html" : `dist${path}`,
+		);
 		hash.update(path).update(bytes);
 		digests[path] = createHash("sha256").update(bytes).digest("base64");
 	}

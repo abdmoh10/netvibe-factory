@@ -18,7 +18,7 @@ self.addEventListener("install", (event) => {
 					const response = await cache.match(path);
 					if (
 						!response ||
-						(path !== "/index.html" &&
+						(path !== "/" &&
 							response.headers.get("content-type")?.includes("text/html"))
 					)
 						throw Error("Missing app file");
@@ -57,8 +57,8 @@ self.addEventListener("fetch", (event) => {
 	)
 		return;
 	const path =
-		url.pathname === "/" && request.mode === "navigate"
-			? "/index.html"
+		url.pathname === "/index.html" && request.mode === "navigate"
+			? "/"
 			: url.pathname;
 	if (!files.includes(path)) return;
 	event.respondWith(
