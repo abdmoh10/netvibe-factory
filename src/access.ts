@@ -1,0 +1,5 @@
+export type Industry='bakery'|'mill'|'dairy'
+export type Role='owner'|'store'|'operator'|'quality'|'sales'
+export type Scope={tenant:string;branch:string;industry:Industry;role:Role}
+export const grants={owner:['receive','make','release','reject','sell','expense','payment'],store:['receive'],operator:['make'],quality:['release','reject'],sales:['sell']}
+export function allowed(s:Scope,action:string){return Object.hasOwn(grants,s.role)&&grants[s.role].includes(action)}
