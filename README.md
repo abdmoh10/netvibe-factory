@@ -59,3 +59,7 @@ With a compatible local Chromium executable set CHROME_BIN to its path, then run
 The sign-in page uses the supplied NetVibe Digital Solutions logo as a local 384 px WebP, system fonts and inline vector artwork. The authenticated workspace, IndexedDB queue and domain validation load after authentication. Keep the compressed entry page and its linked assets within 100,000 bytes. The build checks this automatically. Keep the first screen usable at 320 CSS pixels. Avoid external font requests, heavy animation and remote branding dependencies.
 
 The web build targets Chrome 80, Safari 14 and Firefox 78 syntax. This does not guarantee support on those devices. Validate real hardware and server compression before rollout.
+
+### Planned offline apps
+
+The [offline delivery plan](docs/OFFLINE.md) covers Windows desktop (.exe), Android (.apk) and an installable iOS Home Screen PWA. After initial online setup each must reopen and support core work without a connection. These are planned deliverables. See [current status](docs/STATUS.md) for tested capabilities.
