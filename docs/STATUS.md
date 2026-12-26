@@ -118,3 +118,9 @@ Next verify actual Home Screen installation, device restart, update and sync on 
 ### Resuming interrupted sales
 
 The signed-in retry queue now resumes on workspace load and return to the foreground as well as reconnect. A mobile Chromium test queued two synthetic sales of three units each, interrupted writes on reconnect and simulated foreground return, checked the same operation ID and signed in again. The queue cleared and four of ten units remained. This covers browser retries only. Physical iOS suspension, installed app upgrades, Android and Windows remain unverified. Next check device-specific startup and the authenticated offline copy renewal flow.
+
+### Offline renewal on weak connections
+
+The bilingual renewal screen now explains when sync is in progress and how to retry an unconfirmed request. The mobile Chromium drill dropped a response after the synthetic server accepted an expense. After reload and sign-in, retry sent an identical payload and activity showed one expense. Empty renewals now use one authorized snapshot request, covered by a request-count assertion.
+
+Lint, typecheck, all 46 tests, build, snapshot recovery, mobile browser and offline checks passed locally. Next verify installed app lifecycle and storage persistence. Physical iOS, Android APK and Windows installer checks remain pending.

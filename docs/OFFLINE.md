@@ -57,3 +57,9 @@ Installation and repair check each public file against its build digest. A rejec
 If writes failed during an online session, reopen the same branch under the same account and role. After the initial branch read, the visible workspace retries pending entries once. Reconnecting or returning to the foreground also triggers a retry. A failed request leaves the queue intact. Use **Retry sync** if the network recovers without a browser event. Check pending entries before recording a sale again.
 
 The password-protected offline copy still requires **Offline access → Sync and renew**. Signing in alone cannot unlock that copy.
+
+### Lost sync confirmation
+
+If the network drops after the server receives an entry, it may already be in the journal. Keep the encrypted copy. Sign in to the same branch and retry **Sync and renew** with the same offline password. The device sends the original operation IDs and timestamps. Re-entering a sale or expense by hand would create a new ID.
+
+Renewal checks access with a fresh branch snapshot. When no entries are pending, that snapshot is sufficient for renewal. With pending entries the device reads the branch again after replay before replacing the local copy.

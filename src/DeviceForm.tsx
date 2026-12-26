@@ -56,7 +56,14 @@ export function DeviceForm({
 						if (!exists && pass !== d.get("deviceRepeat"))
 							return say(t("Passwords differ.", "የይለፍ ቃሎቹ ይለያያሉ።"));
 						wait(true);
-						say("");
+						say(
+							exists && !forget
+								? t(
+										"Syncing… Keep this screen open.",
+										"በማመሳሰል ላይ… ይህን ገጽ አይዝጉ።",
+									)
+								: "",
+						);
 						try {
 							if (import.meta.env.PROD && !exists && !(await checkShell()))
 								throw Error("cacheFirst");
@@ -103,10 +110,27 @@ export function DeviceForm({
 								);
 							}
 						} catch (e) {
+							if (
+								exists &&
+								!forget &&
+								(e instanceof TypeError ||
+									e instanceof SyntaxError ||
+									(e instanceof Error &&
+										(e.message === "retry" || e.name === "AbortError")))
+							) {
+								say(
+									t(
+										"Sync not confirmed. Reconnect and choose Sync and renew again. Do not enter the records again.",
+										"መመሳሰሉ አልተረጋገጠም። ኢንተርኔት ሲመለስ ያመሳስሉና ያድሱ የሚለውን እንደገና ይጫኑ። መዝገቦቹን ደግመው አያስገቡ።",
+									),
+								);
+								return;
+							}
 							say(
 								w(
 									e instanceof Error &&
 										[
+											"signin",
 											"pendingFirst",
 											"deviceChanged",
 											"denied",

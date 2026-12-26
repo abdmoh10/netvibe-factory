@@ -236,6 +236,24 @@ const { chromium: engine } = require("playwright-core");
 				await login("owner");
 				await details("Offline access");
 				await input("deviceSecret", password);
+				// Commit the expense on the synthetic server, then lose only its response.
+				const sent = [];
+				const interrupt = async (route) => {
+					const req = route.request();
+					if (req.method() !== "POST") return route.continue();
+					sent.push(req.postDataJSON());
+					if (sent.length !== 1) return route.continue();
+					const accepted = await route.fetch();
+					assert(accepted.ok());
+					await route.abort();
+				};
+				await p.route("**/api/**", interrupt);
+				await click("Sync and renew");
+				await p.getByText(/Sync not confirmed/).waitFor();
+				await p.reload();
+				await login("owner");
+				await details("Offline access");
+				await input("deviceSecret", password);
 				await click("Sync and renew");
 				await p.getByText(/Encrypted branch saved/).waitFor();
 				await details("Activity and traceability");
@@ -243,7 +261,14 @@ const { chromium: engine } = require("playwright-core");
 					.getByText(/Offline transport/)
 					.first()
 					.waitFor();
-				await check("device enrollment, local expense and authenticated sync");
+				await p.unroute("**/api/**", interrupt);
+				assert.equal(sent.length, 2);
+				assert(sent[0].id);
+				assert.deepEqual(sent[0], sent[1]);
+				assert.equal(await p.getByText(/Offline transport/).count(), 1);
+				await check(
+					"lost expense acknowledgement, restart and authenticated retry",
+				);
 				await click("Sign out");
 				await click("Open offline");
 				await input("unlock", password);

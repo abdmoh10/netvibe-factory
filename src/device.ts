@@ -226,7 +226,7 @@ export async function reconcile(
 		return;
 	}
 	try {
-		await fresh(user, site);
+		const initial = await fresh(user, site);
 		let reviews = 0;
 		for (const { id, command, time } of data.pending) {
 			if (!deviceActions.includes(command.action)) throw Error("denied");
@@ -241,7 +241,7 @@ export async function reconcile(
 			);
 			if (response.review) reviews++;
 		}
-		const replacement = await fresh(user, site);
+		const replacement = data.pending.length ? await fresh(user, site) : initial;
 		await write(replacement, key, locked.salt, locked.rev);
 		return { ...replacement.sheet, reviews };
 	} catch (e) {

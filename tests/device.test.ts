@@ -195,7 +195,15 @@ test("offline mill balances, holds and revoked sync retain pending records", asy
 	assert.deepEqual(synced?.lots, sheet.lots);
 	await checkEnrollment(user.uid, [{ ...site, role: "store" }]);
 	await assert.rejects(localShift(password), /denied/);
+	const serve = globalThis.fetch;
+	let reads = 0;
+	globalThis.fetch = async (url, init) => {
+		assert.equal(init?.method ?? "GET", "GET");
+		reads++;
+		return serve(url, init);
+	};
 	await reconcile(user, site, password);
+	assert.equal(reads, 1, "empty renewal needs one authorized snapshot");
 	assert.equal((await localShift(password)).count(), 0);
 	await reconcile(user, site, password, true);
 });
