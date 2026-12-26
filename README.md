@@ -4,7 +4,7 @@ Independent web application for bakeries, flour mills and pasteurized dairy busi
 
 ## Local practice
 
-Use Node 24. Run `npm ci`, then `npm run dev`. Open the local address Vite prints. The development server provides sample identities and an in-memory SQLite database. Keep it on localhost. Restarting resets server data. Browser retries persist in IndexedDB, so use a dedicated browser profile.
+Use Node 24. Run `npm ci`, then `npm run dev`. Open the local address Vite prints. The development server provides sample identities and an in-memory SQLite database. Keep it on localhost. Restarting resets server data. Browser retry commands persist encrypted in IndexedDB, so use a dedicated browser profile.
 
 1. Sign in as Owner. Pick Bakery.
 2. Receive 20 kg of flour as F2. Enter a supplier, future expiry and total purchase price.
@@ -20,7 +20,7 @@ Run `npm run lint && npm run typecheck && npm test && npm run build`. Vite emits
 
 Production builds expect same-origin /api requests, a dedicated Firebase project with verified email sign-in, and an independent D1 DB binding. Client build settings are VITE_FIREBASE_PROJECT_ID, VITE_FIREBASE_APP_ID and VITE_FIREBASE_API_KEY. The Worker uses FIREBASE_PROJECT_ID. Never reuse other products' projects or credentials.
 
-The local schema is migrations/0001_factory.sql. Each site has an immutable industry and explicit user memberships. Each write checks membership and appends one validated event at the next unique branch sequence. Conflicting operations require a fresh read and retry. Quantity uses thousandths and ETB uses cents. The server replays the journal for each request. This is intended for small test datasets. No infrastructure is provisioned by these instructions.
+The local schema uses migrations 0001 through 0003 in order. Each site has an immutable industry and explicit user memberships. Each write checks membership and appends one validated event at the next unique branch sequence. Conflicting operations require a fresh read and retry. Quantity uses thousandths and ETB uses cents. The server replays the journal for each request. This is intended for small test datasets. No infrastructure is provisioned by these instructions.
 
 ### Practice a multi-ingredient batch
 
@@ -85,7 +85,7 @@ Use **Check a backup** to verify a downloaded .nvf file against the loaded branc
 
 ### Server recovery drill
 
-Run `npm run build` and `npm run test:snapshot` with Node 24. This starts a local Cloudflare emulator with synthetic D1 and R2 data, invokes the scheduled backup handler and tests recovery into an isolated SQLite file. The drill also runs in PR checks. It does not schedule or upload a live backup. See [server recovery](docs/RECOVERY.md#server-snapshots) for coverage, prerequisites and limits.
+Run `npm run build` and `npm run test:snapshot` with Node 24. This also runs the built API Worker with local synthetic signing keys and a simulated identity provider. Use `npm run test:worker` for that check alone. The snapshot drill starts a local Cloudflare emulator with synthetic D1 and R2 data, invokes the scheduled backup handler and tests recovery into an isolated SQLite file. The drill also runs in PR checks. It does not schedule or upload a live backup. See [server recovery](docs/RECOVERY.md#server-snapshots) for coverage, prerequisites and limits.
 
 ### Test disconnected startup
 
@@ -101,6 +101,10 @@ After building, use the same Chromium configuration as the mobile checks and run
 5. If sync reports an entry sent for review, do not enter it again. The branch owner opens **Offline entries to review**, checks the actual stock and payment, handles any necessary correction separately and records the outcome with **Close review**. Closing only saves a note.
 
 See [offline limits](docs/OFFLINE.md) before using the prototype. Use synthetic records only.
+
+### Changing staff access
+
+Sync outstanding work before a planned role change. A confirmed removal locks the prepared copy on the next successful membership check. An offline device can keep working until shift expiry. Pending entries stay on the device and require the original user, role and branch to resume. Keep separate browser profiles for staff. See [storage limits and recovery](docs/OFFLINE.md).
 
 ### Daily cash
 

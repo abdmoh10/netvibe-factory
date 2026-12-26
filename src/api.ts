@@ -74,23 +74,67 @@ export function api(
 		if (!tenant && c.req.method === "GET") return c.json(scopes);
 		const s = scopes.find((a) => a.tenant === tenant && a.branch === branch);
 		if (!s || !tenant || !branch) return c.json({ error: "denied" }, 403);
+		// The client may narrow a request to its original role, never grant one.
+		const expectedRole = c.req.header("X-Factory-Role");
+		if (expectedRole && expectedRole !== s.role)
+			return c.json({ error: "denied" }, 403);
 		const state: State = { lots: [], events: [] };
-		const rows = await db.query(
-			"SELECT id,actor,time,payload FROM journal WHERE tenant=? AND branch=? ORDER BY seq",
+		// Pin the append-only journal boundary so concurrent writers cannot extend this read.
+		const [head] = await db.query(
+			"SELECT COALESCE(MAX(seq),0) AS last FROM journal WHERE tenant=? AND branch=?",
 			tenant,
 			branch,
 		);
-		for (const row of rows)
-			apply({ ...s, role: "owner" }, state, {
-				id: String(row.id),
-				actor: String(row.actor),
-				time: String(row.time),
-				command: JSON.parse(String(row.payload)),
-			});
-		if (c.req.method === "GET")
+		const last = Number(head.last);
+		if (!Number.isSafeInteger(last) || last < 0)
+			return c.json({ error: "retry" }, 503);
+		while (state.events.length < last) {
+			const rows = await db.query(
+				"SELECT seq,id,actor,time,payload FROM journal WHERE tenant=? AND branch=? AND seq>? AND seq<=? ORDER BY seq LIMIT 200",
+				tenant,
+				branch,
+				state.events.length,
+				last,
+			);
+			if (!rows.length) return c.json({ error: "retry" }, 503);
+			for (const row of rows) {
+				if (row.seq !== state.events.length + 1)
+					return c.json({ error: "retry" }, 503);
+				apply({ ...s, role: "owner" }, state, {
+					id: String(row.id),
+					actor: String(row.actor),
+					time: String(row.time),
+					command: JSON.parse(String(row.payload)),
+				});
+			}
+		}
+		if (c.req.method === "GET") {
+			const current = await db.query(
+				`${membership} AND tenant=? AND branch=? AND role=? AND industry=?`,
+				uid,
+				tenant,
+				branch,
+				s.role,
+				s.industry,
+			);
+			if (!current.length) return c.json({ error: "denied" }, 403);
+
 			return c.json({
 				...s,
-				lots: state.lots,
+				lots:
+					s.role === "sales"
+						? state.lots.map(
+								({ lot, item, unit, qty, expiry, raw, status }) => ({
+									lot,
+									item,
+									unit,
+									qty,
+									expiry,
+									raw,
+									status,
+								}),
+							)
+						: state.lots,
 				confirmedSales: state.events
 					.filter((e) => e.actor === uid && e.command.action === "sell")
 					.map((e) => e.id),
@@ -106,6 +150,7 @@ export function api(
 					? { events: state.events, totals: summary(state) }
 					: {}),
 			});
+		}
 		if (c.req.method !== "POST") return c.json({ error: "denied" }, 405);
 		if (c.req.query("import") === "history") {
 			if (s.role !== "owner") return c.json({ error: "denied" }, 403);
@@ -133,7 +178,7 @@ AND (SELECT COALESCE(MAX(seq),0) FROM journal WHERE tenant=? AND branch=?)=?
 RETURNING seq`,
 				tenant,
 				branch,
-				rows.length + 1,
+				last + 1,
 				uid,
 				now.toISOString(),
 				JSON.stringify(entries),
@@ -143,7 +188,7 @@ RETURNING seq`,
 				s.industry,
 				tenant,
 				branch,
-				rows.length,
+				last,
 			);
 			return saved.length === records.length
 				? c.json({ imported: saved.length })
@@ -197,7 +242,7 @@ RETURNING seq`,
 SELECT ?,?,?,?,?,?,? WHERE EXISTS (${membership} AND tenant=? AND branch=? AND role=? AND industry=?) RETURNING seq`,
 			tenant,
 			branch,
-			rows.length + 1,
+			last + 1,
 			id,
 			uid,
 			time,

@@ -6,6 +6,7 @@ import { DeviceForm } from "./DeviceForm";
 import { deviceActions, type Shift } from "./device";
 import {
 	batches,
+	businessDay,
 	historicalTypes,
 	ingredients,
 	type Pack,
@@ -16,7 +17,6 @@ import {
 	scale,
 	schema,
 	summary,
-	businessDay,
 } from "./domain";
 import { HistoryTools } from "./HistoryTools";
 import { queue } from "./queue";
@@ -87,6 +87,7 @@ export function Workspace({
 			.sort((a, b) => a.expiry.localeCompare(b.expiry));
 	const shortage = plan.some((i) => !available(i).length);
 	const syncing = useRef(false);
+	const [locked, lock] = useState(false);
 	const [busy, wait] = useState(false);
 	const [pending, update] = useState<Awaited<ReturnType<typeof q.list>>>([]);
 	useEffect(() => {
@@ -101,7 +102,12 @@ export function Workspace({
 					update(p);
 				}
 			})
-			.catch(() => say("retry"));
+			.catch((e) => {
+				if (live) {
+					if (e.message === "retryLocked") lock(true);
+					else say("retry");
+				}
+			});
 		return () => {
 			live = false;
 		};
@@ -113,7 +119,7 @@ export function Workspace({
 			wait(true);
 			try {
 				show(await q.sync());
-				if (!device) update(await q.list());
+				if (!device) await q.list().then(update, () => lock(true));
 				say("saved");
 			} catch {
 				say("retry");
@@ -196,7 +202,7 @@ export function Workspace({
 		} finally {
 			syncing.current = false;
 			wait(false);
-			if (!device) update(await q.list());
+			if (!device) await q.list().then(update, () => lock(true));
 		}
 	}
 	const r = recipes[site.industry];
@@ -238,6 +244,7 @@ export function Workspace({
 			}),
 		[et, t],
 	);
+	if (locked) return <p role="alert">{w("retryLocked")}</p>;
 	const date = (d: string) => formatter.format(new Date(d));
 	const money = (n: number) =>
 		(n / 100).toLocaleString(t("en", "am"), { minimumFractionDigits: 2 }) +
@@ -311,7 +318,7 @@ export function Workspace({
 									say("retry");
 									return;
 								}
-								if (!device) update(await q.list());
+								if (!device) await q.list().then(update, () => lock(true));
 								say("");
 							}
 						}}

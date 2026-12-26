@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { local } from "./local";
 
@@ -105,4 +106,72 @@ test("subscription reports do not alter operating cash and cannot reuse a refere
 		costs: 400,
 		net: -400,
 	});
+});
+
+test("an old role cannot replay a command after a role change even with overlapping grants", async () => {
+	const db = local();
+	const headers = { Authorization: "owner", "X-Factory-Role": "store" };
+	for (const options of [
+		{ headers },
+		{ headers, method: "POST", body: JSON.stringify(data) },
+	]) {
+		assert.equal((await db.request(url, options)).status, 403);
+	}
+	const response = await db.request(url, {
+		headers: { Authorization: "owner", "X-Factory-Role": "owner" },
+	});
+	assert.equal(
+		((await response.json()) as { events: unknown[] }).events.length,
+		0,
+	);
+});
+
+test("paged journals preserve totals, minimize sales data and reject gaps", async () => {
+	const db = new DatabaseSync(":memory:");
+	try {
+		const app = local(db);
+		const insert = db.prepare(
+			"INSERT INTO journal VALUES ('demo','bakery',?,?,'owner',?,?)",
+		);
+		for (let i = 1; i <= 401; i++) {
+			insert.run(
+				i,
+				crypto.randomUUID(),
+				"2026-01-01T00:00:00Z",
+				JSON.stringify({ action: "expense", note: "Fuel", cents: 10 }),
+			);
+		}
+		const post = () =>
+			app.request(url, {
+				method: "POST",
+				headers: { Authorization: "owner" },
+				body: JSON.stringify(data),
+			});
+		assert.equal((await post()).status, 200);
+		const read = (role: string) =>
+			app.request(url, { headers: { Authorization: role } });
+		const owner = (await (await read("owner")).json()) as {
+			events: unknown[];
+			totals: { costs: number };
+			lots: { supplier: string }[];
+		};
+		assert.equal(owner.events.length, 402);
+		assert.equal(owner.totals.costs, 4210);
+		assert.equal(owner.lots[0].supplier, "farm");
+		const clerk = (await (await read("sales")).json()) as { lots: unknown[] };
+		assert.deepEqual(Object.keys(clerk.lots[0] as object).sort(), [
+			"expiry",
+			"item",
+			"lot",
+			"qty",
+			"raw",
+			"status",
+			"unit",
+		]);
+		db.exec("DELETE FROM journal WHERE seq=201");
+		assert.equal((await read("owner")).status, 503);
+		assert.equal((await post()).status, 503);
+	} finally {
+		db.close();
+	}
 });

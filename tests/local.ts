@@ -1,8 +1,7 @@
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { api } from "../src/api";
-export function local() {
-	const db = new DatabaseSync(":memory:");
+export function local(db = new DatabaseSync(":memory:")) {
 	db.exec(readFileSync("migrations/0001_factory.sql", "utf8"));
 	db.exec(readFileSync("migrations/0002_setup.sql", "utf8"));
 	db.exec(readFileSync("migrations/0003_billing.sql", "utf8"));

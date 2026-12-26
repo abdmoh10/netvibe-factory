@@ -26,12 +26,16 @@ async function generate() {
 	const hash = createHash("sha256");
 	const worker = readFileSync("checks/shell.js", "utf8");
 	hash.update(worker);
-	for (const path of paths)
-		hash.update(path).update(readFileSync(`dist${path}`));
+	const digests = {};
+	for (const path of paths) {
+		const bytes = readFileSync(`dist${path}`);
+		hash.update(path).update(bytes);
+		digests[path] = createHash("sha256").update(bytes).digest("base64");
+	}
 	const name = `netvibe-factory-shell-${hash.digest("hex").slice(0, 24)}`;
 	writeFileSync(
 		"dist/sw.js",
-		`const version=${JSON.stringify(name)}, files=${JSON.stringify(paths)};\n${worker}`,
+		`const version=${JSON.stringify(name)}, files=${JSON.stringify(paths)},digests=${JSON.stringify(digests)};\n${worker}`,
 	);
 	console.log("Built versioned public shell with", paths.length, "files");
 }

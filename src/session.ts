@@ -54,10 +54,12 @@ export async function request<T>(
 	session: Session,
 	path: string,
 	body?: unknown,
+	expectedRole?: string,
 ) {
 	const token = await session.token();
 	const r = await fetch(path, {
 		headers: {
+			...(expectedRole ? { "X-Factory-Role": expectedRole } : {}),
 			Authorization: `Bearer ${token}`,
 			"Content-Type": "application/json",
 		},

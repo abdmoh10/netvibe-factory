@@ -242,6 +242,14 @@ const { chromium: engine } = require("playwright-core");
 				await input("cashDate", "2000-01-01");
 				await p.getByText(/Net cash · 0.00 ETB/).waitFor();
 				await check("mobile daily cash");
+				await p.route("**/api", (route) => route.fulfill({ json: [] }));
+				await p.evaluate(() => window.dispatchEvent(new Event("online")));
+				await p.getByText("Access denied", { exact: true }).waitFor();
+				await click("Open offline");
+				await input("unlock", password);
+				await click("Unlock branch");
+				await p.getByText("Access denied", { exact: true }).waitFor();
+				await check("membership removed, session and offline access locked");
 			} catch (e) {
 				console.log((await p.locator("body").innerText()).slice(0, 750));
 				throw e;

@@ -11,7 +11,8 @@
     "test:browser": "node checks/browser.cjs",
     "recover": "node --import tsx checks/recover.ts",
     "recover:server": "node --import tsx checks/recoverServer.ts",
-    "test:snapshot": "node --import tsx checks/snapshotDrill.ts",
+    "test:worker": "node --import tsx checks/workerDrill.ts",
+    "test:snapshot": "node --import tsx checks/snapshotDrill.ts && npm run test:worker",
     "test:offline": "node checks/offline.cjs"
   },
   "keywords": [],

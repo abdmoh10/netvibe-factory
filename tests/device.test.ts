@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { Scope } from "../src/access";
 import {
+	checkEnrollment,
 	deviceExists,
 	enroll,
 	localShift,
@@ -175,16 +176,26 @@ test("offline mill balances, holds and revoked sync retain pending records", asy
 	await localCopy.add(sale);
 	await assert.rejects(localCopy.add(sale), /stock/);
 	await assert.rejects(localCopy.add({ ...sale, lot: "second" }), /stock/);
-	revoked = true;
-	await assert.rejects(reconcile(user, site, password), /denied/);
+
 	const reopened = await localShift(password);
 	assert.equal(reopened.count(), 2);
 	const sheet = await reopened.read();
 	assert.equal(sheet.lots.find((l) => l.lot === "grain")?.qty, 20000);
 	assert.equal(sheet.lots.find((l) => l.lot === "first")?.qty, 2500);
 	assert.equal(sheet.lots.find((l) => l.lot === "second-B")?.status, "hold");
+	await checkEnrollment("other", []);
+	await checkEnrollment(user.uid, [site]);
+	assert.equal((await localShift(password)).count(), 2);
+	revoked = true;
+	await assert.rejects(reconcile(user, site, password), /denied/);
+	await assert.rejects(localShift(password), /denied/);
+	await assert.rejects(reopened.read(), /deviceChanged/);
 	revoked = false;
 	const synced = await reconcile(user, site, password);
 	assert.deepEqual(synced?.lots, sheet.lots);
+	await checkEnrollment(user.uid, [{ ...site, role: "store" }]);
+	await assert.rejects(localShift(password), /denied/);
+	await reconcile(user, site, password);
+	assert.equal((await localShift(password)).count(), 0);
 	await reconcile(user, site, password, true);
 });

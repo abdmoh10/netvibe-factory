@@ -31,6 +31,9 @@ export default function Offline({
 			);
 		}
 		const shiftEnd = shift.expires;
+		const verify = setInterval(() => {
+			shift.read().catch(() => set(undefined));
+		}, 30000);
 		reset();
 		window.addEventListener("pointerdown", reset);
 		window.addEventListener("keydown", reset);
@@ -41,6 +44,7 @@ export default function Offline({
 		document.addEventListener("visibilitychange", visibility);
 		window.addEventListener("pagehide", visibility);
 		return () => {
+			clearInterval(verify);
 			clearTimeout(timer);
 			window.removeEventListener("pointerdown", reset);
 			window.removeEventListener("keydown", reset);
@@ -71,7 +75,7 @@ export default function Offline({
 							say(
 								w(
 									e instanceof Error &&
-										["expiredDevice", "noDevice"].includes(e.message)
+										["expiredDevice", "noDevice", "denied"].includes(e.message)
 										? e.message
 										: "unlockError",
 								),

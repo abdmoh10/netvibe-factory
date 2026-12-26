@@ -20,10 +20,63 @@ export type Pending = {
 	key: string;
 	command: Command;
 };
+type Row = Omit<Pending, "command"> & {
+	iv: Uint8Array<ArrayBuffer>;
+	cipher: ArrayBuffer;
+};
+const encode = (value: unknown) =>
+	new TextEncoder().encode(JSON.stringify(value));
+const binding = (row: Omit<Pending, "command">) =>
+	encode(["factory-retry-v2", row.key, row.id, row.order]);
+const generate = () =>
+	crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, [
+		"encrypt",
+		"decrypt",
+	]);
+async function seal(
+	{ command, ...row }: Pending,
+	secret: CryptoKey,
+): Promise<Row> {
+	const iv = crypto.getRandomValues(new Uint8Array(12));
+	const cipher = await crypto.subtle.encrypt(
+		{ name: "AES-GCM", iv, additionalData: binding(row) },
+		secret,
+		encode(command),
+	);
+	return { ...row, iv, cipher };
+}
+async function open(
+	{ iv, cipher, ...row }: Row,
+	secret: CryptoKey,
+): Promise<Pending> {
+	const bytes = await crypto.subtle.decrypt(
+		{ name: "AES-GCM", iv, additionalData: binding(row) },
+		secret,
+		cipher,
+	);
+	return { ...row, command: JSON.parse(new TextDecoder().decode(bytes)) };
+}
 const db = new Dexie("netvibe-factory-v1") as Dexie & {
-	pending: Table<Pending, string>;
+	pending: Table<Row, string>;
+	secrets: Table<CryptoKey, string>;
 };
 db.version(1).stores({ pending: "id,key" });
+// A failed upgrade rolls back both tables, preserving legacy pending entries.
+db.version(2)
+	.stores({ pending: "id,key", secrets: "" })
+	.upgrade(async (tx) => {
+		const pending = tx.table("pending");
+		const keys = tx.table("secrets");
+		const rows: Pending[] = await pending.toArray();
+		for (const row of rows) {
+			let secret = await keys.get(row.key);
+			if (!secret) {
+				secret = await Dexie.waitFor(generate());
+				await keys.add(secret, row.key);
+			}
+			await pending.put(await Dexie.waitFor(seal(row, secret)));
+		}
+	});
 export function queue<T>(session: Session, s: Scope) {
 	const path = `/api/${encodeURIComponent(s.tenant)}/${encodeURIComponent(s.branch)}`;
 	const key = JSON.stringify([
@@ -33,29 +86,49 @@ export function queue<T>(session: Session, s: Scope) {
 		s.role,
 		s.industry,
 	]);
-	const list = async () =>
+	const rows = async () =>
 		(await db.pending.where({ key }).toArray()).sort(
 			(a, b) => (a.order ?? 0) - (b.order ?? 0),
 		);
+	const list = async () => {
+		const stored = await rows();
+		if (!stored.length) return [];
+		const secret = await db.secrets.get(key);
+		if (!secret) throw Error("retryLocked");
+		try {
+			return await Promise.all(stored.map((row) => open(row, secret)));
+		} catch {
+			throw Error("retryLocked");
+		}
+	};
 	return {
 		list,
-		read: () => request<T>(session, path),
+		read: () => request<T>(session, path, undefined, s.role),
 		async add(command: Command) {
-			await db.transaction("rw", db.pending, async () => {
-				const existing = await list();
+			await db.transaction("rw", db.pending, db.secrets, async () => {
+				const existing = await rows();
+				let secret = await db.secrets.get(key);
+				if (!secret) {
+					if (existing.length) throw Error("retryLocked");
+					secret = await Dexie.waitFor(generate());
+					await db.secrets.add(secret, key);
+				}
 				const order = Math.max(
 					Date.now(),
 					(existing[existing.length - 1]?.order ?? 0) + 1,
 				);
-				await db.pending.add({ id: commandId(), key, command, order });
+				const row = await Dexie.waitFor(
+					seal({ id: commandId(), key, command, order }, secret),
+				);
+				await db.pending.add(row);
 			});
 		},
 		async sync() {
 			const entries = await list();
 			for (const { id, command } of entries) {
-				await request(session, path, { id, command });
+				await request(session, path, { id, command }, s.role);
 			}
-			const snapshot = await request<T>(session, path);
+			const snapshot = await request<T>(session, path, undefined, s.role);
 			await db.pending.bulkDelete(entries.map((p) => p.id));
 			return snapshot;
 		},

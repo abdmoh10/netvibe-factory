@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Scope } from "./access";
-import { deviceExists, enroll, reconcile } from "./device";
+import { checkShell, deviceExists, enroll, reconcile } from "./device";
 import type { Session } from "./session";
 export function DeviceForm({
 	user,
@@ -58,17 +58,18 @@ export function DeviceForm({
 						wait(true);
 						say("");
 						try {
-							if (
-								import.meta.env.PROD &&
-								!forget &&
-								!navigator.serviceWorker?.controller
-							)
+							if (import.meta.env.PROD && !exists && !(await checkShell()))
 								throw Error("cacheFirst");
 							let reviews = 0;
 							if (exists)
 								reviews =
 									(await reconcile(user, site, pass, forget))?.reviews ?? 0;
 							else await enroll(user, site, pass);
+							const filesReady =
+								forget ||
+								!exists ||
+								!import.meta.env.PROD ||
+								(await checkShell());
 							form.reset();
 							set(!forget);
 							say(
@@ -86,7 +87,21 @@ export function DeviceForm({
 												"መረጃው ተቀምጧል። ወጥተው ያለ ኢንተርኔት ይክፈቱ።",
 											),
 							);
-							if (exists && !forget) await refresh();
+							if (exists && !forget) {
+								if (!filesReady) {
+									say(
+										(previous) =>
+											(reviews ? previous + " " : "") +
+											t(
+												"Sync complete. Offline files are missing. Stay online, close all app windows and reopen. Keep browser data.",
+												"መረጃው ተመሳስሏል። የመስመር ውጭ ፋይሎች ጎድለዋል። ኢንተርኔት ሳያቋርጡ ሁሉንም የመተግበሪያውን መስኮቶች ዘግተው እንደገና ይክፈቱ። የአሳሹን መረጃ አያጥፉ።",
+											),
+									);
+								}
+								await refresh().catch(() =>
+									say((previous) => previous + " " + w("retry")),
+								);
+							}
 						} catch (e) {
 							say(
 								w(

@@ -14,7 +14,7 @@ Clean Node 24 install, lint, strict TypeScript, 21 automated tests and both bund
 
 1. Bakery owners can save branch recipes. The simulated form test checks scaling, shortages and final stock. API and domain tests cover role restrictions and mismatched quantities. Branch owners can define product-specific sales packs. Tests cover all four products, cross-branch isolation, invalid quantities and a simulated pack sale. Saved recipes currently require one lot per ingredient and a new name for revisions. Bakery now supports a flour lot plus up to 12 approved yeast, sugar or salt lots, optional waste within the total consumed weight and recall by any ingredient. A regression test covers failed draws, cost and yeast recall. Owner material costs allocate purchase cents by cumulative usage. Mill and dairy show input differences separately. Validate inspections, process records and recall procedures with qualified factory staff. Current manual references alone cannot establish food safety. Owner reports now list affected sales, including fully sold bran. Contact and resolution tracking remain manual.
 2. Decide access policy and real prices before enforcing subscriptions. Cash totals assume paid transactions and exclude subscriptions. No accounting ledger or profit calculation.
-3. Handle cold offline startup, stale sessions and shared-device storage. Dates display in both calendars but entry uses Gregorian dates. Review Amharic and test real novice workflows.
+3. Verify offline startup and revocation on real devices. Use separate browser profiles. Dates display in both calendars but entry uses Gregorian dates. Review Amharic and test real novice workflows.
 4. Verify separate staging authentication, permissions, rate limits, D1 compatibility, backup recovery, journal growth and concurrency under load. Introduce bounded snapshots before scaling. No production actions without explicit approval. Android and Windows follow web validation.
 
 ### Phase 5 · setup
@@ -31,7 +31,7 @@ Ordered, user/branch/role-scoped retry queue with automatic reconnect and local 
 
 ### Next task
 
-Phase 7. Harden session expiry and revocation, test concurrent devices and failed retries, restrict unnecessary response fields and bound journal reads before scaling. Check bilingual errors and small screens. Use synthetic fixtures. Separate staging configuration, real food process validation and any production action remain pending.
+Phase 7. Validate the built application on isolated staging with synthetic accounts. Test large branches and snapshot-based replay before scaling. Check bilingual errors and small screens. Use synthetic fixtures. Separate staging configuration, real food process validation and any production action remain pending.
 
 ### Branding and startup performance
 
@@ -71,8 +71,16 @@ Encrypted branch enrollment, shift-limited unlock, local stock validation and au
 
 Offline stock, expiry and duplicate batch conflicts now go to owner review without posting balances. The competing sale test covers retry, recall tracing, owner-only closure and encrypted restore. Mobile Chromium verified a later expense synced and the resolution appeared in activity.
 
-34 automated tests, lint, typecheck, client and Worker builds, local snapshot drill and both Chromium checks passed. The production-build offline check seeded enrollment from a synthetic API, stopped the server, reopened, recorded a sale, reloaded and verified persisted stock. The separate mobile check covered enrollment through the UI, local expense entry and authenticated sync. Initial compressed budget is 93,614 bytes.
+37 automated tests, lint, typecheck, client and Worker builds, local snapshot drill and both Chromium checks passed. The production-build offline check seeded enrollment from a synthetic API, stopped the server, reopened, recorded a sale, reloaded and verified persisted stock. The separate mobile check covered enrollment through the UI, local expense entry and authenticated sync. Initial compressed budget is 94,065 bytes.
 
 Owner daily cash, activity and recall dates now use Ethiopian local days for synced transactions. Tests cover midnight, future clock fallback, disputed entries and mobile date selection. Device clocks remain unverified.
 
-Next address shared retry queue encryption and role revocation. Validate installed iOS and older hardware before pilot. Native APK and Windows .exe builds remain pending.
+### Storage, access changes and staging preparation
+
+- Encrypted ordinary retries passed a migration test with existing work, tampered ciphertext and a missing key. Scope and ordering metadata remain visible. Staff still need separate profiles.
+- The browser test simulated membership removal on reconnect and verified sign-out and denial of offline unlock. Tests also covered changed roles, retained work and reauthorization. A first test run hung on a Node timer. Using the browser timer tied to the app window fixed teardown.
+- Chromium recovered a missing public file and rejected content from a different build. Checks ran at 320 and 360 px using Chromium 133 on Linux.
+- Journal reads use 200-row pages with a fixed upper sequence. A 402-entry test covered totals, missing records and sales privacy. The Worker still holds the replayed state in memory and sends full history to the owner. Large branches need snapshots and load tests.
+- The compiled API Worker passed local signed identity, verified email, audience, authorization, duplicate write, D1 and revocation checks. All keys and accounts were synthetic. Real Firebase, remote migrations and HTTPS installation are unverified.
+
+Next obtain authorization for isolated staging and remote test migrations. Validate installed iOS and older hardware before pilot. Native APK and Windows .exe builds remain pending.

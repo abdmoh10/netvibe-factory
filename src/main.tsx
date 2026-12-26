@@ -75,6 +75,54 @@ function App() {
 	const [index, pick] = useState(0);
 	const [error, fail] = useState("");
 	const [et, calendar] = useState(false);
+	useEffect(() => {
+		if (!user) return;
+		let live = true,
+			checking = false;
+		const refresh = async () => {
+			if (checking || document.hidden || navigator.onLine === false) return;
+			checking = true;
+			try {
+				const scopes = await request<Scope[]>(user, "/api");
+				if (!live) return;
+				const lost = sites.some(
+					(old) =>
+						!scopes.some(
+							(now) =>
+								old.tenant === now.tenant &&
+								old.branch === now.branch &&
+								old.role === now.role &&
+								old.industry === now.industry,
+						),
+				);
+				if (lost) {
+					sign(undefined);
+					load([]);
+					fail("denied");
+					void user.logout();
+				}
+				await (await import("./device")).checkEnrollment(user.uid, scopes);
+			} catch (e) {
+				if (live && e instanceof Error && e.message === "signin") {
+					sign(undefined);
+					load([]);
+					fail("signin");
+					void user.logout();
+				}
+			} finally {
+				checking = false;
+			}
+		};
+		const timer = window.setInterval(refresh, 300000);
+		window.addEventListener("online", refresh);
+		document.addEventListener("visibilitychange", refresh);
+		return () => {
+			live = false;
+			window.clearInterval(timer);
+			window.removeEventListener("online", refresh);
+			document.removeEventListener("visibilitychange", refresh);
+		};
+	}, [user, sites]);
 	return (
 		<main className={user ? "inside" : "entry"} lang={t("en", "am")}>
 			<header>
@@ -146,6 +194,7 @@ function App() {
 									request<Scope[]>(u, "/api"),
 									import("./Workspace"),
 								]);
+								await (await import("./device")).checkEnrollment(u.uid, scopes);
 								setWorkspace(() => workspace.Workspace);
 
 								load(scopes);

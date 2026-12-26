@@ -68,3 +68,38 @@ self.addEventListener("fetch", (event) => {
 		})(),
 	);
 });
+
+// Only repair files from this build. Never mix a newer index with an older bundle.
+self.addEventListener("message", (event) => {
+	const port = event.ports[0];
+	if (!port || event.data !== "factory-check-shell") return;
+	event.waitUntil(
+		(async () => {
+			try {
+				const cache = await caches.open(version);
+				for (const path of files) {
+					if (await cache.match(path)) continue;
+					const result = await fetch(new URL(path, self.location.origin), {
+						credentials: "omit",
+						redirect: "error",
+						cache: "reload",
+					});
+					if (!result.ok) throw Error("Unavailable");
+					const digest = await crypto.subtle.digest(
+						"SHA-256",
+						await result.clone().arrayBuffer(),
+					);
+					if (
+						btoa(String.fromCharCode(...new Uint8Array(digest))) !==
+						digests[path]
+					)
+						throw Error("Different build");
+					await cache.put(path, result);
+				}
+				port.postMessage(true);
+			} catch {
+				port.postMessage(false);
+			}
+		})(),
+	);
+});

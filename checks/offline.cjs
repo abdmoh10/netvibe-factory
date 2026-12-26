@@ -9,6 +9,7 @@ const types = {
 	png: "image/png",
 	webmanifest: "application/manifest+json",
 };
+let mismatch = false;
 const server = http.createServer((req, res) => {
 	if (req.url === "/api/synthetic/bakery")
 		return res
@@ -51,6 +52,7 @@ const server = http.createServer((req, res) => {
 		"Content-Type": types[path.split(".").pop()],
 		"Cache-Control": "no-store",
 	});
+	if (mismatch && path === "/index.html") return res.end("other version");
 	res.end(readFileSync(`dist${path}`));
 });
 async function run() {
@@ -93,6 +95,17 @@ async function run() {
 			define: { "import.meta.env": "{}" },
 		});
 		await page.addScriptTag({ content: fixture.outputFiles[0].text });
+		const verify = () => page.evaluate(() => window.fixture.checkShell());
+		assert.equal(await verify(), true);
+		await page.evaluate(async () => {
+			const cache = await caches.open((await caches.keys())[0]);
+			await cache.delete("/index.html");
+		});
+		mismatch = true;
+		assert.equal(await verify(), false);
+		mismatch = false;
+		assert.equal(await verify(), true);
+		console.log("Offline file repair and mixed-version rejection passed");
 		await page.evaluate(() =>
 			window.fixture.enroll(
 				{ uid: "clerk", token: async () => "test" },

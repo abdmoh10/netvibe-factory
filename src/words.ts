@@ -129,6 +129,10 @@ export const words: Record<string, [string, string]> = {
 	duplicate: ["This code is already in use.", "መለያው ተመዝግቧል።"],
 	whole: ["Enter whole pieces.", "ሙሉ ቁጥር ያስገቡ።"],
 	yield: ["Output exceeds input.", "ምርቱ ከግብዓቱ በልጧል።"],
+	retryLocked: [
+		"Cannot read pending work. Keep this browser data and contact the owner.",
+		"በመጠበቅ ላይ ያለውን ሥራ ማንበብ አልተቻለም። የአሳሹን መረጃ ሳያጠፉ ባለቤቱን ያነጋግሩ።",
+	],
 	denied: ["Access denied", "መዳረሻ የለዎትም"],
 	signin: ["Check sign-in and email verification.", "መግቢያዎን እና ኢሜይልዎን ያረጋግጡ።"],
 	retry: ["Check connection and retry.", "ግንኙነትዎን ያረጋግጡና ይድገሙ።"],

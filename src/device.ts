@@ -28,6 +28,9 @@ type Data = {
 	pending: State["events"];
 };
 type Locked = {
+	ownerTag?: string;
+	scopeTag?: string;
+	suspended?: boolean;
 	rev: string;
 	salt: Uint8Array<ArrayBuffer>;
 	iv: Uint8Array<ArrayBuffer>;
@@ -57,9 +60,42 @@ function same(a: Scope, b: Scope) {
 		a.role === b.role
 	);
 }
+// Compare the enrolled profile with authenticated membership without opening its contents.
+async function tag(salt: Locked["salt"], uid: string, site?: Scope) {
+	const data = JSON.stringify([
+		Array.from(salt),
+		uid,
+		site && [site.tenant, site.branch, site.industry, site.role],
+	]);
+	const bytes = await crypto.subtle.digest(
+		"SHA-256",
+		new TextEncoder().encode(data),
+	);
+	return Array.from(new Uint8Array(bytes)).join(".");
+}
+async function suspend(expected: string) {
+	await db.transaction("rw", db.slot, async () => {
+		const current = await db.slot.get(id);
+		if (current?.rev === expected && !current.suspended)
+			await db.slot.put({ ...current, suspended: true, rev: commandId() }, id);
+	});
+}
+export async function checkEnrollment(uid: string, scopes: Scope[]) {
+	const current = await db.slot.get(id);
+	if (
+		!current?.ownerTag ||
+		current.suspended ||
+		current.ownerTag !== (await tag(current.salt, uid))
+	)
+		return;
+	const tags = await Promise.all(
+		scopes.map((site) => tag(current.salt, uid, site)),
+	);
+	if (!tags.includes(current.scopeTag ?? "")) await suspend(current.rev);
+}
 async function fresh(user: Session, site: Scope): Promise<Data> {
 	if ((await queue(user, site).list()).length) throw Error("pendingFirst");
-	const v = await request<Sheet>(user, path(site));
+	const v = await request<Sheet>(user, path(site), undefined, site.role);
 	if (!same(v, site)) throw Error("denied");
 	const now = Date.now();
 	return {
@@ -89,10 +125,12 @@ async function write(
 		new TextEncoder().encode(JSON.stringify(data)),
 	);
 	const rev = commandId();
+	const ownerTag = await tag(salt, data.uid);
+	const scopeTag = await tag(salt, data.uid, data.sheet);
 	await db.transaction("rw", db.slot, async () => {
 		const old = await db.slot.get(id);
 		if (old?.rev !== expected) throw Error("deviceChanged");
-		await db.slot.put({ rev, salt, iv, cipher }, id);
+		await db.slot.put({ rev, salt, iv, cipher, ownerTag, scopeTag }, id);
 	});
 	return rev;
 }
@@ -123,6 +161,7 @@ async function unlock(password: string) {
 }
 export async function localShift(password: string) {
 	const { data, key, locked } = await unlock(password);
+	if (locked.suspended) throw Error("denied");
 	checkTime(data);
 	let rev = locked.rev;
 	async function read() {
@@ -186,17 +225,48 @@ export async function reconcile(
 		});
 		return;
 	}
-	await fresh(user, site);
-	let reviews = 0;
-	for (const { id, command, time } of data.pending) {
-		if (!deviceActions.includes(command.action)) throw Error("denied");
-		const response = await request<{ review?: boolean }>(user, path(site), {
-			id,
-			command: { ...command, recordedAt: time },
-		});
-		if (response.review) reviews++;
+	try {
+		await fresh(user, site);
+		let reviews = 0;
+		for (const { id, command, time } of data.pending) {
+			if (!deviceActions.includes(command.action)) throw Error("denied");
+			const response = await request<{ review?: boolean }>(
+				user,
+				path(site),
+				{
+					id,
+					command: { ...command, recordedAt: time },
+				},
+				site.role,
+			);
+			if (response.review) reviews++;
+		}
+		const replacement = await fresh(user, site);
+		await write(replacement, key, locked.salt, locked.rev);
+		return { ...replacement.sheet, reviews };
+	} catch (e) {
+		if (e instanceof Error && e.message === "denied") await suspend(locked.rev);
+		throw e;
 	}
-	const replacement = await fresh(user, site);
-	await write(replacement, key, locked.salt, locked.rev);
-	return { ...replacement.sheet, reviews };
+}
+
+export function checkShell(): Promise<boolean> {
+	const worker = navigator.serviceWorker?.controller;
+	if (!worker || typeof MessageChannel === "undefined")
+		return Promise.resolve(false);
+	return new Promise((resolve) => {
+		const channel = new MessageChannel();
+		const done = (ready: boolean) => {
+			clearTimeout(timer);
+			channel.port1.close();
+			resolve(ready);
+		};
+		const timer = setTimeout(() => done(false), 12000);
+		channel.port1.onmessage = (event) => done(event.data === true);
+		try {
+			worker.postMessage("factory-check-shell", [channel.port2]);
+		} catch {
+			done(false);
+		}
+	});
 }
