@@ -1,0 +1,78 @@
+import "fake-indexeddb/auto";
+import assert from "node:assert/strict";
+import test from "node:test";
+import type { Scope } from "../src/access";
+import { reservedLots } from "../src/reservations";
+import { queue } from "../src/session";
+
+test("offline sales stay ordered and isolated through partial replay and reconnect", async () => {
+	const site: Scope = {
+		tenant: "t",
+		branch: "b",
+		role: "sales",
+		industry: "bakery",
+	};
+	const user = {
+		uid: "user",
+		token: async () => "test",
+		logout: async () => {},
+	};
+	const q = queue(user, site);
+	const sale = {
+		action: "sell" as const,
+		lot: "a",
+		qty: 1000,
+		customer: "one",
+		cents: 100,
+	};
+	await q.add(sale);
+	await q.add({ ...sale, customer: "two" });
+	assert.equal(
+		(await queue({ ...user, uid: "someone" }, site).list()).length,
+		0,
+	);
+	assert.equal(
+		(await queue(user, { ...site, branch: "other" }).list()).length,
+		0,
+	);
+	const entries = await q.list();
+	const [lot] = reservedLots(
+		[
+			{
+				lot: "a",
+				item: "bread",
+				raw: false,
+				status: "released",
+				qty: 3000,
+				unit: "pcs",
+				expiry: "2099-01-01",
+			},
+		],
+		entries,
+	);
+	assert.equal(lot.qty, 1000);
+	assert.equal(
+		reservedLots([{ ...lot, qty: 2000 }], entries, [entries[0].id])[0].qty,
+		1000,
+	);
+	const confirmed = new Set<string>();
+	let offline = true;
+	globalThis.fetch = async (_, init) => {
+		if (init?.body) {
+			const { command, id } = JSON.parse(String(init.body));
+			if (offline && command.customer === "two") throw Error("offline");
+			confirmed.add(id);
+		}
+		return Response.json({ ok: true });
+	};
+	await assert.rejects(q.sync());
+	assert.deepEqual([...confirmed], [entries[0].id]);
+	assert.equal((await q.list()).length, 2);
+	offline = false;
+	await q.sync();
+	assert.deepEqual(
+		[...confirmed],
+		entries.map((e) => e.id),
+	);
+	assert.equal((await q.list()).length, 0);
+});

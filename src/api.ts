@@ -91,6 +91,9 @@ export function api(
 			return c.json({
 				...s,
 				lots: state.lots,
+				confirmedSales: state.events
+					.filter((e) => e.actor === uid && e.command.action === "sell")
+					.map((e) => e.id),
 				...(s.role === "owner" || s.role === "sales"
 					? { packOptions: savedPacks(state) }
 					: {}),

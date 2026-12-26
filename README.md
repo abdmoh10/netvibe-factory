@@ -47,3 +47,9 @@ The production client includes Firebase account creation and verification. A ver
 ### Practice manual billing
 
 Use a newly registered practice factory. Under Subscriptions select the sample plan and report a fictional bank or Telebirr reference. Sign in as Payment reviewer to approve or reject it. Reviewers are provisioned separately in the database, never by a browser role selector outside development. Submitted months and total price are preserved when a plan is retired. An approval extends the recorded end date by calendar months. No funds move and access enforcement is disabled. No real plans or reviewers are seeded by migrations.
+
+### Interrupted sales and mobile checks
+
+After online sign-in the open sales screen accepts multiple disconnected sales. Queued deductions appear immediately. Financial totals are confirmed by the server. Reconnection retries entries in order with stable IDs. Resolve a rejected entry before later ones can sync. Do not clear site storage while records are pending. Use a dedicated device profile for synthetic data. Fresh offline startup is not supported.
+
+With a compatible local Chromium executable set CHROME_BIN to its path, then run `npm run test:browser`. The optional mobile test starts an isolated local server on port 5187 and stops it on exit. The regular CI checks run without a browser.

@@ -7,7 +7,8 @@
     "build": "vite build && esbuild src/worker.ts --bundle --format=esm --platform=browser --conditions=workerd --outfile=dist-worker/index.js",
     "dev": "vite",
     "typecheck": "tsc --noEmit",
-    "lint": "biome lint src tests vite.config.ts"
+    "lint": "biome lint src tests checks vite.config.ts",
+    "test:browser": "node checks/browser.cjs"
   },
   "keywords": [],
   "author": "",
@@ -31,6 +32,7 @@
     "esbuild": "^0.28.2",
     "fake-indexeddb": "^6.2.9",
     "jsdom": "^31.3.0",
+    "playwright-core": "^1.51.1",
     "tsx": "^4.23.16",
     "typescript": "^5.9.3",
     "vite": "^7.3.8"

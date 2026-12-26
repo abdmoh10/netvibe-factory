@@ -1,0 +1,142 @@
+const { spawn } = require("node:child_process");
+
+const { chromium: engine } = require("playwright-core");
+(async () => {
+	const server = spawn(
+		process.execPath,
+		[
+			"node_modules/vite/bin/vite.js",
+			"--host",
+			"127.0.0.1",
+			"--port",
+			"5187",
+			"--strictPort",
+		],
+		{ stdio: ["ignore", "pipe", "inherit"] },
+	);
+	try {
+		await new Promise((resolve, reject) => {
+			server.once("exit", () => reject(Error("Test server unavailable")));
+			server.stdout.on("data", (data) => {
+				if (String(data).includes("5187")) resolve();
+			});
+		});
+		const b = await engine.launch({
+			executablePath: process.env.CHROME_BIN,
+			headless: true,
+			args: process.env.CHROME_ARGS ? JSON.parse(process.env.CHROME_ARGS) : [],
+		});
+		try {
+			const p = await b.newPage({ viewport: { width: 360, height: 780 } });
+			p.setDefaultTimeout(8000);
+			p.on("pageerror", (err) => console.log(err));
+			p.on("response", (r) => {
+				if (r.status() >= 400) console.log(r.status(), r.url());
+			});
+			const click = (name) =>
+				p.getByRole("button", { name, exact: true }).click();
+			const input = (key, val) => p.locator(`input[name=${key}]`).fill(val);
+			const login = async (role) => {
+				await p.locator("select[name=role]").selectOption(role);
+				await click("Sign in");
+				await p.getByText("Sign out").waitFor();
+			};
+			const details = (name) =>
+				p.locator("summary").filter({ hasText: name }).click();
+			const check = async (name) => {
+				if (
+					await p.evaluate(
+						() => document.documentElement.scrollWidth > innerWidth,
+					)
+				)
+					throw Error(`overflow ${name}`);
+				console.log(name, "ok");
+			};
+			try {
+				await p.goto("http://127.0.0.1:5187/");
+				await login("newowner");
+				await input("company", "Test Factory");
+				await input("location", "East");
+				await click("Create factory");
+				await details("Staff and branches");
+				await input("email", "newstaff@example.org");
+				await click("Invite staff");
+				await p.getByText("Remove access").waitFor();
+				await check("invited");
+				await input("location", "West");
+				await click("Add branch");
+				await p
+					.locator("option")
+					.filter({ hasText: "West" })
+					.first()
+					.waitFor({ state: "attached" });
+				await details("Subscriptions");
+				await input("reference", "ABC");
+				await click("Report subscription payment");
+				await p.getByText("Test Factory · Pending").waitFor();
+				await check("billing");
+				await click("Sign out");
+				await login("newstaff");
+				await click("Accept invitation");
+				await p.getByText("Receive stock").waitFor();
+				await check("staff");
+				await click("አማርኛ");
+				await check("Amharic");
+				await click("English");
+				await click("Sign out");
+				await login("reviewer");
+				await details("Subscriptions");
+				p.on("dialog", (d) => d.accept());
+				await click("Approve");
+				await p
+					.getByText("Test Factory · Pending")
+					.waitFor({ state: "detached" });
+				await check("review");
+				await click("Sign out");
+				await login("owner");
+				await click("Receive stock");
+				await input("supplier", "Mill");
+				await input("lot", "F");
+				await input("qty", "5");
+				await input("expiry", "2099-01-01");
+				await input("cents", "20");
+				await click("Save");
+				const approve = async () => {
+					await click("Approve batch");
+					await input("record", "checked");
+					await click("Save");
+				};
+				await approve();
+				await click("Record production");
+				await input("used", "2");
+				await input("qty", "10");
+				await input("lot", "Bread1");
+				await input("expiry", "2099-01-01");
+				await click("Save");
+				await approve();
+				await p.getByRole("button", { name: "Record sale" }).waitFor();
+				await p.context().setOffline(true);
+				for (const customer of ["Shop1", "Shop2"]) {
+					await click("Record sale");
+					await input("customer", customer);
+					await input("qty", "3");
+					await input("cents", "10");
+					await click("Save");
+					await p.getByText(customer, { exact: false }).first().waitFor();
+				}
+				await p.getByText("4 pieces", { exact: false }).first().waitFor();
+				await p.context().setOffline(false);
+				await p.getByText("Retry sync").waitFor({ state: "detached" });
+				await p.getByText("4 pieces", { exact: false }).first().waitFor();
+				await check("two disconnected sales reconciled");
+			} catch (e) {
+				console.log((await p.locator("body").innerText()).slice(0, 750));
+				throw e;
+			}
+		} finally {
+			await b.close();
+		}
+	} finally {
+		server.kill();
+	}
+})();

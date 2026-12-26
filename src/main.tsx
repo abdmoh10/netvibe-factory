@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { grants, type Scope } from "./access";
 import { BillingPanel } from "./BillingPanel";
@@ -14,6 +14,7 @@ import {
 	schema,
 	type summary,
 } from "./domain";
+import { reservedLots } from "./reservations";
 import { SetupPanel } from "./SetupPanel";
 import { login, queue, request, type Session } from "./session";
 import { words } from "./words";
@@ -21,6 +22,7 @@ import "./style.css";
 
 type View = Scope & {
 	lots: State["lots"];
+	confirmedSales?: string[];
 	today: string;
 	presets?: Recipe[];
 	packOptions?: Pack[];
@@ -233,6 +235,7 @@ function Workspace({
 			)
 			.sort((a, b) => a.expiry.localeCompare(b.expiry));
 	const shortage = plan.some((i) => !available(i).length);
+	const syncing = useRef(false);
 	const [busy, wait] = useState(false);
 	const [pending, update] = useState<Awaited<ReturnType<typeof q.list>>>([]);
 	useEffect(() => {
@@ -249,7 +252,28 @@ function Workspace({
 			live = false;
 		};
 	}, [q]);
+	useEffect(() => {
+		const reconnect = async () => {
+			if (syncing.current || !pending.length) return;
+			syncing.current = true;
+			wait(true);
+			try {
+				show(await q.sync());
+				update(await q.list());
+				say("saved");
+			} catch {
+				say("retry");
+			} finally {
+				syncing.current = false;
+				wait(false);
+			}
+		};
+		window.addEventListener("online", reconnect);
+		return () => window.removeEventListener("online", reconnect);
+	}, [pending, q]);
 	async function save(data?: FormData) {
+		if (syncing.current) return;
+		syncing.current = true;
 		wait(true);
 		say("");
 		try {
@@ -299,8 +323,7 @@ function Workspace({
 				await q.add(result.data);
 				choose("");
 			}
-			await q.sync();
-			show(await q.read());
+			show(await q.sync());
 			say(data || pending.length ? "saved" : "");
 		} catch (e) {
 			say(
@@ -309,12 +332,15 @@ function Workspace({
 					: "retry",
 			);
 		} finally {
+			syncing.current = false;
 			wait(false);
 			update(await q.list());
 		}
 	}
 	const r = recipes[site.industry];
-	const lots = view?.lots ?? [];
+	const lots = reservedLots(view?.lots ?? [], pending, view?.confirmedSales);
+	const queueSales =
+		pending.length > 0 && pending.every((p) => p.command.action === "sell");
 	const recalls =
 		site.role === "owner" && view?.events
 			? recalledSales({ lots, events: view.events })
@@ -388,6 +414,12 @@ function Workspace({
 			{pending.map((p) => (
 				<article key={p.id}>
 					{t("Awaiting confirmation", "ማረጋገጫ በመጠበቅ ላይ")} · {w(p.command.action)}
+					{p.command.action === "sell" && (
+						<div>
+							{p.command.lot} · {p.command.qty / 1000} · {p.command.customer} ·{" "}
+							{money(p.command.cents)}
+						</div>
+					)}
 					<button
 						type="button"
 						disabled={busy}
@@ -400,7 +432,13 @@ function Workspace({
 									),
 								)
 							) {
-								await q.discard(p.id);
+								try {
+									show(await q.read());
+									await q.discard(p.id);
+								} catch {
+									say("retry");
+									return;
+								}
 								update(await q.list());
 								say("");
 							}
@@ -420,9 +458,18 @@ function Workspace({
 							{money(view.totals.costs)}
 						</section>
 					)}
-					{!pending.length && !action && (
+					{queueSales && (
+						<p>
+							{t(
+								"Sales pending. Available stock includes local deductions. Totals update after sync.",
+								"ሽያጮች በመጠባበቅ ላይ ናቸው። ክምችቱ ቀንሷል። ጠቅላላ ድምሩ ከማመሳሰል በኋላ ይታደሳል።",
+							)}
+						</p>
+					)}
+					{(!pending.length || queueSales) && !action && (
 						<nav>
 							{grants[site.role]
+								.filter((a) => !queueSales || a === "sell")
 								.filter((a) => a !== "payment" || !site.company)
 								.filter((a) => a !== "recipe" || site.industry === "bakery")
 								.map((a) => (

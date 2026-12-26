@@ -70,7 +70,12 @@ export async function request<T>(
 	if (!r.ok) throw Error((data as { error?: string }).error || "retry");
 	return data as T;
 }
-type Pending = { id: string; key: string; command: Command };
+export type Pending = {
+	order?: number;
+	id: string;
+	key: string;
+	command: Command;
+};
 const db = new Dexie("netvibe-factory-v1") as Dexie & {
 	pending: Table<Pending, string>;
 };
@@ -84,18 +89,28 @@ export function queue<T>(session: Session, s: Scope) {
 		s.role,
 		s.industry,
 	]);
-	const list = () => db.pending.where({ key }).toArray();
+	const list = async () =>
+		(await db.pending.where({ key }).toArray()).sort(
+			(a, b) => (a.order ?? 0) - (b.order ?? 0),
+		);
 	return {
 		list,
 		read: () => request<T>(session, path),
 		async add(command: Command) {
-			await db.pending.add({ id: crypto.randomUUID(), key, command });
+			await db.transaction("rw", db.pending, async () => {
+				const existing = await list();
+				const order = Math.max(Date.now(), (existing.at(-1)?.order ?? 0) + 1);
+				await db.pending.add({ id: crypto.randomUUID(), key, command, order });
+			});
 		},
 		async sync() {
-			for (const { id, command } of await list()) {
+			const entries = await list();
+			for (const { id, command } of entries) {
 				await request(session, path, { id, command });
-				await db.pending.delete(id);
 			}
+			const snapshot = await request<T>(session, path);
+			await db.pending.bulkDelete(entries.map((p) => p.id));
+			return snapshot;
 		},
 		async discard(id: string) {
 			await db.pending.where({ id, key }).delete();
