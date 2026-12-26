@@ -4,7 +4,7 @@
   "description": "",
   "scripts": {
     "test": "node --import tsx --test tests/*.test.ts",
-    "build": "vite build && esbuild src/worker.ts --bundle --format=esm --platform=browser --conditions=workerd --outfile=dist-worker/index.js",
+    "build": "vite build && node checks/startup.cjs && esbuild src/worker.ts --bundle --format=esm --platform=browser --conditions=workerd --outfile=dist-worker/index.js",
     "dev": "vite",
     "typecheck": "tsc --noEmit",
     "lint": "biome lint src tests checks vite.config.ts",

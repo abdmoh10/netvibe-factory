@@ -2,8 +2,8 @@ import "fake-indexeddb/auto";
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Scope } from "../src/access";
+import { queue } from "../src/queue";
 import { reservedLots } from "../src/reservations";
-import { queue } from "../src/session";
 
 test("offline sales stay ordered and isolated through partial replay and reconnect", async () => {
 	const site: Scope = {

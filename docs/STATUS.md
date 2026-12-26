@@ -32,3 +32,7 @@ Ordered, user/branch/role-scoped retry queue with automatic reconnect and local 
 ### Next task
 
 Phase 7. Harden session expiry and revocation, test concurrent devices and failed retries, restrict unnecessary response fields and bound journal reads before scaling. Check bilingual errors and small screens. Use synthetic fixtures. Separate staging configuration, real food process validation and any production action remain pending.
+
+### Branding and startup performance
+
+Keep the supplied NetVibe branding, bilingual mobile-first layouts and low-bandwidth budget in all future phases. The local gzip estimate for the sign-in page dropped from 140,799 to 88,261 bytes including branding. It excludes Firebase login and authenticated workspace downloads. Local Chromium with 500 kbps download, 300 ms latency and 4× CPU slowdown reached the email field in about 2.25 seconds. No horizontal overflow at widths 320, 360, 768 and 1200. Mobile scenarios and 21 automated tests passed. Actual older phones and production networking remain unverified. Next continue phase 7.

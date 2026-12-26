@@ -114,7 +114,10 @@ const { chromium: engine } = require("playwright-core");
 				await input("expiry", "2099-01-01");
 				await click("Save");
 				await approve();
-				await p.getByRole("button", { name: "Record sale" }).waitFor();
+				await p
+					.locator("nav button:enabled")
+					.filter({ hasText: "Record sale" })
+					.waitFor();
 				await p.context().setOffline(true);
 				for (const customer of ["Shop1", "Shop2"]) {
 					await click("Record sale");

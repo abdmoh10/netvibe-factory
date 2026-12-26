@@ -26,5 +26,7 @@ export const grants = {
 	sales: ["sell"],
 };
 export function allowed(s: Scope, action: string) {
-	return Object.hasOwn(grants, s.role) && grants[s.role].includes(action);
+	return (
+		Object.keys(grants).includes(s.role) && grants[s.role].includes(action)
+	);
 }

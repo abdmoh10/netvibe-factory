@@ -1,5 +1,5 @@
 import type { Lot } from "./domain";
-import type { Pending } from "./session";
+import type { Pending } from "./queue";
 export function reservedLots(
 	lots: Lot[],
 	pending: Pending[],

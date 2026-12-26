@@ -53,3 +53,9 @@ Use a newly registered practice factory. Under Subscriptions select the sample p
 After online sign-in the open sales screen accepts multiple disconnected sales. Queued deductions appear immediately. Financial totals are confirmed by the server. Reconnection retries entries in order with stable IDs. Resolve a rejected entry before later ones can sync. Do not clear site storage while records are pending. Use a dedicated device profile for synthetic data. Fresh offline startup is not supported.
 
 With a compatible local Chromium executable set CHROME_BIN to its path, then run `npm run test:browser`. The optional mobile test starts an isolated local server on port 5187 and stops it on exit. The regular CI checks run without a browser.
+
+### Lightweight interface
+
+The sign-in page uses the supplied NetVibe Digital Solutions logo as a local 384 px WebP, system fonts and inline vector artwork. The authenticated workspace, IndexedDB queue and domain validation load after authentication. Keep the compressed entry page and its linked assets within 100,000 bytes. The build checks this automatically. Keep the first screen usable at 320 CSS pixels. Avoid external font requests, heavy animation and remote branding dependencies.
+
+The web build targets Chrome 80, Safari 14 and Firefox 78 syntax. This does not guarantee support on those devices. Validate real hardware and server compression before rollout.

@@ -1,6 +1,7 @@
 import { defineConfig } from "vite";
 import { local } from "./tests/local";
 export default defineConfig({
+	build: { target: ["chrome80", "safari14", "firefox78"] },
 	plugins: [
 		{
 			name: "synthetic-factory",
