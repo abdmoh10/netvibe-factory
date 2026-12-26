@@ -152,5 +152,29 @@ test("storekeeper retries a delivery, owner makes bread and sells packs", async 
 		document.querySelector("form option")?.textContent,
 		"R1 · Bread · 1 piece",
 	);
+	await click("Cancel");
+	await click("Add past record");
+	await pause();
+	fill("recordDate", "2024-03-01");
+	fill("documentRef", "March-24");
+	const kind = document
+		.querySelector("form")
+		?.querySelector("select[name=kind]");
+	assert(kind instanceof window.HTMLSelectElement);
+	kind.value = "pastReport";
+	const file = document.querySelector("input[type=file]");
+	assert(file);
+	Object.defineProperty(file, "files", {
+		value: [new File(["March production summary"], "March.txt")],
+	});
+	file.dispatchEvent(new window.Event("change", { bubbles: true }));
+	await pause();
+	assert.equal(
+		document.querySelector("textarea")?.value,
+		"March production summary",
+	);
+	await click("Save");
+	await click("Add past record");
+	assert.match(document.body.textContent, /March production summary/);
 	dom.window.close();
 });

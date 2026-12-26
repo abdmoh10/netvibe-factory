@@ -46,3 +46,7 @@ Follow [the offline delivery plan](OFFLINE.md) during phase 7 and packaging. Reo
 - [ ] Android APK with offline relaunch
 - [ ] Windows desktop .exe installer with offline relaunch
 - [ ] Device-specific restart, upgrade, isolation and reconciliation evidence
+
+### Historical entry and recovery
+
+Owner-only historical records, month filtering, short text report import, manual encrypted branch downloads and isolated SQLite recovery are implemented in development. Local lint, TypeScript, 23 tests and both builds passed. Tests covered report import in a simulated form, access isolation, unchanged balances, failed decryption, refusal to overwrite and successful journal reconstruction. No live backups or remote restores were performed. See [recovery plan](RECOVERY.md) for automation, CSV, original attachments and recovery drills still needed. Continue phase 7 with those requirements and docs/OFFLINE.md.

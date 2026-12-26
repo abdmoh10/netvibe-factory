@@ -27,7 +27,23 @@ const pack = z.strictObject({
 	size: qty,
 });
 export type Pack = z.infer<typeof pack>;
+export const historicalTypes = [
+	"pastSale",
+	"pastPurchase",
+	"pastProduction",
+	"pastExpense",
+	"pastStock",
+	"pastReport",
+] as const;
 export const schema = z.discriminatedUnion("action", [
+	z.strictObject({
+		action: z.literal("archive"),
+		kind: z.enum(historicalTypes),
+		recordDate: z.iso.date(),
+		documentRef: label,
+		details: z.string().trim().min(1).max(1000),
+		cents: z.int().min(0).max(1e13).optional(),
+	}),
 	pack,
 	recipe,
 	z.strictObject({
@@ -108,6 +124,18 @@ export function apply(s: Scope, state: State, e: Entry) {
 		l.qty -= n;
 	}
 	switch (c.action) {
+		case "archive":
+			if (c.recordDate > today) throw Error("futureDate");
+			if (
+				state.events.some(
+					({ command: p }) =>
+						p.action === "archive" &&
+						p.kind === c.kind &&
+						p.documentRef.toLowerCase() === c.documentRef.toLowerCase(),
+				)
+			)
+				throw Error("duplicate");
+			break;
 		case "pack":
 			if (
 				c.product !== r.product &&

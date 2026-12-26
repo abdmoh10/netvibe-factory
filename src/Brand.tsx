@@ -9,11 +9,7 @@ export function Brand({ title }: { title: string }) {
 				alt="NetVibe Digital Solutions"
 			/>
 			<span>{title}</span>
-			<svg
-				aria-hidden="true"
-				viewBox="0 0 480 124"
-				preserveAspectRatio="none"
-			>
+			<svg aria-hidden="true" viewBox="0 0 480 124" preserveAspectRatio="none">
 				<defs>
 					<pattern
 						id="windows"
@@ -50,6 +46,7 @@ export function Brand({ title }: { title: string }) {
 	);
 }
 const paths: Record<string, string> = {
+	archive: "M3 4h18v5H3ZM5 9v11h14V9M9 13h6",
 	receive: "M3 14v6h18v-6M12 3v12m-5-5 5 5 5-5",
 	make: "M3 21V4h4v9l7-5v5l7-5v13ZM7 17h1m4 0h1m4 0h1",
 	release: "M3 12l6 6L21 5",

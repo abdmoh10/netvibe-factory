@@ -8,7 +8,8 @@
     "dev": "vite",
     "typecheck": "tsc --noEmit",
     "lint": "biome lint src tests checks vite.config.ts",
-    "test:browser": "node checks/browser.cjs"
+    "test:browser": "node checks/browser.cjs",
+    "recover": "node --import tsx checks/recover.ts"
   },
   "keywords": [],
   "author": "",

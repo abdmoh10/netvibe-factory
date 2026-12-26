@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { grants, type Scope } from "./access";
+import { BackupPanel } from "./BackupPanel";
 import { ActionIcon } from "./Brand";
 import {
 	batches,
+	historicalTypes,
 	ingredients,
 	type Pack,
 	type Recipe,
@@ -42,6 +44,7 @@ export function Workspace({
 	w: (s: string) => string;
 	et: boolean;
 }) {
+	const reportRef = useRef<HTMLTextAreaElement>(null);
 	const [q] = useState(() => queue<View>(user, site));
 	const [view, show] = useState<View>();
 	const [saleLot, setSaleLot] = useState("");
@@ -114,6 +117,7 @@ export function Workspace({
 				const obj: Record<string, unknown> = { action };
 				const extras = [];
 				for (const [k, v] of data.entries()) {
+					if (k === "cents" && v === "") continue;
 					if (k.startsWith("pick:")) continue;
 					if (k === "loaves" || k === "packs") {
 						obj[k] = Number(v);
@@ -622,6 +626,104 @@ export function Workspace({
 											)}
 										</>
 									)}
+									{action === "archive" && (
+										<>
+											<p>
+												{t(
+													"For history only. Current stock and cash stay unchanged.",
+													"ለታሪክ ብቻ። የአሁኑ ክምችትና ገንዘብ አይቀየሩም።",
+												)}
+											</p>
+											<label>
+												{w("kind")}
+												<select name="kind">
+													{historicalTypes.map((k) => (
+														<option value={k} key={k}>
+															{w(k)}
+														</option>
+													))}
+												</select>
+											</label>
+											<label>
+												{w("recordDate")}
+												<input
+													name="recordDate"
+													type="date"
+													max={view.today}
+													required
+												/>
+											</label>
+											{field("documentRef")}
+											<label>
+												{t(
+													"Import a short text report (.txt, up to 1,000 characters)",
+													"አጭር ሪፖርት ያስገቡ (.txt፣ እስከ 1,000 ፊደላት)",
+												)}
+												<input
+													type="file"
+													accept=".txt,text/plain"
+													onChange={async (e) => {
+														const input = e.currentTarget;
+														const file = input.files?.[0];
+														const target = reportRef.current;
+														if (!file || !target) return;
+														input.value = "";
+														try {
+															if (
+																file.size > 4003 ||
+																!file.name.toLowerCase().endsWith(".txt")
+															)
+																throw Error();
+															const text = new TextDecoder("utf-8", {
+																fatal: true,
+															})
+																.decode(await file.arrayBuffer())
+																.trim();
+															if (
+																!text ||
+																text.length > 1000 ||
+																text.includes("\0")
+															)
+																throw Error();
+															if (
+																target.value &&
+																!confirm(
+																	t(
+																		"Replace the current details?",
+																		"አሁን ያለው ዝርዝር ይቀየር?",
+																	),
+																)
+															)
+																return;
+															target.value = text;
+															say("");
+														} catch {
+															say("badReport");
+														}
+													}}
+												/>
+											</label>
+											<label>
+												{w("details")}
+												<textarea
+													ref={reportRef}
+													name="details"
+													required
+													rows={4}
+													maxLength={1000}
+													style={{
+														width: "100%",
+														fontSize: 16,
+														display: "block",
+													}}
+												/>
+											</label>
+											<label>
+												{w("cents")} · {t("optional", "አማራጭ")}
+												<input name="cents" type="number" min="0" step="0.01" />
+											</label>
+										</>
+									)}
 									{action === "expense" && field("note")}
 									{action === "payment" && (
 										<>
@@ -728,6 +830,16 @@ export function Workspace({
 								))}
 						</details>
 					)}
+					{view.events && site.role === "owner" && (
+						<BackupPanel
+							site={site}
+							user={user}
+							events={view.events}
+							t={t}
+							w={w}
+							pending={pending.length > 0}
+						/>
+					)}
 					{view.events && (
 						<details>
 							<summary>{t("Activity and traceability", "የሥራ ታሪክ")}</summary>
@@ -756,7 +868,9 @@ export function Workspace({
 																		`${i.source} · ${i.used / 1000} ${w("kg")}`,
 																)
 																.join(", ")
-														: k === "ingredient" || k === "product"
+														: k === "ingredient" ||
+																k === "product" ||
+																k === "kind"
 															? w(String(v))
 															: k === "cents"
 																? money(Number(v))

@@ -63,3 +63,9 @@ The web build targets Chrome 80, Safari 14 and Firefox 78 syntax. This does not 
 ### Planned offline apps
 
 The [offline delivery plan](docs/OFFLINE.md) covers Windows desktop (.exe), Android (.apk) and an installable iOS Home Screen PWA. After initial online setup each must reopen and support core work without a connection. These are planned deliverables. See [current status](docs/STATUS.md) for tested capabilities.
+
+### Previous records and backups
+
+As Owner, select Add past record. Choose an original Gregorian date, type and unique reference. Enter details or load a short UTF-8 .txt summary, review it and save. Optionally record the amount in ETB. Find records by month under Previous records and reports. These entries leave live inventory and financial totals unchanged.
+
+After syncing, open Back up this branch and download an encrypted .nvf file. Store it separately from the device and keep the password somewhere safe. Repeat for each branch. See [backup coverage and recovery](docs/RECOVERY.md) before relying on it.
