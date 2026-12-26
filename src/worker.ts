@@ -1,5 +1,6 @@
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { api } from "./api";
+
 const keys = createRemoteJWKSet(
 	new URL(
 		"https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com",
@@ -26,7 +27,7 @@ export default {
 				if (!auth.startsWith("Bearer ")) return "";
 				const { payload } = await jwtVerify(auth.slice(7), keys, {
 					algorithms: ["RS256"],
-					issuer: "https://securetoken.google.com/" + project,
+					issuer: `https://securetoken.google.com/${project}`,
 					audience: project,
 					requiredClaims: ["exp", "iat", "sub", "auth_time"],
 				});

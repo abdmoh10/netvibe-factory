@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import type { Scope } from "./access";
-import { apply, schema, summary, day, type State } from "./domain";
+import { apply, day, type State, schema, summary } from "./domain";
 export interface Store {
 	query(
 		sql: string,

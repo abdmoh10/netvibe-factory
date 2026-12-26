@@ -4,10 +4,10 @@
   "description": "",
   "scripts": {
     "test": "node --import tsx --test tests/*.test.ts",
-    "build": "vite build",
+    "build": "vite build && esbuild src/worker.ts --bundle --format=esm --platform=browser --conditions=workerd --outfile=dist-worker/index.js",
     "dev": "vite",
     "typecheck": "tsc --noEmit",
-    "lint": "biome lint src tests"
+    "lint": "biome lint src tests vite.config.ts"
   },
   "keywords": [],
   "author": "",
@@ -24,9 +24,13 @@
   "devDependencies": {
     "@biomejs/biome": "^2.6.12",
     "@cloudflare/workers-types": "^4.20260702.1",
+    "@types/jsdom": "^30.0.0",
     "@types/node": "^24.19.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "esbuild": "^0.28.2",
+    "fake-indexeddb": "^6.2.9",
+    "jsdom": "^31.3.0",
     "tsx": "^4.23.16",
     "typescript": "^5.9.3",
     "vite": "^7.3.8"

@@ -1,0 +1,111 @@
+* {
+	box-sizing: border-box;
+}
+body {
+	background: #f4f6f1;
+	color: #173e37;
+	font:
+		16px / 1.55 system-ui,
+		sans-serif;
+}
+main {
+	max-width: 740px;
+	margin: auto;
+	padding: 18px;
+	overflow-wrap: anywhere;
+}
+header,
+.row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	flex-wrap: wrap;
+}
+header {
+	font-size: 21px;
+	padding: 10px 0 22px;
+}
+button,
+input,
+select {
+	font: inherit;
+	padding: 11px 14px;
+	border-radius: 12px;
+	border: 1px solid #baccc4;
+	background: white;
+	color: inherit;
+	min-height: 48px;
+	max-width: 100%;
+}
+button,
+summary {
+	cursor: pointer;
+	font-weight: 600;
+}
+input,
+select,
+label {
+	display: block;
+	width: 100%;
+	margin: 5px 0 14px;
+}
+article,
+section,
+form {
+	background: white;
+	border-radius: 18px;
+	padding: 20px;
+	margin: 12px 0;
+	border: 1px solid #dce5de;
+}
+section {
+	background: #123f36;
+	color: white;
+}
+nav {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+	gap: 8px;
+}
+nav button,
+button[type="submit"] {
+	background: #17654e;
+	color: white;
+	border: 0;
+	width: 100%;
+}
+nav button {
+	text-align: left;
+}
+b {
+	color: #935409;
+}
+summary {
+	padding: 12px;
+}
+h1 {
+	font-size: 26px;
+}
+h2 {
+	font-size: 20px;
+}
+form {
+	max-width: 500px;
+	margin: 20px auto;
+}
+[role="status"],
+[role="alert"] {
+	font-weight: bold;
+	color: #8b4016;
+}
+button:hover {
+	border-color: #136252;
+}
+button:disabled {
+	opacity: 0.5;
+}
+section h2 {
+	font-size: 30px;
+	margin: 6px 0;
+}

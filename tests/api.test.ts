@@ -1,6 +1,7 @@
-import test from "node:test";
 import assert from "node:assert/strict";
+import test from "node:test";
 import { local } from "./local";
+
 const url = "/api/demo/bakery";
 const app = local();
 function request(role: string, path = url, body?: unknown) {
@@ -44,4 +45,64 @@ test("retries, redaction and stock isolation", async () => {
 	assert(!sales.events && !sales.totals);
 	assert.equal((await read("other", "/api/other/bakery")).lots.length, 0);
 	assert.equal((await read("owner", "/api/demo/mill")).lots.length, 0);
+});
+test("concurrent sales cannot consume the same remaining bread", async () => {
+	const db = local();
+	const write = (command: object) =>
+		db.request(url, {
+			method: "POST",
+			headers: { Authorization: "owner" },
+			body: JSON.stringify({ id: crypto.randomUUID(), command }),
+		});
+	for (const command of [
+		data.command,
+		{ action: "release", lot: "A", record: "checked" },
+		{
+			action: "make",
+			source: "A",
+			lot: "B",
+			used: 3000,
+			qty: 10000,
+			expiry: "2099-01-01",
+		},
+		{ action: "release", lot: "B", record: "checked" },
+	])
+		assert.equal((await write(command)).status, 200);
+	const sale = {
+		action: "sell",
+		lot: "B",
+		customer: "shop",
+		qty: 8000,
+		cents: 1000,
+	};
+	const results = await Promise.all([write(sale), write(sale)]);
+	assert.equal(results.filter((r) => r.ok).length, 1);
+	assert.equal((await write(sale)).status, 422);
+});
+test("subscription reports do not alter operating cash and cannot reuse a reference", async () => {
+	const db = local();
+	const write = (command: object) =>
+		db.request(url, {
+			method: "POST",
+			headers: { Authorization: "owner" },
+			body: JSON.stringify({ id: crypto.randomUUID(), command }),
+		});
+	const report = {
+		action: "payment",
+		reference: "T01",
+		method: "telebirr",
+		cents: 50000,
+	};
+	assert.equal((await write(report)).status, 200);
+	assert.equal((await write(report)).status, 422);
+	assert.equal(
+		(await write({ action: "expense", note: "transport", cents: 400 })).status,
+		200,
+	);
+	const res = await db.request(url, { headers: { Authorization: "owner" } });
+	assert.deepEqual(((await res.json()) as { totals: unknown }).totals, {
+		sales: 0,
+		costs: 400,
+		net: -400,
+	});
 });

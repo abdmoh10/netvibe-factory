@@ -1,5 +1,5 @@
-import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
 import { api } from "../src/api";
 export function local() {
 	const db = new DatabaseSync(":memory:");

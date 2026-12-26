@@ -1,7 +1,447 @@
-import {createRoot} from 'react-dom/client'
-import {useState} from 'react'
-function App(){
-const [am,set]=useState(false)
-return <main lang={am?'am':'en'}><h1>NetVibeFactory</h1><button type="button" onClick={()=>set(!am)}>{am?'English':'አማርኛ'}</button><h2>{am?'ክምችት':'Stock'}</h2></main>}
-const root=document.getElementById('root')
-if(root) createRoot(root).render(<App/>)
+import { useEffect, useState } from "react";
+import { createRoot } from "react-dom/client";
+import { grants, type Scope } from "./access";
+import { recipes, type State, schema, type summary } from "./domain";
+import { login, queue, request, type Session } from "./session";
+import { words } from "./words";
+import "./style.css";
+
+type View = Scope & {
+	lots: State["lots"];
+	today: string;
+	events?: State["events"];
+	totals?: ReturnType<typeof summary>;
+};
+type T = (en: string, am: string) => string;
+function App() {
+	const [am, set] = useState(localStorage.lang === "am");
+	const t: T = (en, et) => (am ? et : en);
+	const w = (name: string) => words[name]?.[am ? 1 : 0] ?? name;
+	const [user, sign] = useState<Session>();
+	const [sites, load] = useState<Scope[]>([]);
+	const [index, pick] = useState(0);
+	const [error, fail] = useState("");
+	const [et, calendar] = useState(false);
+	return (
+		<main lang={t("en", "am")}>
+			<header>
+				<strong>NetVibeFactory</strong>
+				<button
+					type="button"
+					onClick={() => {
+						localStorage.lang = t("am", "en");
+						set(!am);
+					}}
+				>
+					{t("አማርኛ", "English")}
+				</button>
+			</header>
+			{!user ? (
+				<form
+					onSubmit={async (e) => {
+						e.preventDefault();
+						const d = new FormData(e.currentTarget);
+						try {
+							const u = await login(
+								String(d.get("email")),
+								String(d.get("password")),
+								String(d.get("role")),
+							);
+							const scopes = await request<Scope[]>(u, "/api");
+							if (!scopes.length) return fail("denied");
+							load(scopes);
+							pick(0);
+							sign(u);
+							fail("");
+						} catch {
+							fail("signin");
+						}
+					}}
+				>
+					<h1>{t("Welcome", "እንኳን ደህና መጡ")}</h1>
+					{import.meta.env.DEV ? (
+						<label>
+							{t("Practice role · sample data", "የልምምድ ሚና")}
+							<select name="role">
+								{Object.keys(grants).map((r) => (
+									<option key={r} value={r}>
+										{w(r)}
+									</option>
+								))}
+							</select>
+						</label>
+					) : (
+						<>
+							<label>
+								{t("Email", "ኢሜይል")}
+								<input name="email" type="email" required />
+							</label>
+							<label>
+								{t("Password", "የይለፍ ቃል")}
+								<input name="password" type="password" required />
+							</label>
+						</>
+					)}
+					<button type="submit">{t("Sign in", "ይግቡ")}</button>
+					<span role="alert">{w(error)}</span>
+				</form>
+			) : (
+				<>
+					<label>
+						{t("Workplace", "የሥራ ቦታ")}
+						<select
+							value={index}
+							onChange={(e) => pick(Number(e.target.value))}
+						>
+							{sites.map((s, i) => (
+								<option key={JSON.stringify(s)} value={i}>
+									{s.tenant} / {w(s.branch)} · {w(s.role)}
+								</option>
+							))}
+						</select>
+					</label>
+					<div className="row">
+						<button type="button" onClick={() => calendar(!et)}>
+							{et
+								? t("Gregorian", "እ.ኤ.አ.")
+								: t("Ethiopian dates", "የኢትዮጵያ ቀን")}
+						</button>
+						<button
+							type="button"
+							onClick={() => {
+								sign(undefined);
+								void user.logout();
+							}}
+						>
+							{t("Sign out", "ይውጡ")}
+						</button>
+					</div>
+					<Workspace
+						key={index}
+						user={user}
+						site={sites[index]}
+						t={t}
+						w={w}
+						et={et}
+					/>
+				</>
+			)}
+		</main>
+	);
+}
+function Workspace({
+	site,
+	user,
+	t,
+	w,
+	et,
+}: {
+	site: Scope;
+	user: Session;
+	t: T;
+	w: (s: string) => string;
+	et: boolean;
+}) {
+	const [q] = useState(() => queue<View>(user, site));
+	const [view, show] = useState<View>();
+	const [action, choose] = useState("");
+	const [message, say] = useState("");
+	const [busy, wait] = useState(false);
+	const [pending, update] = useState<Awaited<ReturnType<typeof q.list>>>([]);
+	useEffect(() => {
+		let live = true;
+		Promise.all([q.read(), q.list()])
+			.then(([v, p]) => {
+				if (live) {
+					show(v);
+					update(p);
+				}
+			})
+			.catch(() => say("retry"));
+		return () => {
+			live = false;
+		};
+	}, [q]);
+	async function save(data?: FormData) {
+		wait(true);
+		say("");
+		try {
+			if (data) {
+				const obj: Record<string, string | number> = { action };
+				for (const [k, v] of data.entries())
+					obj[k] = ["used", "qty", "bran", "cents"].includes(k)
+						? Math.round(Number(v) * (k === "cents" ? 100 : 1000))
+						: String(v);
+				const result = schema.safeParse(obj);
+				if (!result.success) return say("fields");
+				await q.add(result.data);
+				choose("");
+			}
+			await q.sync();
+			show(await q.read());
+			say(data || pending.length ? "saved" : "");
+		} catch (e) {
+			say(
+				e instanceof Error && Object.hasOwn(words, e.message)
+					? e.message
+					: "retry",
+			);
+		} finally {
+			wait(false);
+			update(await q.list());
+		}
+	}
+	const r = recipes[site.industry];
+	const lots = view?.lots ?? [];
+	const eligible = lots.filter((l) => {
+		if (action === "release")
+			return l.status === "hold" && l.expiry > (view?.today ?? "");
+		if (action === "reject") return l.status !== "rejected";
+		return (
+			l.raw === (action === "make") &&
+			l.qty > 0 &&
+			l.status === "released" &&
+			l.expiry > (view?.today ?? "")
+		);
+	});
+	const select = ["make", "release", "reject", "sell"].includes(action);
+	const date = (d: string) =>
+		new Intl.DateTimeFormat(t("en-GB", "am-ET"), {
+			calendar: et ? "ethiopic" : "gregory",
+			timeZone: "Africa/Addis_Ababa",
+			dateStyle: "medium",
+		}).format(new Date(d));
+	const money = (n: number) =>
+		(n / 100).toLocaleString(t("en", "am"), { minimumFractionDigits: 2 }) +
+		" " +
+		t("ETB", "ብር");
+	const field = (name: string, label = w(name), unit = "") => {
+		const numeric = ["qty", "used", "bran", "cents"].includes(name);
+		const step = name === "cents" ? 0.01 : unit === "pcs" ? 1 : 0.001;
+		return (
+			<label>
+				{label} {w(unit)}
+				<input
+					required
+					name={name}
+					type={numeric ? "number" : name === "expiry" ? "date" : "text"}
+					step={numeric ? step : undefined}
+					min={numeric ? step : undefined}
+					maxLength={80}
+				/>
+			</label>
+		);
+	};
+	return (
+		<>
+			<div className="row">
+				<h1>{w(site.industry)}</h1>
+				<button type="button" disabled={busy} onClick={() => save()}>
+					{pending.length
+						? t("Retry sync", "እንደገና ያመሳስሉ")
+						: t("Refresh", "ያድሱ")}
+				</button>
+			</div>
+			<p role="status">
+				{message === "saved"
+					? t("Saved", "ተቀምጧል")
+					: message === "expiry"
+						? t("Choose a future expiry date", "የወደፊት ቀን ይምረጡ")
+						: w(message)}
+			</p>
+			{pending.map((p) => (
+				<article key={p.id}>
+					{t("Awaiting confirmation", "ማረጋገጫ በመጠበቅ ላይ")} · {w(p.command.action)}
+					<button
+						type="button"
+						disabled={busy}
+						onClick={async () => {
+							if (
+								confirm(
+									t(
+										"Remove local retry? Check history first.",
+										"የአካባቢ ቅጂ ይወገድ? ታሪኩን ይመልከቱ።",
+									),
+								)
+							) {
+								await q.discard(p.id);
+								update(await q.list());
+								say("");
+							}
+						}}
+					>
+						{t("Remove retry", "ከወረፋ ያስወግዱ")}
+					</button>
+				</article>
+			))}
+			{view && (
+				<>
+					{view.totals && (
+						<section>
+							{t("Cash in less cash out", "ገቢ ሲቀነስ ወጪ")}
+							<h2>{money(view.totals.net)}</h2>
+							{w("sales")} {money(view.totals.sales)} · {t("Costs", "ወጪ")}{" "}
+							{money(view.totals.costs)}
+						</section>
+					)}
+					{!pending.length && !action && (
+						<nav>
+							{grants[site.role].map((a) => (
+								<button
+									type="button"
+									key={a}
+									disabled={busy}
+									onClick={() => {
+										choose(a);
+										say("");
+									}}
+								>
+									{w(a)}
+								</button>
+							))}
+						</nav>
+					)}
+					{action && (
+						<form
+							key={action}
+							onSubmit={(e) => {
+								e.preventDefault();
+								void save(new FormData(e.currentTarget));
+							}}
+						>
+							<div className="row">
+								<h2>{w(action)}</h2>
+								<button type="button" onClick={() => choose("")}>
+									{t("Cancel", "ይቅር")}
+								</button>
+							</div>
+							{select && !eligible.length ? (
+								<p>
+									{t(
+										"No eligible batch. Check stock and inspection status.",
+										"ተስማሚ ምርት የለም። ክምችትና ምርመራ ያረጋግጡ።",
+									)}
+								</p>
+							) : (
+								<>
+									{select && (
+										<label>
+											{w(action === "make" ? "source" : "lot")}
+											<select name={action === "make" ? "source" : "lot"}>
+												{eligible.map((l) => (
+													<option value={l.lot} key={l.lot}>
+														{l.lot} · {w(l.item)} · {l.qty / 1000} {w(l.unit)}
+													</option>
+												))}
+											</select>
+										</label>
+									)}
+									{action === "make" && field("used", w("used"), r.unit)}
+									{action === "receive" && field("supplier")}
+									{["make", "receive"].includes(action) && (
+										<>
+											{field("lot")}
+											{field(
+												"qty",
+												w(action === "make" ? r.product : r.input),
+												action === "make" ? r.output : r.unit,
+											)}
+											{action === "make" &&
+												site.industry === "mill" &&
+												field("bran", w("bran"), "kg")}
+											{action === "make" &&
+												site.industry === "dairy" &&
+												field("record", w("process"))}
+											{field("expiry")}
+										</>
+									)}
+									{["release", "reject"].includes(action) && field("record")}
+									{action === "sell" && (
+										<>
+											{field("customer")}
+											{field("qty", w("qty"), r.output)}
+										</>
+									)}
+									{action === "expense" && field("note")}
+									{action === "payment" && (
+										<>
+											<label>
+												{w("method")}
+												<select name="method">
+													<option value="bank">{w("bank")}</option>
+													<option value="telebirr">{w("telebirr")}</option>
+												</select>
+											</label>
+											{field("reference")}
+											<p>{t("For manual review only", "ለእጅ ማረጋገጫ ብቻ")}</p>
+										</>
+									)}
+									{["payment", "sell", "receive", "expense"].includes(action) &&
+										field("cents")}
+									<button type="submit" disabled={busy}>
+										{t("Save", "ያስቀምጡ")}
+									</button>
+								</>
+							)}
+						</form>
+					)}
+					<h2>{t("Stock", "ክምችት")}</h2>
+					{!lots.length && <p>{t("No deliveries yet.", "ገና ዕቃ አልገባም።")}</p>}
+					{lots
+						.slice()
+						.reverse()
+						.map((l) => (
+							<article key={l.lot}>
+								<div className="row">
+									<strong>
+										{w(l.item)} · {l.lot}
+									</strong>
+									{l.qty / 1000} {w(l.unit)}
+								</div>
+								<b>{w(l.expiry <= view.today ? "expired" : l.status)}</b> ·{" "}
+								{date(l.expiry)}
+								<br />
+								{l.source ? `${w("source")} ${l.source}` : l.supplier} {l.check}
+							</article>
+						))}
+					{view.events && (
+						<details>
+							<summary>{t("Activity and traceability", "የሥራ ታሪክ")}</summary>
+							{view.events
+								.slice()
+								.reverse()
+								.map((e) => (
+									<article key={e.id}>
+										<strong>
+											{w(e.command.action)} · {date(e.time)}
+										</strong>
+										{Object.entries(e.command)
+											.filter(([k]) => k !== "action")
+											.map(([k, v]) => (
+												<div key={k}>
+													{w(
+														k === "record" && e.command.action === "make"
+															? "process"
+															: k,
+													)}{" "}
+													·{" "}
+													{k === "cents"
+														? money(Number(v))
+														: typeof v === "number"
+															? v / 1000
+															: k === "method"
+																? w(v)
+																: v}
+												</div>
+											))}
+									</article>
+								))}
+						</details>
+					)}
+				</>
+			)}
+		</>
+	);
+}
+const root = document.getElementById("root");
+if (root) createRoot(root).render(<App />);
