@@ -33,6 +33,7 @@ export async function runSnapshot(
 	archive: Destination,
 	source: string,
 	secret: string,
+	replica?: Destination,
 ) {
 	if (!/^netvibe-factory-[a-z0-9-]+$/.test(source))
 		throw Error("Invalid factory source");
@@ -66,24 +67,43 @@ export async function runSnapshot(
 	};
 	const file = await seal(data, key);
 	const path = `${source}/${data.created.slice(0, 10)}/${crypto.randomUUID()}.nvfs`;
-	await archive.write(path, file);
-	const restored = await openSnapshot(await archive.read(path), key, source);
-	if (JSON.stringify(restored) !== JSON.stringify(data))
-		throw Error("Snapshot verification failed");
-	// Publish immutable verification markers only after an authenticated round trip.
-	const marker = {
-		path,
-		created: data.created,
-		verified: new Date().toISOString(),
-		bytes: file.length,
+	const publish = async (target: Destination) => {
+		await target.write(path, file);
+		const restored = await openSnapshot(await target.read(path), key, source);
+		if (JSON.stringify(restored) !== JSON.stringify(data))
+			throw Error("Snapshot verification failed");
+		// Publish immutable verification markers only after an authenticated round trip.
+		const marker = {
+			path,
+			created: data.created,
+			verified: new Date().toISOString(),
+			bytes: file.length,
+		};
+		await target.write(
+			`${path}.verified`,
+			new TextEncoder().encode(JSON.stringify(marker)),
+		);
+		return marker;
 	};
-	await archive.write(
-		`${path}.verified`,
-		new TextEncoder().encode(JSON.stringify(marker)),
-	);
-	return marker;
+	const primary = await publish(archive);
+	if (replica) await publish(replica);
+	return primary;
 }
+const destination = (bucket: R2Bucket): Destination => ({
+	async write(path, data) {
+		const stored = await bucket.put(path, data, {
+			onlyIf: { etagDoesNotMatch: "*" },
+		});
+		if (!stored) throw Error("Archive write failed");
+	},
+	async read(path) {
+		const object = await bucket.get(path);
+		if (!object) throw Error("Missing archive");
+		return new Uint8Array(await object.arrayBuffer());
+	},
+});
 type Env = {
+	REPLICA?: R2Bucket;
 	DB: D1Database;
 	ARCHIVE: R2Bucket;
 	FACTORY_SOURCE: string;
@@ -100,21 +120,10 @@ export default {
 					if (results.some((r) => !r.success)) throw Error("Read failed");
 					return results.map((r) => r.results);
 				},
-				{
-					async write(path, data) {
-						const stored = await env.ARCHIVE.put(path, data, {
-							onlyIf: { etagDoesNotMatch: "*" },
-						});
-						if (!stored) throw Error("Archive write failed");
-					},
-					async read(path) {
-						const object = await env.ARCHIVE.get(path);
-						if (!object) throw Error("Missing archive");
-						return new Uint8Array(await object.arrayBuffer());
-					},
-				},
+				destination(env.ARCHIVE),
 				env.FACTORY_SOURCE,
 				env.SNAPSHOT_KEY,
+				env.REPLICA ? destination(env.REPLICA) : undefined,
 			);
 			console.info("Factory snapshot verified", marker.verified, marker.bytes);
 		} catch {

@@ -90,3 +90,7 @@ The dedicated NetVibeFactory Cloudflare account has a new netvibefactory-staging
 Wrangler dry run confirmed the staging bindings. The local Wrangler server could not enumerate host interfaces in the sandbox. Miniflare instead verified static assets, missing files and API authentication. Chromium passed offline reopening with a redirect on /index.html after the cache was changed to request / directly.
 
 Next verify the live Worker and test synthetic sign-in. Validate installed iOS and older hardware before pilot. Native APK and Windows .exe builds remain pending.
+
+### 27 December 2026 · Secondary archive drill
+
+Optional encrypted replica support verified locally with synthetic D1 and two simulated R2 buckets. The isolated recovery drill restored the replica. A corrupt secondary copy failed the job while retaining the verified primary. Lint, typecheck, 39 tests, build and local Worker drills passed. No remote configuration changed. Next add stale-marker and missing-copy detection. Independent retention policies and alert delivery remain unconfigured.

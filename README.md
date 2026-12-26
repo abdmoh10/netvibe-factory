@@ -117,3 +117,5 @@ Use the NetVibeFactory account and the netvibefactory-staging Worker only. The s
 Set the Workers Builds source branch to `feat/factory-web`, disable other branch builds and use Node 24. Set the three VITE_FIREBASE variables described above using the registered staging Web app. Keep credentials out of Git. Use `node checks/staging.cjs && npm run build` as the build command and `node checks/staging.cjs && npx wrangler@4.177.0 deploy --config wrangler.staging.json` as the deploy command. This configuration does not publish backups, attach custom domains or configure production.
 
 After deployment check that the root, service worker and manifest return 200 without redirects. An unauthenticated /api must return 401. Verify sign-in using only approved synthetic accounts before testing offline installation.
+
+The full-service snapshot drill now restores the encrypted secondary copy. See [secondary archive recovery](docs/RECOVERY.md#optional-secondary-archive) for verification, limits and failure handling. Manual branch exports remain separate.

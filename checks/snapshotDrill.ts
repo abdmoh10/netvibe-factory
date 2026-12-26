@@ -15,7 +15,7 @@ const mf = new Miniflare({
 	scriptPath: "dist-worker/snapshot.js",
 	compatibilityDate: "2025-06-01",
 	d1Databases: ["DB"],
-	r2Buckets: ["ARCHIVE"],
+	r2Buckets: ["ARCHIVE", "REPLICA"],
 	bindings: { FACTORY_SOURCE: source, SNAPSHOT_KEY: key },
 });
 const dir = mkdtempSync(join(tmpdir(), "factory-worker-"));
@@ -45,7 +45,9 @@ try {
 	const marker = await bucket.get(`${file.key}.verified`);
 	assert(marker);
 	assert.equal(JSON.parse(await marker.text()).path, file.key);
-	const stored = await bucket.get(file.key);
+	const replica = await mf.getR2Bucket("REPLICA");
+	assert(await replica.get(file.key + ".verified"));
+	const stored = await replica.get(file.key);
 	assert(stored);
 	const restored = await recoverServer(
 		new Uint8Array(await stored.arrayBuffer()),

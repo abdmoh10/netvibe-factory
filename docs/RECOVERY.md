@@ -56,3 +56,9 @@ unset snapshot_key
 ```
 
 The tool restores a new, private plaintext database from the repository's migrations. It uses fixed table names and bound values, restores triggers, replays each journal and checks integrity. It refuses existing destinations. Verify the source, time, membership, inventory and finance totals against expected figures. Never connect this drill copy to live services. A live recovery requires explicit authorization, identity reconciliation and a separate cutover plan.
+
+### Optional secondary archive
+
+The scheduled full-service snapshot Worker accepts an optional REPLICA bucket. When configured, it stores the same encrypted file under the same path after primary verification. It reads each copy back, verifies the decoded data and only then publishes that destination's marker. A failed secondary write or verification fails the job. The valid primary remains available. A primary failure prevents replication for that run.
+
+Monitor both destinations separately. Compare paths and timestamps, and treat a missing or stale secondary marker as an incomplete backup. Both copies need the same recovery key. Store that key separately. Independent permissions, retention and failure notifications require separate setup and approval. An extra bucket alone cannot protect against loss of the entire account. The local drill restores from the replica. No bucket or timer is provisioned by these tests.

@@ -171,3 +171,25 @@ test("added columns block incompatible snapshots even when a table is empty", as
 	await assert.rejects(runSnapshot(batch, archive, source, secret), /columns/);
 	assert.equal(bucket.size, 0);
 });
+
+test("corrupt replica fails the job without losing the verified primary", async () => {
+	const { batch, archive, secret, source, bucket, db } = fixture();
+	try {
+		const writes: string[] = [];
+		await assert.rejects(
+			runSnapshot(batch, archive, source, secret, {
+				async write(name) {
+					writes.push(name);
+				},
+				async read() {
+					return new Uint8Array([1, 2, 3]);
+				},
+			}),
+		);
+		assert.equal(writes.length, 1);
+		assert(writes[0].endsWith(".nvfs"));
+		assert(bucket.has(writes[0] + ".verified"));
+	} finally {
+		db.close();
+	}
+});
