@@ -10,7 +10,7 @@ Use Node 24. Run `npm ci`, then `npm run dev`. Open the local address Vite print
 2. Receive 20 kg of flour as F2. Enter a supplier, future expiry and total purchase price.
 3. Approve F2 with a sample inspection result. Record production using 5 kg from F2 to make 40 loaves as B1.
 4. Approve B1. Record a sale of 10 loaves. Check that 15 kg and 30 loaves remain. Inspect Activity for the source and customer.
-5. Block F2 and confirm that B1 is blocked. Switch branches to check separation. Repeat with a restricted role and switch languages.
+5. Block F2 and confirm that B1 is blocked. Check the owner recall list for the customer and 10 loaves. Switch branches to check separation. Repeat with a restricted role and switch languages.
 
 ## Verification
 

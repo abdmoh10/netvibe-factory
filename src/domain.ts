@@ -168,3 +168,26 @@ export function summary(state: State) {
 	}
 	return { sales, costs, net: sales - costs };
 }
+
+export function recalledSales({ lots, events }: State) {
+	const blocked = new Map(
+		lots.filter((l) => l.status === "rejected").map((l) => [l.lot, l]),
+	);
+	return events.flatMap(({ id, time, command: c }) => {
+		if (c.action !== "sell") return [];
+		const batch = blocked.get(c.lot);
+		if (!batch) return [];
+		return [
+			{
+				id,
+				time,
+				customer: c.customer,
+				qty: c.qty,
+				lot: c.lot,
+				item: batch.item,
+				unit: batch.unit,
+				source: batch.source,
+			},
+		];
+	});
+}

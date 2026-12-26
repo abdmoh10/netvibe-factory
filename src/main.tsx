@@ -1,7 +1,13 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { grants, type Scope } from "./access";
-import { recipes, type State, schema, type summary } from "./domain";
+import {
+	recalledSales,
+	recipes,
+	type State,
+	schema,
+	type summary,
+} from "./domain";
 import { login, queue, request, type Session } from "./session";
 import { words } from "./words";
 import "./style.css";
@@ -193,6 +199,10 @@ function Workspace({
 	}
 	const r = recipes[site.industry];
 	const lots = view?.lots ?? [];
+	const recalls =
+		site.role === "owner" && view?.events
+			? recalledSales({ lots, events: view.events })
+			: [];
 	const eligible = lots.filter((l) => {
 		if (action === "release")
 			return l.status === "hold" && l.expiry > (view?.today ?? "");
@@ -384,6 +394,35 @@ function Workspace({
 								</>
 							)}
 						</form>
+					)}
+					{recalls.length > 0 && (
+						<aside>
+							<h2>
+								{t(
+									"Recall · customers to contact",
+									"ምርት መሰብሰብ · ማነጋገር ያለብዎት ደንበኞች",
+								)}
+							</h2>
+							<p>
+								{t(
+									"These sales include blocked batches. No notifications have been sent.",
+									"እነዚህ ሽያጮች የታገዱ ምርቶችን ያካትታሉ። ማሳወቂያ አልተላከም።",
+								)}
+							</p>
+							{recalls.map((row) => (
+								<article key={row.id}>
+									<strong>
+										{row.customer} · {date(row.time)}
+									</strong>
+									<div>
+										{w(row.item)} · {row.qty / 1000} {w(row.unit)}
+									</div>
+									{w("lot")} · {row.lot}
+									<br />
+									{w("source")} · {row.source}
+								</article>
+							))}
+						</aside>
 					)}
 					<h2>{t("Stock", "ክምችት")}</h2>
 					{!lots.length && <p>{t("No deliveries yet.", "ገና ዕቃ አልገባም።")}</p>}
