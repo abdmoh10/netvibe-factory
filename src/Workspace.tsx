@@ -15,7 +15,8 @@ import {
 	type State,
 	scale,
 	schema,
-	type summary,
+	summary,
+	businessDay,
 } from "./domain";
 import { HistoryTools } from "./HistoryTools";
 import { queue } from "./queue";
@@ -53,6 +54,14 @@ export function Workspace({
 	const reportRef = useRef<HTMLTextAreaElement>(null);
 	const [q] = useState(() => queue<View>(user, site));
 	const [view, show] = useState<View>();
+	const [reportDate, setReportDate] = useState("");
+	const daily = useMemo(
+		() =>
+			view?.events && view.totals
+				? summary({ events: view.events }, reportDate || view.today)
+				: undefined,
+		[view, reportDate],
+	);
 	const [saleLot, setSaleLot] = useState("");
 	const [packName, setPackName] = useState("");
 	const [packCount, setPackCount] = useState("");
@@ -348,6 +357,38 @@ export function Workspace({
 							<h2>{money(view.totals.net)}</h2>
 							{w("sales")} {money(view.totals.sales)} · {t("Costs", "ወጪ")}{" "}
 							{money(view.totals.costs)}
+							{daily && (
+								<details>
+									<summary>{t("Daily cash", "ዕለታዊ ገንዘብ")}</summary>
+									<label>
+										{t("Date (Gregorian)", "ቀን (እ.ኤ.አ.)")}
+										<input
+											type="date"
+											name="cashDate"
+											max={view.today}
+											value={reportDate || view.today}
+											onChange={(e) => setReportDate(e.target.value)}
+										/>
+									</label>
+									<strong>{date(reportDate || view.today)}</strong>
+									<p>
+										{w("sales")} · {money(daily.sales)}
+									</p>
+									<p>
+										{t("Purchases and expenses", "ግዢና ወጪ")} ·{" "}
+										{money(daily.costs)}
+									</p>
+									<b>
+										{t("Net cash", "የተጣራ ገንዘብ")} · {money(daily.net)}
+									</b>
+									<p>
+										{t(
+											"Offline entries use the device date in Ethiopia. Pending and disputed entries are excluded.",
+											"ከመስመር ውጭ የተመዘገቡ ግብይቶች በኢትዮጵያ ሰዓት የመሣሪያውን ቀን ይጠቀማሉ። ያልተላኩና በግምገማ ላይ ያሉ ግብይቶች አይካተቱም።",
+										)}
+									</p>
+								</details>
+							)}
 						</section>
 					)}
 					{queueSales && (
@@ -819,7 +860,7 @@ export function Workspace({
 							{recalls.map((row) => (
 								<article key={row.id}>
 									<strong>
-										{row.customer} · {date(row.time)}
+										{row.customer} · {date(row.businessDate)}
 									</strong>
 									<div>
 										{w(row.item)} · {row.qty / 1000} {w(row.unit)}
@@ -914,8 +955,13 @@ export function Workspace({
 								.map((e) => (
 									<article key={e.id}>
 										<strong>
-											{w(e.command.action)} · {date(e.time)}
+											{w(e.command.action)} · {date(businessDay(e))}
 										</strong>
+										{"recordedAt" in e.command && e.command.recordedAt && (
+											<div>
+												{t("Synced", "የተላከበት ቀን")} · {date(e.time)}
+											</div>
+										)}
 										{e.command.action === "review" ? (
 											<ReviewItem
 												id={e.id}

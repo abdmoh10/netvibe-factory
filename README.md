@@ -101,3 +101,7 @@ After building, use the same Chromium configuration as the mobile checks and run
 5. If sync reports an entry sent for review, do not enter it again. The branch owner opens **Offline entries to review**, checks the actual stock and payment, handles any necessary correction separately and records the outcome with **Close review**. Closing only saves a note.
 
 See [offline limits](docs/OFFLINE.md) before using the prototype. Use synthetic records only.
+
+### Daily cash
+
+Online branch owners can open **Daily cash** below the all-time balance. Choose a Gregorian date to see sales less purchases and expenses in ETB. The displayed date follows the selected calendar. This assumes immediate payments and excludes historical imports, pending entries and conflicts. It measures cash movement, not profit. Check device clocks before offline work.

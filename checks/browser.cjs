@@ -238,6 +238,10 @@ const { chromium: engine } = require("playwright-core");
 					.first()
 					.waitFor();
 				await check("owner review and subsequent expense");
+				await details("Daily cash");
+				await input("cashDate", "2000-01-01");
+				await p.getByText(/Net cash · 0.00 ETB/).waitFor();
+				await check("mobile daily cash");
 			} catch (e) {
 				console.log((await p.locator("body").innerText()).slice(0, 750));
 				throw e;

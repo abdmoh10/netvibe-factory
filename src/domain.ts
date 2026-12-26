@@ -317,10 +317,25 @@ export function apply(s: Scope, state: State, e: Entry) {
 	}
 	state.events.push(e);
 }
-export function summary(state: State) {
+// Device dates are for reporting only. Stock and expiry always use journal time.
+export function businessDay({
+	command,
+	time,
+}: Pick<Entry, "command" | "time">) {
+	const accepted = new Date(time);
+	if ("recordedAt" in command && command.recordedAt) {
+		const recorded = new Date(command.recordedAt);
+		if (recorded <= accepted) return day(recorded);
+	}
+	return day(accepted);
+}
+
+export function summary(state: Pick<State, "events">, date?: string) {
 	let sales = 0,
 		costs = 0;
-	for (const { command: c } of state.events) {
+	for (const entry of state.events) {
+		if (date && businessDay(entry) !== date) continue;
+		const c = entry.command;
 		if (c.action === "sell") sales += c.cents;
 		if (c.action === "receive" || c.action === "expense") costs += c.cents;
 	}
@@ -340,6 +355,7 @@ export function recalledSales({ lots, events }: State) {
 			{
 				id,
 				time,
+				businessDate: businessDay({ command: sale, time }),
 				customer: sale.customer,
 				qty: sale.qty,
 				lot: sale.lot,
