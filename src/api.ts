@@ -31,7 +31,12 @@ export function api(
 	const app = new Hono();
 	app.use("*", (c, next) =>
 		bodyLimit({
-			maxSize: c.req.query("import") === "history" ? 140000 : 8192,
+			maxSize:
+				c.req.query("import") === "history"
+					? 140000
+					: c.req.query("upload") === "report"
+						? 100000
+						: 8192,
 			onError: (c) => c.json({ error: "fields" }, 413),
 		})(c, next),
 	);
@@ -119,6 +124,25 @@ export function api(
 			);
 			if (!current.length) return c.json({ error: "denied" }, 403);
 
+			const report = c.req.query("report");
+			const full = c.req.query("attachments") === "full";
+			if ((report || full) && s.role !== "owner")
+				return c.json({ error: "denied" }, 403);
+			if (report) {
+				const record = state.events.find((e) => e.id === report)?.command;
+				if (record?.action !== "archive" || !record.attachment)
+					return c.json({ error: "missing" }, 404);
+				return c.json(record.attachment);
+			}
+			const reportTypes: Record<string, string> = {};
+			if (!full && s.role === "owner") {
+				for (const event of state.events) {
+					if (event.command.action === "archive" && event.command.attachment) {
+						reportTypes[event.id] = event.command.attachment.type;
+						delete event.command.attachment;
+					}
+				}
+			}
 			return c.json({
 				...s,
 				lots:
@@ -147,7 +171,7 @@ export function api(
 					: {}),
 				today: day(new Date()),
 				...(s.role === "owner"
-					? { events: state.events, totals: summary(state) }
+					? { events: state.events, reportTypes, totals: summary(state) }
 					: {}),
 			});
 		}

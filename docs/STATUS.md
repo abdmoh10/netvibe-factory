@@ -102,3 +102,9 @@ Added a separate read-only monitor for missing or overdue snapshot copies and in
 ### 27 December 2026 · Missed checks and damaged primary recovery
 
 The local recovery tool can select a matching replica when primary authentication fails. A separate watchdog checks the storage timestamp of successful monitor runs. Synthetic drills covered missing and overdue status, unchanged status after replica loss, refusal of mismatched recovery dates and overwrite protection. Lint, typecheck, 43 tests, build and local Worker drills passed. External monitoring, retention and notifications remain unconfigured. Next address private historical report attachments and their backup coverage. Device sign-off and native installers remain pending.
+
+### 27 December 2026 · Private historical originals
+
+Owners can attach one PDF, JPEG or PNG up to 64 KiB to a manual historical record. The normal workspace omits file contents. On-demand downloads recheck branch ownership. Encrypted branch exports and full server restores preserve the original bytes. The monitor logs a warning at 75% of the 8 MiB plaintext snapshot ceiling. Large archives still require separate storage and coordinated recovery.
+
+46 automated tests, lint, typecheck and builds passed. Mobile Chromium downloaded a synthetic PNG byte for byte, verified a branch export and reopened offline. Tests covered restricted roles, cross-branch access, invalid formats, size limits, retry and isolated full recovery. No real files or remote data were used. Next verify device-specific offline installation and upgrade paths. Native packages, physical devices, independent retention and external alert delivery remain pending.

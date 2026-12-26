@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { Scope } from "./access";
+import { downloadAttachment } from "./attachment";
 import { backup } from "./backup";
 import type { State } from "./domain";
 import { request, type Session } from "./session";
@@ -7,6 +8,7 @@ export function BackupPanel({
 	site,
 	user,
 	events,
+	reportTypes,
 	t,
 	w,
 	pending,
@@ -14,17 +16,19 @@ export function BackupPanel({
 	site: Scope;
 	user: Session;
 	events: State["events"];
+	reportTypes?: Record<string, string>;
 	t: (en: string, am: string) => string;
 	w: (k: string) => string;
 	pending: boolean;
 }) {
 	const [busy, wait] = useState(false);
 	const [msg, say] = useState("");
+	const [downloadError, setDownloadError] = useState("");
 	const [month, filter] = useState("");
 	const history = events
 		.flatMap((e) =>
 			e.command.action === "archive" && e.command.recordDate.startsWith(month)
-				? [e.command]
+				? [{ ...e.command, id: e.id }]
 				: [],
 		)
 		.sort((a, b) => b.recordDate.localeCompare(a.recordDate));
@@ -42,6 +46,7 @@ export function BackupPanel({
 						onChange={(e) => filter(e.target.value)}
 					/>
 				</label>
+				{downloadError && <p role="alert">{downloadError}</p>}
 				{!history.length && <p>{t("No matching records.", "መረጃ አልተገኘም።")}</p>}
 				{history.map((c) => (
 					<article key={JSON.stringify([c.kind, c.documentRef])}>
@@ -49,6 +54,29 @@ export function BackupPanel({
 							{w(c.kind)} · {c.recordDate}
 						</strong>
 						<div>{c.documentRef}</div>
+						{reportTypes?.[c.id] && (
+							<button
+								type="button"
+								onClick={async () => {
+									try {
+										setDownloadError("");
+										const file = await request(
+											user,
+											`/api/${encodeURIComponent(site.tenant)}/${encodeURIComponent(site.branch)}?report=${encodeURIComponent(c.id)}`,
+											undefined,
+											"owner",
+										);
+										downloadAttachment(file, c.id);
+									} catch {
+										setDownloadError(w("retry"));
+									}
+								}}
+							>
+								{t("Download original", "ዋናውን ፋይል ያውርዱ")} ·{" "}
+								{reportTypes[c.id].toUpperCase()}
+							</button>
+						)}
+
 						<p style={{ whiteSpace: "pre-wrap" }}>{c.details}</p>
 						{c.cents !== undefined &&
 							(c.cents / 100).toFixed(2) + t(" ETB", " ብር")}
@@ -70,7 +98,7 @@ export function BackupPanel({
 						try {
 							const fresh = await request<Scope & State>(
 								user,
-								`/api/${encodeURIComponent(site.tenant)}/${encodeURIComponent(site.branch)}`,
+								`/api/${encodeURIComponent(site.tenant)}/${encodeURIComponent(site.branch)}?attachments=full`,
 							);
 							if (fresh.tenant !== site.tenant || fresh.branch !== site.branch)
 								throw Error();

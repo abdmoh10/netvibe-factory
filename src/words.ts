@@ -1,4 +1,8 @@
 export const words: Record<string, [string, string]> = {
+	invalidReport: [
+		"Choose a PDF, JPG or PNG up to 64 KB.",
+		"እስከ 64 KB የሆነ PDF፣ JPG ወይም PNG ይምረጡ።",
+	],
 	review: ["Offline entry for review", "ለግምገማ የቀረበ መረጃ"],
 	resolve: ["Review closed", "ግምገማው ተዘግቷል"],
 	recordedAt: ["Device time", "የመሣሪያው ሰዓት"],

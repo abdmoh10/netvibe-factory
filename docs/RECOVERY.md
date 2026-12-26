@@ -2,7 +2,7 @@
 
 ## Available in development
 
-An owner can record historical sales, purchases, production, stock counts, expenses and report summaries. The branch journal retains original date, server entry time and actor. References must be unique within a type and branch, ignoring case. Text files supply up to 1,000 characters of editable summary. Original files are not retained. Use unique references for each period. Do not re-enter historical sales as current sales.
+An owner can record historical sales, purchases, production, stock counts, expenses and report summaries. The branch journal retains original date, server entry time and actor. References must be unique within a type and branch, ignoring case. Text files supply up to 1,000 characters of editable summary. The text importer retains the summary only. Owners can separately attach one original PDF, PNG or JPEG of up to 65,536 bytes per manual record. Use unique references for each period. Do not re-enter historical sales as current sales.
 
 ## Manual backup
 
@@ -22,7 +22,7 @@ The utility authenticates and decrypts the file, checks its schema and replays e
 
 ## Remaining before pilot
 
-- Add private original report attachments and native workbook support. CSV preview and duplicate checks are available. Keep opening balances distinct from historical summaries.
+- Scale private attachments beyond the small-file limit and add native workbook support. CSV preview and duplicate checks are available. Keep opening balances distinct from historical summaries.
 - Validate the scheduled Worker against a separate staging destination, define retention, surface last success and configure missed-run and failure alerts. Decide retention and cost before provisioning anything.
 - Test device replacement, partial loss, corruption and branch-specific restore without exposing another tenant. Add authorized recovery after read-only verification and reconcile outstanding offline queues.
 
@@ -82,3 +82,11 @@ The tool reports which copy it restored. If the primary is missing, damaged or h
 ### Detect a stopped monitor
 
 Optionally bind HEARTBEATS to a separate private status bucket. Only a successful check of both archives updates the source-specific monitor-ok object. It contains no records or keys. The independently built dist-worker/watchdog.js needs only read access to HEARTBEATS, the same FACTORY_SOURCE and MAX_CHECK_MINUTES (1 to 10080). Use a threshold longer than the intended monitoring interval plus expected delays. The watchdog fails on absent, future, unreadable or overdue storage timestamps. Schedule it separately and monitor its own execution externally. No live schedule or notification channel is enabled.
+
+### Historical report originals
+
+The API checks the owner and branch for uploads, downloads and full exports. Normal branch responses include only file types keyed by record ID. Original bytes are stored as base64 in the private archive event. No public media URLs or uploaded filenames are retained. Format signatures and sizes are checked, but the application does not scan for malware. Only attach trusted documents. CSV imports do not carry attachments.
+
+Use the updated client for backup and verification. The encrypted branch export requests the full journal. The encrypted server snapshot covers the same bytes through the journal table. The downloaded original and restored SQLite file are plaintext. Do not share either file on an unprotected device.
+
+This design is for small synthetic datasets. Every record is still replayed on the server. Base64 adds about a third to file size. Attachments count toward the 8 MiB full snapshot ceiling across all branches. The monitor logs a capacity warning at 6 MiB of plaintext (75% of this limit) without invalidating the successful check. Before larger imports or a pilot, add separate private storage with coordinated restore tests. No storage services were provisioned.

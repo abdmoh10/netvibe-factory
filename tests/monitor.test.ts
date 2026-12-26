@@ -22,7 +22,7 @@ function setup() {
 			};
 		},
 		async head() {
-			return { size: 45 };
+			return { size: marker.bytes };
 		},
 		async get() {
 			return { size: 250, json: async () => marker };
@@ -63,4 +63,12 @@ test("scheduled check sanitizes provider failures", async () => {
 	await assert.rejects(monitor.scheduled({} as ScheduledController, env), {
 		message: "Factory backup alert check-failed",
 	});
+});
+
+test("snapshot warning starts at 75 percent excluding encryption overhead", async () => {
+	const { env, marker } = setup();
+	marker.bytes = 6 * 1024 * 1024 + 27;
+	assert.equal((await checkArchives(env, now)).nearLimit, false);
+	marker.bytes++;
+	assert.equal((await checkArchives(env, now)).nearLimit, true);
 });

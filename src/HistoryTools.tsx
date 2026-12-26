@@ -6,6 +6,7 @@ import { preview, template, types } from "./history";
 import { request, type Session } from "./session";
 
 type Props = {
+	hasFiles: boolean;
 	site: Scope;
 	user: Session;
 	events: State["events"];
@@ -18,6 +19,7 @@ type Props = {
 export function HistoryTools({
 	site,
 	user,
+	hasFiles,
 	events,
 	today,
 	t,
@@ -170,6 +172,14 @@ export function HistoryTools({
 			</details>
 			<details>
 				<summary>{t("Check a backup", "መጠባበቂያ ቅጂ ይፈትሹ")}</summary>
+				{hasFiles && (
+					<p>
+						{t(
+							"Comparing originals downloads the branch files again. Your backup stays on this device.",
+							"ለማነጻጸር የቅርንጫፉ ዋና ፋይሎች እንደገና ይወርዳሉ። ቅጂዎ በዚህ መሣሪያ ይቆያል።",
+						)}
+					</p>
+				)}
 				<p>
 					{t(
 						"Checks this branch’s file on this device. No data will be replaced.",
@@ -197,15 +207,25 @@ export function HistoryTools({
 								doc.industry !== site.industry
 							)
 								throw Error();
+							const original = hasFiles
+								? (
+										await request<State>(
+											user,
+											`${path}?attachments=full`,
+											undefined,
+											"owner",
+										)
+									).events
+								: events;
 							const matches =
-								doc.events.length === events.length &&
+								doc.events.length === original.length &&
 								doc.events.every(
 									(e, i) =>
-										e.id === events[i].id &&
-										e.time === events[i].time &&
-										e.actor === events[i].actor &&
+										e.id === original[i].id &&
+										e.time === original[i].time &&
+										e.actor === original[i].actor &&
 										JSON.stringify(e.command) ===
-											JSON.stringify(events[i].command),
+											JSON.stringify(original[i].command),
 								);
 							form.reset();
 							result(

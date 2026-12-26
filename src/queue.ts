@@ -126,7 +126,11 @@ export function queue<T>(session: Session, s: Scope) {
 		async sync() {
 			const entries = await list();
 			for (const { id, command } of entries) {
-				await request(session, path, { id, command }, s.role);
+				const url =
+					command.action === "archive" && command.attachment
+						? `${path}?upload=report`
+						: path;
+				await request(session, url, { id, command }, s.role);
 			}
 			const snapshot = await request<T>(session, path, undefined, s.role);
 			await db.pending.bulkDelete(entries.map((p) => p.id));

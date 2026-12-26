@@ -1,3 +1,4 @@
+import { maxBytes } from "./format";
 import { heartbeatPath } from "./watchdog";
 
 // Read-only monitor. No encryption key, database or network notification required.
@@ -74,7 +75,8 @@ export async function checkArchives(env: Env, now = Date.now()) {
 	const replica = await inspect(env.REPLICA, "replica");
 	if (primary.created !== replica.created || primary.bytes !== replica.bytes)
 		throw Error("replica-mismatch");
-	return primary;
+	// The encrypted envelope adds a 12-byte IV and 16-byte authentication tag.
+	return { ...primary, nearLimit: primary.bytes - 28 >= maxBytes * 0.75 };
 }
 export default {
 	async scheduled(_event: ScheduledController, env: Env) {
@@ -85,6 +87,8 @@ export default {
 				!(await env.HEARTBEATS.put(heartbeatPath(env.FACTORY_SOURCE), "ok"))
 			)
 				throw Error("heartbeat write failed");
+			if (result.nearLimit)
+				console.warn("Factory snapshot capacity warning", result.bytes);
 			console.info("Factory backup check passed", result.created);
 		} catch (e) {
 			const reason =

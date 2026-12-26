@@ -147,6 +147,28 @@ const { chromium: engine } = require("playwright-core");
 				await details("Previous records and reports");
 				await p.getByText("APR-24", { exact: true }).first().waitFor();
 				await check("CSV preview and save");
+				await click("Add past record");
+				await p.locator("select[name=kind]").selectOption("pastReport");
+				await input("recordDate", "2024-05-01");
+				await input("documentRef", "MAY-24");
+				await p.locator("textarea[name=details]").fill("May sample");
+				const image = require("node:fs").readFileSync("dist/factory-180.png");
+				await p
+					.locator("input[name=attachment]")
+					.setInputFiles({
+						name: "sample.png",
+						mimeType: "image/png",
+						buffer: image,
+					});
+				await click("Save");
+				const originalDownload = p.waitForEvent("download");
+				await p.getByRole("button", { name: /Download original/ }).click();
+				const original = await originalDownload;
+				if (
+					!image.equals(require("node:fs").readFileSync(await original.path()))
+				)
+					throw Error("Wrong report bytes");
+				await check("private original round trip");
 				await details("Back up this branch");
 				const password = "synthetic mobile test only";
 				await input("password", password);

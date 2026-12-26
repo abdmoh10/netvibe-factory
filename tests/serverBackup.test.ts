@@ -188,7 +188,7 @@ test("corrupt replica fails the job without losing the verified primary", async 
 		);
 		assert.equal(writes.length, 1);
 		assert(writes[0].endsWith(".nvfs"));
-		assert(bucket.has(writes[0] + ".verified"));
+		assert(bucket.has(`${writes[0]}.verified`));
 	} finally {
 		db.close();
 	}
@@ -237,4 +237,42 @@ test("damaged primary falls back only to the requested recovery point", async (t
 		/EEXIST/,
 	);
 	assert.equal(retried, false);
+});
+
+test("full server restore preserves the original report bytes", async (t) => {
+	const { db, batch, archive, secret, source } = fixture();
+	const dir = mkdtempSync(join(tmpdir(), "factory-reports-"));
+	t.after(() => {
+		db.close();
+		rmSync(dir, { recursive: true, force: true });
+	});
+	const attachment = {
+		type: "jpg",
+		data: btoa("\xff\xd8\xffsynthetic\xff\xd9"),
+	};
+	const payload = JSON.stringify({
+		action: "archive",
+		kind: "pastReport",
+		documentRef: "sample",
+		recordDate: "2025-01-01",
+		details: "Sample",
+		attachment,
+	});
+	db.prepare(
+		"INSERT INTO journal VALUES('a','main',2,?,'alice','2026-01-01T00:00:00.000Z',?)",
+	).run(crypto.randomUUID(), payload);
+	const marker = await runSnapshot(batch, archive, source, secret);
+	const path = join(dir, "report.sqlite");
+	await recoverServer(await archive.read(marker.path), secret, source, path);
+	const copy = new DatabaseSync(path, { readOnly: true });
+	try {
+		assert.equal(
+			copy
+				.prepare("SELECT payload FROM journal WHERE tenant='a' AND seq=2")
+				.get()?.payload,
+			payload,
+		);
+	} finally {
+		copy.close();
+	}
 });
