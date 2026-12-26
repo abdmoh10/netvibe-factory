@@ -1,0 +1,18 @@
+# Development status · 26 December 2026
+
+Local prototype only. No remote migrations, staging provisioning or production deployment.
+
+| Phase | Implemented | Evidence |
+| --- | --- | --- |
+| Foundation | Bilingual React shell, five roles, Hono API, local SQLite and D1 adapter | Anonymous, foreign tenant, unassigned branch, privilege and financial redaction checks |
+| Inventory and production | Supplier lots, inspection holds, expiry, batch consumption, flour and bran, bread, milk process reference, customer sale, cascading block | Three industry lifecycle tests, yield and stock checks, concurrent sales test |
+| Finance and interrupted connections | Owner cash summary, expenses, manual transfer reports, persistent scoped retries | Duplicate reference and cash separation tests, simulated storekeeper in jsdom with lost response, language switch and single delivery |
+
+Clean Node 24 install, lint, strict TypeScript, 9 automated tests and both bundles passed locally. Vite reports removable third-party Zod annotations. Browser launch failed in the development environment. No physical device, novice user, native-language reviewer, live Firebase token or remote D1 tests yet. GitHub CI is separate from local evidence.
+
+## Next work before pilot
+
+1. Expand production beyond one input per batch with recipes, ingredient lots, waste, packaging and configurable units. Validate inspections, process records and recall procedures with qualified factory staff. Current manual references alone cannot establish food safety. Add explicit affected-customer recall reports.
+2. Add business and staff onboarding, audited subscription review and access periods. Current transfer reports are recorded only. Cash totals assume paid transactions and exclude subscriptions. No accounting ledger or profit calculation.
+3. Improve recovery beyond one pending submission at a time, handle offline startup, stale sessions and shared-device storage. Dates display in both calendars but entry uses Gregorian dates. Review Amharic and test real novice workflows.
+4. Verify separate staging authentication, permissions, rate limits, D1 compatibility, backup recovery, journal growth and concurrency under load. Introduce bounded snapshots before scaling. No production actions without explicit approval. Android and Windows follow web validation.

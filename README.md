@@ -1,2 +1,23 @@
-# netvibe-factory
-Multi-tenant manufacturing ERP SaaS for bakery, flour and dairy factories by NetVibe Digital.
+# NetVibeFactory
+
+Independent web application for bakeries, flour mills and pasteurized dairy businesses. Development build for synthetic data only. See [status and limitations](docs/STATUS.md).
+
+## Local practice
+
+Use Node 24. Run `npm ci`, then `npm run dev`. Open the local address Vite prints. The development server provides sample identities and an in-memory SQLite database. Keep it on localhost. Restarting resets server data. Browser retries persist in IndexedDB, so use a dedicated browser profile.
+
+1. Sign in as Owner. Pick Bakery.
+2. Receive 20 kg of flour as F2. Enter a supplier, future expiry and total purchase price.
+3. Approve F2 with a sample inspection result. Record production using 5 kg from F2 to make 40 loaves as B1.
+4. Approve B1. Record a sale of 10 loaves. Check that 15 kg and 30 loaves remain. Inspect Activity for the source and customer.
+5. Block F2 and confirm that B1 is blocked. Switch branches to check separation. Repeat with a restricted role and switch languages.
+
+## Verification
+
+Run `npm run lint && npm run typecheck && npm test && npm run build`. Vite emits web assets in dist. esbuild emits the Hono Worker in dist-worker. The check workflow has read-only repository permissions and no deployment step.
+
+## Architecture
+
+Production builds expect same-origin /api requests, a dedicated Firebase project with verified email sign-in, and an independent D1 DB binding. Client build settings are VITE_FIREBASE_PROJECT_ID, VITE_FIREBASE_APP_ID and VITE_FIREBASE_API_KEY. The Worker uses FIREBASE_PROJECT_ID. Never reuse other products' projects or credentials.
+
+The local schema is migrations/0001_factory.sql. Each site has an immutable industry and explicit user memberships. Each write checks membership and appends one validated event at the next unique branch sequence. Conflicting operations require a fresh read and retry. Quantity uses thousandths and ETB uses cents. The server replays the journal for each request. This is intended for small test datasets. No infrastructure is provisioned by these instructions.
