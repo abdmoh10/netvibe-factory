@@ -94,3 +94,7 @@ Next verify the live Worker and test synthetic sign-in. Validate installed iOS a
 ### 27 December 2026 · Secondary archive drill
 
 Optional encrypted replica support verified locally with synthetic D1 and two simulated R2 buckets. The isolated recovery drill restored the replica. A corrupt secondary copy failed the job while retaining the verified primary. Lint, typecheck, 39 tests, build and local Worker drills passed. No remote configuration changed. Next add stale-marker and missing-copy detection. Independent retention policies and alert delivery remain unconfigured.
+
+### 27 December 2026 · Backup monitoring
+
+Added a separate read-only monitor for missing or overdue snapshot copies and invalid verification markers. Lint, typecheck, 42 tests, build, local Worker checks and the isolated replica restore passed. The synthetic monitor drill detected a missing replica after restoration. No live schedule, alert destination, retention rule or infrastructure change. Next verify monitoring of missed check runs and recovery from damaged copies.

@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { Miniflare } from "miniflare";
+import { checkArchives } from "../src/snapshots/monitor";
 import { migrate, recoverServer } from "./serverRecovery";
 
 const key = randomBytes(32).toString("hex");
@@ -56,6 +57,21 @@ try {
 		join(dir, "drill.sqlite"),
 	);
 	assert.equal(restored.sites, 1);
+	const env = {
+		ARCHIVE: bucket,
+		REPLICA: replica,
+		FACTORY_SOURCE: source,
+		MAX_AGE_HOURS: "24",
+	};
+	const current = await checkArchives(env);
+	assert.equal(current.bytes, stored.size);
+	await assert.rejects(
+		checkArchives(env, Date.now() + 25 * 3600000),
+		/overdue/,
+	);
+	await replica.delete(file.key);
+	await assert.rejects(checkArchives(env), /replica-missing/);
+	console.log("Backup freshness and missing replica detection passed");
 	console.log("Local scheduled Worker, D1, R2 and isolated restore passed");
 } finally {
 	await mf.dispose();

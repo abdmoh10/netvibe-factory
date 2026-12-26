@@ -1,0 +1,66 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import monitor, { checkArchives } from "../src/snapshots/monitor";
+
+const now = Date.parse("2026-12-27T00:10:00Z");
+const source = "netvibe-factory-drill";
+const path = source + "/2026-12-26/a.nvfs";
+function setup() {
+	const marker = {
+		created: new Date(now - 3600000).toISOString(),
+		verified: new Date(now - 3000000).toISOString(),
+		bytes: 45,
+		path,
+	};
+	const bucket = {
+		async list({ prefix, cursor }: { prefix: string; cursor?: string }) {
+			if (!path.startsWith(prefix)) return { objects: [], truncated: false };
+			if (!cursor) return { objects: [], truncated: true, cursor: "page2" };
+			return {
+				objects: [{ key: path, uploaded: new Date(marker.created) }],
+				truncated: false,
+			};
+		},
+		async head() {
+			return { size: 45 };
+		},
+		async get() {
+			return { size: 250, json: async () => marker };
+		},
+	} as unknown as R2Bucket;
+	return {
+		marker,
+		env: {
+			ARCHIVE: bucket,
+			REPLICA: bucket,
+			FACTORY_SOURCE: source,
+			MAX_AGE_HOURS: "1",
+		},
+	};
+}
+test("monitor handles pagination, midnight and exact cutoff", async () => {
+	const { env } = setup();
+	assert.equal((await checkArchives(env, now)).bytes, 45);
+	await assert.rejects(checkArchives(env, now + 1), /overdue/);
+	await assert.rejects(
+		checkArchives({ ...env, MAX_AGE_HOURS: "0" }, now),
+		/invalid-policy/,
+	);
+});
+test("monitor rejects wrong evidence and future verification", async () => {
+	const { marker, env } = setup();
+	marker.path = "other";
+	await assert.rejects(checkArchives(env, now), /primary-invalid/);
+	marker.path = path;
+	marker.verified = new Date(now + 1).toISOString();
+	await assert.rejects(checkArchives(env, now), /primary-invalid/);
+});
+test("scheduled check sanitizes provider failures", async () => {
+	const { env } = setup();
+	env.ARCHIVE.list = async () => {
+		throw Error("sensitive details");
+	};
+	await assert.rejects(monitor.scheduled({} as ScheduledController, env), {
+		message: "Factory backup alert check-failed",
+	});
+});

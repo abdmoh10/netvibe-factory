@@ -62,3 +62,9 @@ The tool restores a new, private plaintext database from the repository's migrat
 The scheduled full-service snapshot Worker accepts an optional REPLICA bucket. When configured, it stores the same encrypted file under the same path after primary verification. It reads each copy back, verifies the decoded data and only then publishes that destination's marker. A failed secondary write or verification fails the job. The valid primary remains available. A primary failure prevents replication for that run.
 
 Monitor both destinations separately. Compare paths and timestamps, and treat a missing or stale secondary marker as an incomplete backup. Both copies need the same recovery key. Store that key separately. Independent permissions, retention and failure notifications require separate setup and approval. An extra bucket alone cannot protect against loss of the entire account. The local drill restores from the replica. No bucket or timer is provisioned by these tests.
+
+### Read-only backup monitor
+
+The build emits dist-worker/monitor.js separately from the snapshot writer. It needs read access to ARCHIVE and REPLICA, the same FACTORY_SOURCE and an explicit MAX_AGE_HOURS from 1 to 168. No database or decryption key is required. Set the allowed age above the approved backup interval plus normal completion time. Run the check independently after the expected completion window. An in-progress copy can trigger an unverified result.
+
+The monitor scans recent UTC prefixes in the primary bucket and checks the newest upload and its matching secondary copy. It checks marker paths, sizes and timestamps. It fails the scheduled invocation on missing, overdue or inconsistent evidence. A storage outage yields a generic error without provider details. Metadata checks cannot detect equal-size corruption. Keep running authenticated isolated restores. Independent monitoring of missed checks and external alert delivery remain unconfigured.
