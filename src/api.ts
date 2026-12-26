@@ -2,7 +2,14 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import type { Scope } from "./access";
-import { apply, day, type State, schema, summary } from "./domain";
+import {
+	apply,
+	day,
+	type State,
+	savedRecipes,
+	schema,
+	summary,
+} from "./domain";
 export interface Store {
 	query(
 		sql: string,
@@ -51,6 +58,10 @@ export function api(
 			return c.json({
 				...s,
 				lots: state.lots,
+				...(s.industry === "bakery" &&
+				(s.role === "owner" || s.role === "operator")
+					? { presets: savedRecipes(state) }
+					: {}),
 				today: day(new Date()),
 				...(s.role === "owner"
 					? { events: state.events, totals: summary(state) }

@@ -1,4 +1,8 @@
 export const words: Record<string, [string, string]> = {
+	recipe: ["Save a recipe", "የዳቦ አሰራር ይመዝግቡ"],
+	preset: ["Recipe", "የዳቦ አሰራር"],
+	name: ["Recipe name", "የአሰራሩ ስም"],
+	loaves: ["Number of loaves", "የዳቦ ብዛት"],
 	ingredient: ["Ingredient", "ግብዓት"],
 	yeast: ["Yeast", "እርሾ"],
 	salt: ["Salt", "ጨው"],

@@ -78,5 +78,47 @@ test("storekeeper receives flour, loses response, retries once and switches lang
 		headers: { Authorization: "owner" },
 	});
 	assert.equal(((await r.json()) as { events: unknown[] }).events.length, 1);
+	await click("Sign out");
+	await click("Sign in");
+	await click("Approve batch");
+	const pause = () => new Promise((r) => setTimeout(r, 40));
+	await pause();
+	function fill(name: string, value: string) {
+		const input = document.querySelector<HTMLInputElement>(
+			`input[name="${name}"]`,
+		);
+		assert(input);
+		Object.getOwnPropertyDescriptor(
+			window.HTMLInputElement.prototype,
+			"value",
+		)?.set?.call(input, value);
+		input.dispatchEvent(new window.Event("input", { bubbles: true }));
+	}
+	fill("record", "OK");
+	await click("Save");
+	await click("Save a recipe");
+	await pause();
+	fill("name", "Roll");
+	fill("loaves", "10");
+	fill("flour", "1");
+	await click("Save");
+	await click("Record production");
+	await pause();
+	const presets = document.querySelector("form")?.querySelector("select");
+	assert(presets);
+	presets.value = "Roll";
+	presets.dispatchEvent(new window.Event("change", { bubbles: true }));
+	await pause();
+	fill("qty", "250");
+	await pause();
+	assert.match(document.body.textContent, /No approved lot/);
+	fill("qty", "5");
+	await pause();
+	assert.match(document.body.textContent, /Flour · 0.5 kg/);
+	fill("lot", "R1");
+	fill("expiry", "2099-01-01");
+	await click("Save");
+	await click("Record production");
+	assert.match(document.body.textContent, /19.5 kg/);
 	dom.window.close();
 });

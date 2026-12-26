@@ -27,3 +27,7 @@ The local schema is migrations/0001_factory.sql. Each site has an immutable indu
 Receive and approve yeast, salt or sugar separately. In Bakery production, enter kilograms used from each applicable lot. Leave unused lots blank. Recorded waste is part of the input already consumed. Blocking an ingredient also blocks its bread and identifies affected customer sales.
 
 Owners can expand Batch material costs for purchase cost allocated to each batch. Milling costs cover flour and bran together. Milk and wheat input differences are unaccounted quantities. Labor, overhead and packaging are excluded.
+
+### Reuse a bakery recipe
+
+As Owner, choose Save a recipe. Enter a unique name, loaf count and ingredient weights in kg. Leave unused ingredients blank. Owners and production operators can select the saved name under Record production. Enter the actual loaf count to see required quantities rounded up to whole grams. Pick one approved lot per ingredient, with the earliest eligible expiry listed first. Save is disabled if a single eligible lot cannot cover the requirement. Manual production remains available. Use a new name for a revised recipe.

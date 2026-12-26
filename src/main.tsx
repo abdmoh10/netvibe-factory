@@ -4,9 +4,11 @@ import { grants, type Scope } from "./access";
 import {
 	batches,
 	ingredients,
+	type Recipe,
 	recalledSales,
 	recipes,
 	type State,
+	scale,
 	schema,
 	type summary,
 } from "./domain";
@@ -17,6 +19,7 @@ import "./style.css";
 type View = Scope & {
 	lots: State["lots"];
 	today: string;
+	presets?: Recipe[];
 	events?: State["events"];
 	totals?: ReturnType<typeof summary>;
 };
@@ -152,8 +155,27 @@ function Workspace({
 }) {
 	const [q] = useState(() => queue<View>(user, site));
 	const [view, show] = useState<View>();
+	const [presetName, setPreset] = useState("");
+	const [count, setCount] = useState("");
 	const [action, choose] = useState("");
 	const [message, say] = useState("");
+	const preset =
+		action === "make"
+			? view?.presets?.find((p) => p.name === presetName)
+			: undefined;
+	const plan = preset ? scale(preset, Number(count)) : [];
+	const available = (i: (typeof plan)[number]) =>
+		(view?.lots ?? [])
+			.filter(
+				(l) =>
+					l.raw &&
+					l.item === i.item &&
+					l.status === "released" &&
+					l.expiry > (view?.today ?? "") &&
+					l.qty >= i.used,
+			)
+			.sort((a, b) => a.expiry.localeCompare(b.expiry));
+	const shortage = plan.some((i) => !available(i).length);
 	const [busy, wait] = useState(false);
 	const [pending, update] = useState<Awaited<ReturnType<typeof q.list>>>([]);
 	useEffect(() => {
@@ -178,6 +200,15 @@ function Workspace({
 				const obj: Record<string, unknown> = { action };
 				const extras = [];
 				for (const [k, v] of data.entries()) {
+					if (k.startsWith("pick:")) continue;
+					if (k === "loaves") {
+						obj[k] = Number(v);
+						continue;
+					}
+					if (action === "recipe" && k !== "name") {
+						if (v) obj[k] = Math.round(Number(v) * 1000);
+						continue;
+					}
 					if (k.startsWith("extra:")) {
 						if (v)
 							extras.push({
@@ -190,6 +221,16 @@ function Workspace({
 					obj[k] = ["used", "qty", "bran", "cents", "waste"].includes(k)
 						? Math.round(Number(v) * (k === "cents" ? 100 : 1000))
 						: String(v);
+				}
+				if (preset) {
+					obj.preset = preset.name;
+					for (const i of plan) {
+						const source = String(data.get(`pick:${i.item}`));
+						if (i.item === "flour") {
+							obj.source = source;
+							obj.used = i.used;
+						} else extras.push({ source, used: i.used });
+					}
 				}
 				if (extras.length) obj.extras = extras;
 				const result = schema.safeParse(obj);
@@ -311,19 +352,23 @@ function Workspace({
 					)}
 					{!pending.length && !action && (
 						<nav>
-							{grants[site.role].map((a) => (
-								<button
-									type="button"
-									key={a}
-									disabled={busy}
-									onClick={() => {
-										choose(a);
-										say("");
-									}}
-								>
-									{w(a)}
-								</button>
-							))}
+							{grants[site.role]
+								.filter((a) => a !== "recipe" || site.industry === "bakery")
+								.map((a) => (
+									<button
+										type="button"
+										key={a}
+										disabled={busy}
+										onClick={() => {
+											setPreset("");
+											setCount("");
+											choose(a);
+											say("");
+										}}
+									>
+										{w(a)}
+									</button>
+								))}
 						</nav>
 					)}
 					{action && (
@@ -349,7 +394,99 @@ function Workspace({
 								</p>
 							) : (
 								<>
-									{select && (
+									{action === "recipe" && (
+										<>
+											{field("name")}
+											<label>
+												{w("loaves")}
+												<input
+													name="loaves"
+													type="number"
+													min="1"
+													max="1000000"
+													required
+												/>
+											</label>
+											{ingredients.map((i) => (
+												<label key={i}>
+													{w(i)} ({w("kg")}){" "}
+													{i !== "flour" && t("optional", "አማራጭ")}
+													<input
+														name={i}
+														type="number"
+														min="0.001"
+														step="0.001"
+														required={i === "flour"}
+													/>
+												</label>
+											))}
+										</>
+									)}
+									{action === "make" && !!view.presets?.length && (
+										<label>
+											{w("preset")}
+											<select
+												value={presetName}
+												onChange={(e) => {
+													setPreset(e.target.value);
+													setCount("");
+												}}
+											>
+												<option value="">
+													{t("Enter quantities manually", "መጠኑን በእጅ ያስገቡ")}
+												</option>
+												{view.presets.map((p) => (
+													<option key={p.name} value={p.name}>
+														{p.name}
+													</option>
+												))}
+											</select>
+										</label>
+									)}
+									{preset && (
+										<>
+											<label>
+												{w("loaves")}
+												<input
+													name="qty"
+													type="number"
+													min="1"
+													max="1000000"
+													required
+													value={count}
+													onChange={(e) => setCount(e.target.value)}
+												/>
+											</label>
+											{plan.map((i) => (
+												<div key={i.item}>
+													{w(i.item)} · {i.used / 1000} {w("kg")}
+													{available(i).length ? (
+														<select
+															aria-label={w(i.item)}
+															required
+															name={`pick:${i.item}`}
+														>
+															{available(i).map((l) => (
+																<option key={l.lot} value={l.lot}>
+																	{l.lot} · {l.qty / 1000} {w("kg")} ·{" "}
+																	{date(l.expiry)}
+																</option>
+															))}
+														</select>
+													) : (
+														<b role="alert">
+															{" "}
+															{t(
+																"No approved lot has enough stock.",
+																"በቂ መጠን ያለው የጸደቀ ክምችት የለም።",
+															)}
+														</b>
+													)}
+												</div>
+											))}
+										</>
+									)}
+									{select && !preset && (
 										<label>
 											{w(action === "make" ? "source" : "lot")}
 											<select name={action === "make" ? "source" : "lot"}>
@@ -361,7 +498,9 @@ function Workspace({
 											</select>
 										</label>
 									)}
-									{action === "make" && field("used", w("used"), r.unit)}
+									{action === "make" &&
+										!preset &&
+										field("used", w("used"), r.unit)}
 									{action === "receive" && site.industry === "bakery" && (
 										<label>
 											{w("ingredient")}
@@ -376,27 +515,28 @@ function Workspace({
 									)}
 									{action === "make" && site.industry === "bakery" && (
 										<>
-											{lots
-												.filter(
-													(l) =>
-														l.raw &&
-														l.item !== r.input &&
-														l.qty > 0 &&
-														l.status === "released" &&
-														l.expiry > view.today,
-												)
-												.map((l) => (
-													<label key={l.lot}>
-														{w(l.item)} · {l.lot} ({l.qty / 1000} {w("kg")})
-														<input
-															name={`extra:${l.lot}`}
-															type="number"
-															step="0.001"
-															min="0.001"
-															max={l.qty / 1000}
-														/>
-													</label>
-												))}
+											{!preset &&
+												lots
+													.filter(
+														(l) =>
+															l.raw &&
+															l.item !== r.input &&
+															l.qty > 0 &&
+															l.status === "released" &&
+															l.expiry > view.today,
+													)
+													.map((l) => (
+														<label key={l.lot}>
+															{w(l.item)} · {l.lot} ({l.qty / 1000} {w("kg")})
+															<input
+																name={`extra:${l.lot}`}
+																type="number"
+																step="0.001"
+																min="0.001"
+																max={l.qty / 1000}
+															/>
+														</label>
+													))}
 											<label>
 												{w("waste")} ({w("kg")})
 												<input
@@ -412,17 +552,18 @@ function Workspace({
 									{["make", "receive"].includes(action) && (
 										<>
 											{field("lot")}
-											{field(
-												"qty",
-												w(
-													action === "make"
-														? r.product
-														: site.industry === "bakery"
-															? "qty"
-															: r.input,
-												),
-												action === "make" ? r.output : r.unit,
-											)}
+											{!preset &&
+												field(
+													"qty",
+													w(
+														action === "make"
+															? r.product
+															: site.industry === "bakery"
+																? "qty"
+																: r.input,
+													),
+													action === "make" ? r.output : r.unit,
+												)}
 											{action === "make" &&
 												site.industry === "mill" &&
 												field("bran", w("bran"), "kg")}
@@ -455,7 +596,7 @@ function Workspace({
 									)}
 									{["payment", "sell", "receive", "expense"].includes(action) &&
 										field("cents")}
-									<button type="submit" disabled={busy}>
+									<button type="submit" disabled={busy || shortage}>
 										{t("Save", "ያስቀምጡ")}
 									</button>
 								</>
@@ -571,11 +712,13 @@ function Workspace({
 															? w(String(v))
 															: k === "cents"
 																? money(Number(v))
-																: typeof v === "number"
-																	? v / 1000
-																	: k === "method"
-																		? w(v)
-																		: v}
+																: k === "loaves"
+																	? v
+																	: typeof v === "number"
+																		? v / 1000
+																		: k === "method"
+																			? w(v)
+																			: v}
 												</div>
 											))}
 									</article>

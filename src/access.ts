@@ -7,7 +7,16 @@ export type Scope = {
 	role: Role;
 };
 export const grants = {
-	owner: ["receive", "make", "release", "reject", "sell", "expense", "payment"],
+	owner: [
+		"receive",
+		"make",
+		"release",
+		"reject",
+		"sell",
+		"expense",
+		"payment",
+		"recipe",
+	],
 	store: ["receive"],
 	operator: ["make"],
 	quality: ["release", "reject"],

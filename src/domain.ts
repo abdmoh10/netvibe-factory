@@ -10,7 +10,18 @@ const qty = z.int().positive().max(1e9);
 const lot = { lot: label };
 const intake = { ...lot, qty, expiry: z.iso.date() };
 const amount = { cents: qty };
+const recipe = z.strictObject({
+	action: z.literal("recipe"),
+	name: label,
+	loaves: z.int().min(1).max(1000000),
+	flour: qty,
+	yeast: qty.optional(),
+	salt: qty.optional(),
+	sugar: qty.optional(),
+});
+export type Recipe = z.infer<typeof recipe>;
 export const schema = z.discriminatedUnion("action", [
+	recipe,
 	z.strictObject({
 		action: z.literal("receive"),
 		...intake,
@@ -20,6 +31,7 @@ export const schema = z.discriminatedUnion("action", [
 	}),
 	z.strictObject({
 		action: z.literal("make"),
+		preset: label.optional(),
 		...intake,
 		source: label,
 		used: qty,
@@ -86,6 +98,11 @@ export function apply(s: Scope, state: State, e: Entry) {
 		l.qty -= n;
 	}
 	switch (c.action) {
+		case "recipe":
+			if (s.industry !== "bakery") throw Error("fields");
+			if (savedRecipes(state).some((p) => p.name === c.name))
+				throw Error("duplicate");
+			break;
 		case "receive":
 		case "make": {
 			if (c.expiry <= today) throw Error("expiry");
@@ -137,6 +154,18 @@ export function apply(s: Scope, state: State, e: Entry) {
 					throw Error("stock");
 				return { l, n: i.used };
 			});
+			if (c.preset) {
+				const preset = savedRecipes(state).find((p) => p.name === c.preset);
+				if (!preset || s.industry !== "bakery") throw Error("fields");
+				const plan = scale(preset, c.qty / 1000);
+				if (
+					plan.length !== draws.length ||
+					!plan.every((i) =>
+						draws.some((d) => d.l.item === i.item && d.n === i.used),
+					)
+				)
+					throw Error("fields");
+			}
 			for (const { l, n } of draws) l.qty -= n;
 
 			state.lots.push({
@@ -249,5 +278,18 @@ export function batches(events: State["events"]) {
 		return [
 			{ lot: c.lot, cost, waste: c.waste, gap: c.used - c.qty - (c.bran ?? 0) },
 		];
+	});
+}
+
+export function savedRecipes(state: State) {
+	return state.events.flatMap((e) =>
+		e.command.action === "recipe" ? [e.command] : [],
+	);
+}
+export function scale(p: Recipe, count: number) {
+	if (!Number.isInteger(count) || count < 1 || count > 1000000) return [];
+	return ingredients.flatMap((item) => {
+		const grams = p[item];
+		return grams ? [{ item, used: Math.ceil((grams * count) / p.loaves) }] : [];
 	});
 }
