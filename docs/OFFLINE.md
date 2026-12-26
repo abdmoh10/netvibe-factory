@@ -45,3 +45,9 @@ After restart, reconnecting alone does not authenticate the device. The original
 Review entries preserve the original device time and details without affecting inventory, cash or sales totals. Daily cash, activity and recall dates use the device timestamp in Ethiopia for synced operations. Missing or future timestamps fall back to the server date. The device clock is unverified and can misdate entries. Journal order, stock validation and expiry checks still use server acceptance time. Check the physical batch, payment and related entries before closing with a note. Handle corrections separately. Potential customers from disputed sales remain in recall tracing even after closure.
 
 Devices cannot reserve stock across disconnected copies. Server backups exclude unsynced changes. Hardware testing remains pending.
+
+### Upgrading a prepared device
+
+Sync pending work in the original browser before switching to a Home Screen installation. Open the new icon while online and prepare **Offline access** inside that copy. Never assume browser storage transfers between installations. Keep the original copy until sync is confirmed.
+
+Installation and repair check each public file against its build digest. A rejected update leaves the previous worker in control. Close all app windows to activate a waiting update. Never clear site data to force an update. During a synthetic device drill, record a pending sale, update in place, reopen offline, unlock, check stock and the queue, then sync and verify exactly one server entry.

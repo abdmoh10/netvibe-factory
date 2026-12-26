@@ -123,3 +123,5 @@ The full-service snapshot drill now restores the encrypted secondary copy. See [
 The build includes a [read-only backup monitor](docs/RECOVERY.md#read-only-backup-monitor). The local snapshot drill checks freshness and simulates losing the secondary archive after recovery. No notification is sent.
 
 The [recovery guide](docs/RECOVERY.md#recovering-with-a-damaged-primary) covers optional second-copy recovery and a separate check for missed backup monitoring. Both are tested locally with synthetic data.
+
+For iPhone and iPad, expand **Install on iPhone or iPad** at sign-in. Complete online setup from the Home Screen icon. See [offline upgrade checks](docs/OFFLINE.md) before changing devices.

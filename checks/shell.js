@@ -1,3 +1,11 @@
+async function verifyFile(path, result) {
+	const digest = await crypto.subtle.digest(
+		"SHA-256",
+		await result.arrayBuffer(),
+	);
+	if (btoa(String.fromCharCode(...new Uint8Array(digest))) !== digests[path])
+		throw Error("Different build");
+}
 // The build prepends version and files. Only these same-origin public assets are cached.
 self.addEventListener("install", (event) => {
 	event.waitUntil(
@@ -22,6 +30,7 @@ self.addEventListener("install", (event) => {
 							response.headers.get("content-type")?.includes("text/html"))
 					)
 						throw Error("Missing app file");
+					await verifyFile(path, response);
 				}
 			} catch (error) {
 				await caches.delete(version);
@@ -85,15 +94,7 @@ self.addEventListener("message", (event) => {
 						cache: "reload",
 					});
 					if (!result.ok) throw Error("Unavailable");
-					const digest = await crypto.subtle.digest(
-						"SHA-256",
-						await result.clone().arrayBuffer(),
-					);
-					if (
-						btoa(String.fromCharCode(...new Uint8Array(digest))) !==
-						digests[path]
-					)
-						throw Error("Different build");
+					await verifyFile(path, result.clone());
 					await cache.put(path, result);
 				}
 				port.postMessage(true);

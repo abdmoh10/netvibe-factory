@@ -108,3 +108,9 @@ The local recovery tool can select a matching replica when primary authenticatio
 Owners can attach one PDF, JPEG or PNG up to 64 KiB to a manual historical record. The normal workspace omits file contents. On-demand downloads recheck branch ownership. Encrypted branch exports and full server restores preserve the original bytes. The monitor logs a warning at 75% of the 8 MiB plaintext snapshot ceiling. Large archives still require separate storage and coordinated recovery.
 
 46 automated tests, lint, typecheck and builds passed. Mobile Chromium downloaded a synthetic PNG byte for byte, verified a branch export and reopened offline. Tests covered restricted roles, cross-branch access, invalid formats, size limits, retry and isolated full recovery. No real files or remote data were used. Next verify device-specific offline installation and upgrade paths. Native packages, physical devices, independent retention and external alert delivery remain pending.
+
+### Offline app updates
+
+The bilingual sign-in screen now explains Home Screen setup. New service workers validate each cached file before activation. Local 320px Chromium checks rejected a mismatched update and rotated the shell version with unchanged app assets. With the server stopped, reopening required unlock and retained one pending sale and six remaining units. Lint, typecheck, 46 tests, build, snapshot drill and mobile browser checks passed locally.
+
+Next verify actual Home Screen installation, device restart, update and sync on iOS. Android APK and Windows installer packaging and device verification remain open. Independent backup retention and external alert delivery still need verification.

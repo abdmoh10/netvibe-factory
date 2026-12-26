@@ -9,6 +9,7 @@ const types = {
 	png: "image/png",
 	webmanifest: "application/manifest+json",
 };
+let upgrade = "";
 let mismatch = false;
 const server = http.createServer((req, res) => {
 	if (req.url === "/api/synthetic/bakery")
@@ -54,6 +55,13 @@ const server = http.createServer((req, res) => {
 		"Content-Type": types[path.split(".").pop()],
 		"Cache-Control": "no-store",
 	});
+	if (upgrade && path === "/sw.js")
+		return res.end(
+			readFileSync("dist/sw.js", "utf8").replace(
+				/netvibe-factory-shell-[a-f0-9]+/,
+				upgrade,
+			),
+		);
 	if (mismatch && path === "/index.html") return res.end("other version");
 	res.end(readFileSync(`dist${path}`));
 });
@@ -121,6 +129,13 @@ async function run() {
 			),
 		);
 		await page.getByRole("button", { name: "አማርኛ" }).click();
+		await page.getByText("በiPhone ወይም iPad ላይ ይጫኑ").click();
+		await page.getByText(/በSafari/).waitFor();
+		assert(
+			await page.evaluate(
+				() => document.documentElement.scrollWidth <= innerWidth,
+			),
+		);
 		await page.close();
 		await context.setOffline(true);
 		server.close();
@@ -130,6 +145,8 @@ async function run() {
 		const response = await second.goto(url);
 		assert(response.fromServiceWorker());
 		await second.getByRole("button", { name: "English" }).click();
+		await second.getByText("Install on iPhone or iPad").click();
+		await second.getByText(/In Safari/).waitFor();
 		await second.getByText(/Reconnect to sign in/).waitFor();
 		assert(await second.getByRole("button", { name: "Sign in" }).isDisabled());
 		assert(
@@ -177,6 +194,53 @@ async function run() {
 		console.log("Private offline unlock, sale, restart and lock passed");
 		await context.setOffline(false);
 		await second.locator("button[type=submit]:enabled").first().waitFor();
+		await new Promise((resolve) =>
+			server.listen(Number(new URL(url).port), "127.0.0.1", resolve),
+		);
+		const update = () =>
+			second.evaluate(async () => {
+				const reg = await navigator.serviceWorker.ready;
+				await reg.update();
+				const worker = reg.installing || reg.waiting;
+				if (!worker) throw Error("Expected updated worker");
+				return new Promise((resolve) => {
+					const check = () => {
+						if (["installed", "redundant"].includes(worker.state))
+							resolve(worker.state);
+					};
+					worker.addEventListener("statechange", check);
+					check();
+				});
+			});
+		upgrade = "netvibe-factory-shell-broken";
+		mismatch = true;
+		assert.equal(await update(), "redundant");
+		assert(!(await second.evaluate(() => caches.keys())).includes(upgrade));
+		mismatch = false;
+		upgrade = "netvibe-factory-shell-upgraded";
+		assert.equal(await update(), "installed");
+		await second.goto("about:blank");
+		await context.setOffline(true);
+		server.close();
+		server.closeAllConnections();
+		assert((await second.goto(url)).fromServiceWorker());
+		await second.waitForFunction(async (name) => {
+			const keys = (await caches.keys()).filter((k) =>
+				k.startsWith("netvibe-factory-shell-"),
+			);
+			return keys.length === 1 && keys[0] === name;
+		}, upgrade);
+		await second.getByText(/Reconnect to sign in/).waitFor();
+		assert.equal(await second.getByText(/Private-rolls/).count(), 0);
+		await openCopy();
+		await second.getByText(/Pending sync · 1/).waitFor();
+		await second
+			.getByText(/6 pieces/)
+			.first()
+			.waitFor();
+		console.log(
+			"Rejected mixed install and retained queued sale across shell upgrade",
+		);
 		console.log("Offline reopen, language, API isolation and reconnect passed");
 	} finally {
 		await browser.close();

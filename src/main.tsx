@@ -285,6 +285,31 @@ function App() {
 						>
 							{t("Open offline", "ያለ ኢንተርኔት ይክፈቱ")}
 						</button>
+						<details>
+							<summary>
+								{t("Install on iPhone or iPad", "በiPhone ወይም iPad ላይ ይጫኑ")}
+							</summary>
+							<ol>
+								<li>
+									{t(
+										"Sync pending work before switching. Keep your browser data.",
+										"ከመቀየርዎ በፊት በመጠባበቅ ላይ ያሉ መዝገቦችን ያመሳስሉ። የአሳሹን ውሂብ አያጥፉ።",
+									)}
+								</li>
+								<li>
+									{t(
+										"In Safari, tap Share → Add to Home Screen. Turn on Open as Web App if shown, then tap Add.",
+										"በSafari ውስጥ Share → Add to Home Screen ይጫኑ። Open as Web App ከታየ ያብሩትና Add ይጫኑ።",
+									)}
+								</li>
+								<li>
+									{t(
+										"While online, open Factory from the Home Screen, sign in and set up Offline access there.",
+										"ኢንተርኔት እያለ ከመነሻ ገጹ Factory ይክፈቱ፣ ይግቡና ያለ ኢንተርኔት መግቢያን ያዘጋጁ።",
+									)}
+								</li>
+							</ol>
+						</details>
 						<span role="alert">{w(error)}</span>
 					</form>
 				</div>
