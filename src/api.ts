@@ -154,19 +154,43 @@ RETURNING seq`,
 			.safeParse(await c.req.json().catch(() => null));
 		if (!parsed.success) return c.json({ error: "fields" }, 400);
 		const { command, id } = parsed.data;
-		const payload = JSON.stringify(command);
+		if (command.action === "review") return c.json({ error: "denied" }, 403);
+		let payload = JSON.stringify(command);
+		let review = false;
 		const previous = state.events.find((e) => e.id === id);
-		if (previous)
+		if (previous) {
+			const stored =
+				previous.command.action === "review"
+					? previous.command.original
+					: previous.command;
+			// Pre-upgrade devices may have lost the response before timestamps were added.
+			const withoutTime =
+				"recordedAt" in command
+					? JSON.stringify({ ...command, recordedAt: undefined })
+					: payload;
+			const prior = JSON.stringify(stored);
 			return previous.actor === uid &&
-				JSON.stringify(previous.command) === payload
-				? c.json({ ok: true })
+				(prior === payload || prior === withoutTime)
+				? c.json({ ok: true, review: previous.command.action === "review" })
 				: c.json({ error: "duplicate" }, 409);
+		}
 		const time = new Date().toISOString();
 		try {
 			apply(s, state, { command, time, id, actor: uid });
 		} catch (e) {
 			const error = e instanceof Error ? e.message : "fields";
-			return c.json({ error }, error === "denied" ? 403 : 422);
+			if (
+				"recordedAt" in command &&
+				command.recordedAt &&
+				(error === "stock" || error === "duplicate" || error === "expiry")
+			) {
+				payload = JSON.stringify({
+					action: "review",
+					reason: error,
+					original: command,
+				});
+				review = true;
+			} else return c.json({ error }, error === "denied" ? 403 : 422);
 		}
 		const result = await db.query(
 			`INSERT OR IGNORE INTO journal
@@ -185,7 +209,7 @@ SELECT ?,?,?,?,?,?,? WHERE EXISTS (${membership} AND tenant=? AND branch=? AND r
 			s.industry,
 		);
 		return result.length
-			? c.json({ ok: true })
+			? c.json({ ok: true, review })
 			: c.json({ error: "retry" }, 409);
 	});
 	return app;

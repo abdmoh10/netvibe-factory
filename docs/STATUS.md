@@ -69,6 +69,8 @@ Added a manifest, branded icons, versioned public shell and bilingual disconnect
 
 Encrypted branch enrollment, shift-limited unlock, local stock validation and authenticated sync are available for a single prepared device profile. Online access is required for safety releases and account administration. Provisional limits are 12 hours from enrollment and a 10-minute idle lock. See docs/OFFLINE.md for recovery and security limits.
 
-32 automated tests, lint, typecheck, client and Worker builds, local snapshot drill and both Chromium checks passed. The production-build offline check seeded enrollment from a synthetic API, stopped the server, reopened, recorded a sale, reloaded and verified persisted stock. The separate mobile check covered enrollment through the UI, local expense entry and authenticated sync. Initial compressed budget is 93,512 bytes.
+Offline stock, expiry and duplicate batch conflicts now go to owner review without posting balances. The competing sale test covers retry, recall tracing, owner-only closure and encrypted restore. Mobile Chromium verified a later expense synced and the resolution appeared in activity.
 
-Next address assisted conflict recovery, offline transaction dates, shared-device storage and role revocation. Validate installed iOS and older hardware before pilot. Native APK and Windows .exe builds remain pending.
+33 automated tests, lint, typecheck, client and Worker builds, local snapshot drill and both Chromium checks passed. The production-build offline check seeded enrollment from a synthetic API, stopped the server, reopened, recorded a sale, reloaded and verified persisted stock. The separate mobile check covered enrollment through the UI, local expense entry and authenticated sync. Initial compressed budget is 93,613 bytes.
+
+Next address shared retry queue encryption, offline business dates, and role revocation. Validate installed iOS and older hardware before pilot. Native APK and Windows .exe builds remain pending.

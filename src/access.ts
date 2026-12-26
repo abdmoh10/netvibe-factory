@@ -27,6 +27,7 @@ export const grants = {
 	sales: ["sell"],
 };
 export function allowed(s: Scope, action: string) {
+	if (action === "review" || action === "resolve") return s.role === "owner";
 	return (
 		Object.keys(grants).includes(s.role) && grants[s.role].includes(action)
 	);

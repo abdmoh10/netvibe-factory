@@ -188,6 +188,56 @@ const { chromium: engine } = require("playwright-core");
 					.first()
 					.waitFor();
 				await check("device enrollment, local expense and authenticated sync");
+				await click("Sign out");
+				await click("Open offline");
+				await input("unlock", password);
+				await click("Unlock branch");
+				const sell = async (qty, customer) => {
+					await click("Record sale");
+					await input("customer", customer);
+					await input("qty", qty);
+					await input("cents", "10");
+					await click("Save");
+				};
+				await sell("3", "Offline shop");
+				await p.getByText(/Pending sync · 1/).waitFor();
+				await click("Add expense");
+				await input("note", "After conflict");
+				await input("cents", "2");
+				await click("Save");
+				await p.getByText(/Pending sync · 2/).waitFor();
+				await click("Lock and return to sign-in");
+				await login("owner");
+				await sell("2", "Other device");
+				await p
+					.getByText(/2 pieces/)
+					.first()
+					.waitFor();
+				await details("Offline access");
+				await input("deviceSecret", password);
+				await click("Sync and renew");
+				await p.getByText(/Sent for owner review/).waitFor();
+				await details("Offline entries to review");
+				await p
+					.getByText(/Offline shop/)
+					.first()
+					.waitFor();
+				await check("mobile owner conflict details");
+				await input("resolution", "Payment returned");
+				await click("Close review");
+				await p
+					.getByText(/Offline entries to review/)
+					.waitFor({ state: "detached" });
+				await details("Activity and traceability");
+				await p
+					.getByText(/After conflict/)
+					.first()
+					.waitFor();
+				await p
+					.getByText(/Payment returned/)
+					.first()
+					.waitFor();
+				await check("owner review and subsequent expense");
 			} catch (e) {
 				console.log((await p.locator("body").innerText()).slice(0, 750));
 				throw e;

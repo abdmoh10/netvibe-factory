@@ -19,6 +19,7 @@ import {
 } from "./domain";
 import { HistoryTools } from "./HistoryTools";
 import { queue } from "./queue";
+import { ReviewItem, ReviewPanel } from "./ReviewPanel";
 import { reservedLots } from "./reservations";
 import type { Session } from "./session";
 import { words } from "./words";
@@ -329,6 +330,17 @@ export function Workspace({
 								refresh={async () => show(await q.read())}
 							/>
 						)
+					)}
+					{view.events && site.role === "owner" && (
+						<ReviewPanel
+							events={view.events}
+							lots={view.lots}
+							user={user}
+							site={site}
+							t={t}
+							w={w}
+							refresh={async () => show(await q.read())}
+						/>
 					)}
 					{view.totals && (
 						<section>
@@ -904,38 +916,48 @@ export function Workspace({
 										<strong>
 											{w(e.command.action)} · {date(e.time)}
 										</strong>
-										{Object.entries(e.command)
-											.filter(([k]) => k !== "action")
-											.map(([k, v]) => (
-												<div key={k}>
-													{w(
-														k === "record" && e.command.action === "make"
-															? "process"
-															: k,
-													)}{" "}
-													·{" "}
-													{Array.isArray(v)
-														? v
-																.map(
-																	(i) =>
-																		`${i.source} · ${i.used / 1000} ${w("kg")}`,
-																)
-																.join(", ")
-														: k === "ingredient" ||
-																k === "product" ||
-																k === "kind"
-															? w(String(v))
-															: k === "cents"
-																? money(Number(v))
-																: k === "loaves" || k === "packs"
-																	? v
-																	: typeof v === "number"
-																		? v / 1000
-																		: k === "method"
-																			? w(v)
-																			: v}
-												</div>
-											))}
+										{e.command.action === "review" ? (
+											<ReviewItem
+												id={e.id}
+												command={e.command}
+												lots={view.lots}
+												w={w}
+												t={t}
+											/>
+										) : (
+											Object.entries(e.command)
+												.filter(([k]) => k !== "action")
+												.map(([k, v]) => (
+													<div key={k}>
+														{w(
+															k === "record" && e.command.action === "make"
+																? "process"
+																: k,
+														)}{" "}
+														·{" "}
+														{Array.isArray(v)
+															? v
+																	.map(
+																		(i) =>
+																			`${i.source} · ${i.used / 1000} ${w("kg")}`,
+																	)
+																	.join(", ")
+															: k === "ingredient" ||
+																	k === "product" ||
+																	k === "kind"
+																? w(String(v))
+																: k === "cents"
+																	? money(Number(v))
+																	: k === "loaves" || k === "packs"
+																		? v
+																		: typeof v === "number"
+																			? v / 1000
+																			: k === "method"
+																				? w(v)
+																				: v}
+													</div>
+												))
+										)}
 									</article>
 								))}
 						</details>

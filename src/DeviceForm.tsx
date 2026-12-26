@@ -64,17 +64,27 @@ export function DeviceForm({
 								!navigator.serviceWorker?.controller
 							)
 								throw Error("cacheFirst");
-							if (exists) await reconcile(user, site, pass, forget);
+							let reviews = 0;
+							if (exists)
+								reviews =
+									(await reconcile(user, site, pass, forget))?.reviews ?? 0;
 							else await enroll(user, site, pass);
 							form.reset();
 							set(!forget);
 							say(
-								forget
-									? t("Device removed", "ተወግዷል")
-									: t(
-											"Encrypted branch saved. Sign out and choose Open offline.",
-											"መረጃው ተቀምጧል። ወጥተው ያለ ኢንተርኔት ይክፈቱ።",
-										),
+								reviews
+									? t(
+											"Sent for owner review. Do not enter again.",
+											"ለባለቤት ግምገማ ተልኳል። እንደገና አይመዝግቡ።",
+										) +
+											" · " +
+											reviews
+									: forget
+										? t("Device removed", "ተወግዷል")
+										: t(
+												"Encrypted branch saved. Sign out and choose Open offline.",
+												"መረጃው ተቀምጧል። ወጥተው ያለ ኢንተርኔት ይክፈቱ።",
+											),
 							);
 							if (exists && !forget) await refresh();
 						} catch (e) {

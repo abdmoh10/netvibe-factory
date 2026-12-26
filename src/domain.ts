@@ -35,18 +35,9 @@ export const historicalTypes = [
 	"pastStock",
 	"pastReport",
 ] as const;
-export const schema = z.discriminatedUnion("action", [
+export const operational = z.discriminatedUnion("action", [
 	z.strictObject({
-		action: z.literal("archive"),
-		kind: z.enum(historicalTypes),
-		recordDate: z.iso.date(),
-		documentRef: label,
-		details: z.string().trim().min(1).max(1000),
-		cents: z.int().min(0).max(1e13).optional(),
-	}),
-	pack,
-	recipe,
-	z.strictObject({
+		recordedAt: z.iso.datetime().optional(),
 		action: z.literal("receive"),
 		...intake,
 		supplier: label,
@@ -54,6 +45,7 @@ export const schema = z.discriminatedUnion("action", [
 		...amount,
 	}),
 	z.strictObject({
+		recordedAt: z.iso.datetime().optional(),
 		action: z.literal("make"),
 		preset: label.optional(),
 		...intake,
@@ -67,9 +59,8 @@ export const schema = z.discriminatedUnion("action", [
 		bran: qty.optional(),
 		record: label.optional(),
 	}),
-	z.strictObject({ action: z.literal("release"), ...lot, record: label }),
-	z.strictObject({ action: z.literal("reject"), ...lot, record: label }),
 	z.strictObject({
+		recordedAt: z.iso.datetime().optional(),
 		action: z.literal("sell"),
 		packName: label.optional(),
 		packs: z.int().positive().max(1e9).optional(),
@@ -78,7 +69,37 @@ export const schema = z.discriminatedUnion("action", [
 		...amount,
 		customer: label,
 	}),
-	z.strictObject({ action: z.literal("expense"), ...amount, note: label }),
+	z.strictObject({
+		recordedAt: z.iso.datetime().optional(),
+		action: z.literal("expense"),
+		...amount,
+		note: label,
+	}),
+]);
+export const schema = z.discriminatedUnion("action", [
+	...operational.options,
+	z.strictObject({
+		action: z.literal("review"),
+		reason: z.enum(["stock", "expiry", "duplicate"]),
+		original: operational,
+	}),
+	z.strictObject({
+		action: z.literal("resolve"),
+		reviewId: z.uuid(),
+		note: z.string().trim().min(1).max(400),
+	}),
+	z.strictObject({
+		action: z.literal("archive"),
+		kind: z.enum(historicalTypes),
+		recordDate: z.iso.date(),
+		documentRef: label,
+		details: z.string().trim().min(1).max(1000),
+		cents: z.int().min(0).max(1e13).optional(),
+	}),
+	pack,
+	recipe,
+	z.strictObject({ action: z.literal("release"), ...lot, record: label }),
+	z.strictObject({ action: z.literal("reject"), ...lot, record: label }),
 	z.strictObject({
 		action: z.literal("payment"),
 		...amount,
@@ -124,6 +145,23 @@ export function apply(s: Scope, state: State, e: Entry) {
 		l.qty -= n;
 	}
 	switch (c.action) {
+		case "review":
+			break;
+		case "resolve":
+			if (
+				!state.events.some(
+					(v) => v.id === c.reviewId && v.command.action === "review",
+				)
+			)
+				throw Error("fields");
+			if (
+				state.events.some(
+					(v) =>
+						v.command.action === "resolve" && v.command.reviewId === c.reviewId,
+				)
+			)
+				throw Error("duplicate");
+			break;
 		case "archive":
 			if (c.recordDate > today) throw Error("futureDate");
 			if (
@@ -294,16 +332,17 @@ export function recalledSales({ lots, events }: State) {
 		lots.filter((l) => l.status === "rejected").map((l) => [l.lot, l]),
 	);
 	return events.flatMap(({ id, time, command: c }) => {
-		if (c.action !== "sell") return [];
-		const batch = blocked.get(c.lot);
+		const sale = c.action === "review" ? c.original : c;
+		if (sale.action !== "sell") return [];
+		const batch = blocked.get(sale.lot);
 		if (!batch) return [];
 		return [
 			{
 				id,
 				time,
-				customer: c.customer,
-				qty: c.qty,
-				lot: c.lot,
+				customer: sale.customer,
+				qty: sale.qty,
+				lot: sale.lot,
 				item: batch.item,
 				unit: batch.unit,
 				source: [batch.source, ...(batch.additional ?? [])].join(", "),

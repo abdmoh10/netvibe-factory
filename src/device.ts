@@ -187,11 +187,16 @@ export async function reconcile(
 		return;
 	}
 	await fresh(user, site);
-	for (const { id, command } of data.pending) {
+	let reviews = 0;
+	for (const { id, command, time } of data.pending) {
 		if (!deviceActions.includes(command.action)) throw Error("denied");
-		await request(user, path(site), { id, command });
+		const response = await request<{ review?: boolean }>(user, path(site), {
+			id,
+			command: { ...command, recordedAt: time },
+		});
+		if (response.review) reviews++;
 	}
 	const replacement = await fresh(user, site);
 	await write(replacement, key, locked.salt, locked.rev);
-	return replacement.sheet;
+	return { ...replacement.sheet, reviews };
 }

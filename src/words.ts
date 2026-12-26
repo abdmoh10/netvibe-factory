@@ -1,4 +1,8 @@
 export const words: Record<string, [string, string]> = {
+	review: ["Offline entry for review", "ለግምገማ የቀረበ መረጃ"],
+	resolve: ["Review closed", "ግምገማው ተዘግቷል"],
+	recordedAt: ["Device time", "የመሣሪያው ሰዓት"],
+	reviewId: ["Review reference", "የግምገማ መለያ"],
 	devicePassword: [
 		"Offline password (12+ characters)",
 		"የመስመር ውጭ ይለፍ ቃል (12 ፊደላት ወይም በላይ)",
