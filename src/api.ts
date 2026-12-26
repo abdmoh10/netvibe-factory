@@ -1,0 +1,100 @@
+import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import { z } from "zod";
+import type { Scope } from "./access";
+import { apply, schema, summary, day, type State } from "./domain";
+export interface Store {
+	query(
+		sql: string,
+		...args: (string | number)[]
+	): Promise<Record<string, unknown>[]>;
+}
+const membership =
+	"SELECT tenant,branch,industry,role FROM members JOIN sites USING(tenant,branch) WHERE uid=?";
+export function api(
+	db: Store,
+	authenticate: (auth: string) => Promise<string>,
+) {
+	const app = new Hono();
+	app.use(
+		"*",
+		bodyLimit({
+			maxSize: 8192,
+			onError: (c) => c.json({ error: "fields" }, 413),
+		}),
+	);
+	app.all("/api/:tenant?/:branch?", async (c) => {
+		c.header("Cache-Control", "no-store");
+		const uid = await authenticate(c.req.header("Authorization") || "").catch(
+			() => "",
+		);
+		if (!uid) return c.json({ error: "signin" }, 401);
+		const { tenant, branch } = c.req.param();
+		const scopes = (await db.query(membership, uid)) as Scope[];
+		if (!tenant && c.req.method === "GET") return c.json(scopes);
+		const s = scopes.find((a) => a.tenant === tenant && a.branch === branch);
+		if (!s || !tenant || !branch) return c.json({ error: "denied" }, 403);
+		const state: State = { lots: [], events: [] };
+		const rows = await db.query(
+			"SELECT id,actor,time,payload FROM journal WHERE tenant=? AND branch=? ORDER BY seq",
+			tenant,
+			branch,
+		);
+		for (const row of rows)
+			apply({ ...s, role: "owner" }, state, {
+				id: String(row.id),
+				actor: String(row.actor),
+				time: String(row.time),
+				command: JSON.parse(String(row.payload)),
+			});
+		if (c.req.method === "GET")
+			return c.json({
+				...s,
+				lots: state.lots,
+				today: day(new Date()),
+				...(s.role === "owner"
+					? { events: state.events, totals: summary(state) }
+					: {}),
+			});
+		if (c.req.method !== "POST") return c.json({ error: "denied" }, 405);
+		const parsed = z
+			.strictObject({ id: z.uuid(), command: schema })
+			.safeParse(await c.req.json().catch(() => null));
+		if (!parsed.success) return c.json({ error: "fields" }, 400);
+		const { command, id } = parsed.data;
+		const payload = JSON.stringify(command);
+		const previous = state.events.find((e) => e.id === id);
+		if (previous)
+			return previous.actor === uid &&
+				JSON.stringify(previous.command) === payload
+				? c.json({ ok: true })
+				: c.json({ error: "duplicate" }, 409);
+		const time = new Date().toISOString();
+		try {
+			apply(s, state, { command, time, id, actor: uid });
+		} catch (e) {
+			const error = e instanceof Error ? e.message : "fields";
+			return c.json({ error }, error === "denied" ? 403 : 422);
+		}
+		const result = await db.query(
+			`INSERT OR IGNORE INTO journal
+SELECT ?,?,?,?,?,?,? WHERE EXISTS (${membership} AND tenant=? AND branch=? AND role=? AND industry=?) RETURNING seq`,
+			tenant,
+			branch,
+			rows.length + 1,
+			id,
+			uid,
+			time,
+			payload,
+			uid,
+			tenant,
+			branch,
+			s.role,
+			s.industry,
+		);
+		return result.length
+			? c.json({ ok: true })
+			: c.json({ error: "retry" }, 409);
+	});
+	return app;
+}
