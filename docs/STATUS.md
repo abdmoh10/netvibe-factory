@@ -16,3 +16,7 @@ Clean Node 24 install, lint, strict TypeScript, 17 automated tests and both bund
 2. Add business and staff onboarding, audited subscription review and access periods. Current transfer reports are recorded only. Cash totals assume paid transactions and exclude subscriptions. No accounting ledger or profit calculation.
 3. Improve recovery beyond one pending submission at a time, handle offline startup, stale sessions and shared-device storage. Dates display in both calendars but entry uses Gregorian dates. Review Amharic and test real novice workflows.
 4. Verify separate staging authentication, permissions, rate limits, D1 compatibility, backup recovery, journal growth and concurrency under load. Introduce bounded snapshots before scaling. No production actions without explicit approval. Android and Windows follow web validation.
+
+### Phase 5 · setup
+
+Added Firebase registration UI, one factory per founding account in this prototype, branch creation, scoped in-app invitations, acceptance and removal. SQLite API tests cover wrong-account claims, cross-branch access and revocation. Firebase email delivery is unverified. Next implement platform review of payment reports and configurable plans, then offline recovery. No production decisions on pricing or entitlement enforcement.

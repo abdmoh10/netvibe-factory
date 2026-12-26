@@ -1,4 +1,11 @@
 export const words: Record<string, [string, string]> = {
+	setupError: [
+		"Check access, invitation or duplicate name.",
+		"መዳረሻ፣ ግብዣ ወይም ተደጋጋሚ ስም ያረጋግጡ።",
+	],
+	verify: ["Verify your email, then sign in.", "ኢሜይልዎን ያረጋግጡና ይግቡ።"],
+	newowner: ["New owner", "አዲስ ባለቤት"],
+	newstaff: ["New staff", "አዲስ ሠራተኛ"],
 	pack: ["Add pack size", "የማሸጊያ መጠን ያክሉ"],
 	packName: ["Pack name", "የማሸጊያ ስም"],
 	product: ["Product", "ምርት"],

@@ -37,3 +37,9 @@ As Owner, choose Save a recipe. Enter a unique name, loaf count and ingredient w
 On the selected branch, an owner can choose **Add pack size** and enter a product, unique label and amount per pack. For example, use 6 pieces for bread, 25 kg for flour, or 0.5 L for a milk bottle. Define bran bags separately. Use a new label when changing sizes.
 
 In **Record sale**, choose the batch, then select a pack or the base unit. Enter whole packs and check the deduction before saving. The price field is the total sale amount. Each sale draws from one approved lot. Packs convert quantities at sale time. Empty containers and prepacked inventory are not tracked separately.
+
+### Register a practice factory
+
+Choose New owner, create a business and open Staff and branches. Invite newstaff@example.org to one branch, sign out and choose New staff to accept. Invitations appear in the app for seven days. They send no external messages. Remove a pending or accepted invitation to withdraw access. Reinvite to change roles. New branches inherit the industry and start with empty stock. The demo identities are local only.
+
+The production client includes Firebase account creation and verification. A verified session is required to accept an invitation. No real account or email is needed for tests. Apply local schema files in numerical order on a fresh test database.

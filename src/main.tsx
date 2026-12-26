@@ -13,6 +13,7 @@ import {
 	schema,
 	type summary,
 } from "./domain";
+import { SetupPanel } from "./SetupPanel";
 import { login, queue, request, type Session } from "./session";
 import { words } from "./words";
 import "./style.css";
@@ -59,9 +60,16 @@ function App() {
 								String(d.get("email")),
 								String(d.get("password")),
 								String(d.get("role")),
+								(e.nativeEvent as SubmitEvent).submitter?.getAttribute(
+									"value",
+								) === "register",
 							);
+							if (!u) {
+								fail("verify");
+								return;
+							}
 							const scopes = await request<Scope[]>(u, "/api");
-							if (!scopes.length) return fail("denied");
+
 							load(scopes);
 							pick(0);
 							sign(u);
@@ -76,7 +84,7 @@ function App() {
 						<label>
 							{t("Practice role · sample data", "የልምምድ ሚና")}
 							<select name="role">
-								{Object.keys(grants).map((r) => (
+								{[...Object.keys(grants), "newowner", "newstaff"].map((r) => (
 									<option key={r} value={r}>
 										{w(r)}
 									</option>
@@ -96,23 +104,31 @@ function App() {
 						</>
 					)}
 					<button type="submit">{t("Sign in", "ይግቡ")}</button>
+					{!import.meta.env.DEV && (
+						<button type="submit" value="register">
+							{t("Create account", "መለያ ይፍጠሩ")}
+						</button>
+					)}
 					<span role="alert">{w(error)}</span>
 				</form>
 			) : (
 				<>
-					<label>
-						{t("Workplace", "የሥራ ቦታ")}
-						<select
-							value={index}
-							onChange={(e) => pick(Number(e.target.value))}
-						>
-							{sites.map((s, i) => (
-								<option key={JSON.stringify(s)} value={i}>
-									{s.tenant} / {w(s.branch)} · {w(s.role)}
-								</option>
-							))}
-						</select>
-					</label>
+					{sites.length > 0 && (
+						<label>
+							{t("Workplace", "የሥራ ቦታ")}
+							<select
+								value={index}
+								onChange={(e) => pick(Number(e.target.value))}
+							>
+								{sites.map((s, i) => (
+									<option key={JSON.stringify(s)} value={i}>
+										{s.company ?? s.tenant} / {s.location ?? w(s.branch)} ·{" "}
+										{w(s.role)}
+									</option>
+								))}
+							</select>
+						</label>
+					)}
 					<div className="row">
 						<button type="button" onClick={() => calendar(!et)}>
 							{et
@@ -129,14 +145,37 @@ function App() {
 							{t("Sign out", "ይውጡ")}
 						</button>
 					</div>
-					<Workspace
-						key={index}
+					<SetupPanel
+						key={`${sites[index]?.tenant}:${sites[index]?.branch}`}
 						user={user}
 						site={sites[index]}
 						t={t}
 						w={w}
-						et={et}
+						refresh={(next, target) => {
+							const active = target?.tenant ? target : sites[index];
+							load(next);
+							pick(
+								Math.max(
+									0,
+									next.findIndex(
+										(s) =>
+											s.tenant === active?.tenant &&
+											s.branch === active?.branch,
+									),
+								),
+							);
+						}}
 					/>
+					{sites[index] && (
+						<Workspace
+							key={JSON.stringify(sites[index])}
+							user={user}
+							site={sites[index]}
+							t={t}
+							w={w}
+							et={et}
+						/>
+					)}
 				</>
 			)}
 		</main>

@@ -34,7 +34,10 @@ export default {
 				return payload.email_verified === true &&
 					payload.sub &&
 					payload.sub.length <= 128
-					? payload.sub
+					? {
+							uid: payload.sub,
+							email: typeof payload.email === "string" ? payload.email : "",
+						}
 					: "";
 			},
 		).fetch(request);

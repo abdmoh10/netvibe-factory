@@ -10,13 +10,16 @@ export async function login(
 	email: string,
 	password: string,
 	role: string,
-): Promise<Session> {
+	register = false,
+): Promise<Session | null> {
 	if (import.meta.env.DEV)
 		return { uid: role, token: async () => role, logout: async () => {} };
 	const { initializeApp, getApps } = await import("firebase/app");
 	const {
 		getAuth,
 		signInWithEmailAndPassword,
+		createUserWithEmailAndPassword,
+		sendEmailVerification,
 		signOut,
 		setPersistence,
 		browserSessionPersistence,
@@ -30,6 +33,19 @@ export async function login(
 		});
 	const auth = getAuth(app);
 	await setPersistence(auth, browserSessionPersistence);
+	if (register) {
+		const { user } = await createUserWithEmailAndPassword(
+			auth,
+			email,
+			password,
+		);
+		try {
+			await sendEmailVerification(user);
+		} finally {
+			await signOut(auth);
+		}
+		return null;
+	}
 	const { user } = await signInWithEmailAndPassword(auth, email, password);
 	return {
 		uid: user.uid,

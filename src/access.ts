@@ -2,6 +2,8 @@ export type Industry = "bakery" | "mill" | "dairy";
 export type Role = "owner" | "store" | "operator" | "quality" | "sales";
 export type Scope = {
 	tenant: string;
+	company?: string;
+	location?: string;
 	branch: string;
 	industry: Industry;
 	role: Role;

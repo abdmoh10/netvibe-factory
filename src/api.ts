@@ -11,6 +11,7 @@ import {
 	schema,
 	summary,
 } from "./domain";
+import { setup } from "./setup";
 export interface Store {
 	query(
 		sql: string,
@@ -21,7 +22,9 @@ const membership =
 	"SELECT tenant,branch,industry,role FROM members JOIN sites USING(tenant,branch) WHERE uid=?";
 export function api(
 	db: Store,
-	authenticate: (auth: string) => Promise<string>,
+	authenticate: (
+		auth: string,
+	) => Promise<string | { uid: string; email: string }>,
 ) {
 	const app = new Hono();
 	app.use(
@@ -33,12 +36,31 @@ export function api(
 	);
 	app.all("/api/:tenant?/:branch?", async (c) => {
 		c.header("Cache-Control", "no-store");
-		const uid = await authenticate(c.req.header("Authorization") || "").catch(
-			() => "",
-		);
+		const identity = await authenticate(
+			c.req.header("Authorization") || "",
+		).catch(() => "");
+		const uid = typeof identity === "string" ? identity : identity.uid;
+		const email =
+			typeof identity === "string" ? "" : identity.email.toLowerCase();
 		if (!uid) return c.json({ error: "signin" }, 401);
 		const { tenant, branch } = c.req.param();
-		const scopes = (await db.query(membership, uid)) as Scope[];
+		if (tenant === "setup" && !branch) {
+			if (!["GET", "POST"].includes(c.req.method))
+				return c.json({ error: "denied" }, 405);
+			const result = await setup(
+				db,
+				uid,
+				email,
+				c.req.method === "GET"
+					? undefined
+					: await c.req.json().catch(() => null),
+			);
+			return result ? c.json(result) : c.json({ error: "setupError" }, 403);
+		}
+		const scopes = (await db.query(
+			`SELECT m.*,company,location FROM (${membership}) m LEFT JOIN workplaces USING(tenant,branch)`,
+			uid,
+		)) as Scope[];
 		if (!tenant && c.req.method === "GET") return c.json(scopes);
 		const s = scopes.find((a) => a.tenant === tenant && a.branch === branch);
 		if (!s || !tenant || !branch) return c.json({ error: "denied" }, 403);
