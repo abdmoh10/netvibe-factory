@@ -85,8 +85,8 @@ Owner daily cash, activity and recall dates now use Ethiopian local days for syn
 
 ### Isolated staging
 
-The dedicated NetVibeFactory Cloudflare account has a new netvibefactory-staging D1 database. Console migrations 0001–0003 were verified against eight tables, three triggers and three application indexes. The Firebase Spark project with the same ID has email/password enabled and one Web app. Cloudflare can now select the Factory repository. No live Worker has been verified.
+The dedicated NetVibeFactory Cloudflare account has a new netvibefactory-staging D1 database. Console migrations 0001–0003 were verified against eight tables, three triggers and three application indexes. The Firebase Spark project with the same ID has email/password enabled and one Web app. Cloudflare lists the Factory repository. The initial build selected main and stopped because staging files were absent. Workers Builds now follows feat/factory-web on the isolated staging Worker with other branch previews disabled. The staging UI identifies the environment in both languages.
 
 Wrangler dry run confirmed the staging bindings. The local Wrangler server could not enumerate host interfaces in the sandbox. Miniflare instead verified static assets, missing files and API authentication. Chromium passed offline reopening with a redirect on /index.html after the cache was changed to request / directly.
 
-Next configure Workers Builds with staging-only access, verify the live Worker and test synthetic sign-in. Validate installed iOS and older hardware before pilot. Native APK and Windows .exe builds remain pending.
+Next verify the live Worker and test synthetic sign-in. Validate installed iOS and older hardware before pilot. Native APK and Windows .exe builds remain pending.

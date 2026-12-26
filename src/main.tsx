@@ -142,6 +142,21 @@ function App() {
 					{t("አማርኛ", "English")}
 				</button>
 			</header>
+			{import.meta.env.VITE_FIREBASE_PROJECT_ID ===
+				"netvibefactory-staging" && (
+				<p
+					role="note"
+					style={{
+						padding: "8px 12px",
+						borderRadius: 8,
+						background: "#fff3ce",
+						color: "#573a05",
+						fontSize: 14,
+					}}
+				>
+					{t("Testing only. Use sample data.", "ለሙከራ ብቻ። የሙከራ መረጃ ይጠቀሙ።")}
+				</p>
+			)}
 			{offline && !local && (
 				<p role="status">
 					{user
