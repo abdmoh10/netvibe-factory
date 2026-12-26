@@ -1,0 +1,137 @@
+import { useEffect, useState } from "react";
+import type { Scope } from "./access";
+import { deviceExists, enroll, reconcile } from "./device";
+import type { Session } from "./session";
+export function DeviceForm({
+	user,
+	site,
+	t,
+	w,
+	refresh,
+}: {
+	user: Session;
+	site: Scope;
+	t: (en: string, am: string) => string;
+	w: (key: string) => string;
+	refresh: () => Promise<void>;
+}) {
+	const [exists, set] = useState<boolean>();
+	const [busy, wait] = useState(false);
+	const [message, say] = useState("");
+	useEffect(() => {
+		deviceExists()
+			.then(set)
+			.catch(() => say(w("deviceError")));
+	}, [w]);
+	return (
+		<details>
+			<summary>{t("Offline access", "ያለ ኢንተርኔት መግቢያ")}</summary>
+			<p>
+				{t(
+					"One user and branch on this device. Access lasts 12 hours. Keep your separate offline password safe. Use this screen after signing in to sync and renew.",
+					"በዚህ መሣሪያ አንድ ተጠቃሚና አንድ ቅርንጫፍ ለ12 ሰዓት። የተለየ የይለፍ ቃል ይጠቀሙ። ለማመሳሰልና ለማደስ መልሰው ይግቡ።",
+				)}
+			</p>
+			{exists !== undefined && (
+				<form
+					onSubmit={async (e) => {
+						e.preventDefault();
+						const form = e.currentTarget;
+						const d = new FormData(form);
+						const pass = String(d.get("deviceSecret"));
+						const forget =
+							(e.nativeEvent as SubmitEvent).submitter?.getAttribute(
+								"value",
+							) === "forget";
+						if (
+							forget &&
+							!confirm(
+								t(
+									"Remove offline access from this device?",
+									"ያለ ኢንተርኔት መግቢያ ይወገድ?",
+								),
+							)
+						)
+							return;
+						if (!exists && pass !== d.get("deviceRepeat"))
+							return say(t("Passwords differ.", "የይለፍ ቃሎቹ ይለያያሉ።"));
+						wait(true);
+						say("");
+						try {
+							if (
+								import.meta.env.PROD &&
+								!forget &&
+								!navigator.serviceWorker?.controller
+							)
+								throw Error("cacheFirst");
+							if (exists) await reconcile(user, site, pass, forget);
+							else await enroll(user, site, pass);
+							form.reset();
+							set(!forget);
+							say(
+								forget
+									? t("Device removed", "ተወግዷል")
+									: t(
+											"Encrypted branch saved. Sign out and choose Open offline.",
+											"መረጃው ተቀምጧል። ወጥተው ያለ ኢንተርኔት ይክፈቱ።",
+										),
+							);
+							if (exists && !forget) await refresh();
+						} catch (e) {
+							say(
+								w(
+									e instanceof Error &&
+										[
+											"pendingFirst",
+											"deviceChanged",
+											"denied",
+											"cacheFirst",
+											"stock",
+											"duplicate",
+										].includes(e.message)
+										? e.message
+										: "deviceError",
+								),
+							);
+						} finally {
+							wait(false);
+						}
+					}}
+				>
+					<label>
+						{w("devicePassword")}
+						<input
+							type="password"
+							required
+							autoComplete="off"
+							minLength={12}
+							name="deviceSecret"
+						/>
+					</label>
+					{!exists && (
+						<label>
+							{t("Repeat password", "የይለፍ ቃል ይድገሙ")}
+							<input
+								type="password"
+								name="deviceRepeat"
+								required
+								autoComplete="off"
+							/>
+						</label>
+					)}
+					<button type="submit" disabled={busy}>
+						{exists
+							? t("Sync and renew", "ያመሳስሉና ያድሱ")
+							: t("Prepare this device", "መሣሪያውን ያዘጋጁ")}
+					</button>
+					{exists && (
+						<button type="submit" value="forget" disabled={busy}>
+							{t("Remove offline access", "የመስመር ውጭ መግቢያ ያስወግዱ")}
+						</button>
+					)}
+				</form>
+			)}
+			<p role="status">{message}</p>
+		</details>
+	);
+}

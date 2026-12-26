@@ -1,0 +1,197 @@
+import Dexie, { type Table } from "dexie";
+import type { Scope } from "./access";
+import { derive } from "./backup";
+import {
+	apply,
+	type Command,
+	day,
+	type Pack,
+	type Recipe,
+	type State,
+} from "./domain";
+import { commandId, queue } from "./queue";
+import { request, type Session } from "./session";
+
+export const shift = 12 * 3600000;
+export const deviceActions = ["receive", "make", "sell", "expense"];
+type Sheet = Scope & {
+	lots: State["lots"];
+	presets?: Recipe[];
+	packOptions?: Pack[];
+	today: string;
+};
+type Data = {
+	uid: string;
+	sheet: Sheet;
+	created: number;
+	expires: number;
+	pending: State["events"];
+};
+type Locked = {
+	rev: string;
+	salt: Uint8Array<ArrayBuffer>;
+	iv: Uint8Array<ArrayBuffer>;
+	cipher: ArrayBuffer;
+};
+const db = new Dexie("factory-device-1") as Dexie & {
+	slot: Table<Locked, string>;
+};
+db.version(1).stores({ slot: "" });
+const id = "active";
+const aad = new TextEncoder().encode("factory-device-v1");
+const path = (s: Scope) =>
+	`/api/${encodeURIComponent(s.tenant)}/${encodeURIComponent(s.branch)}`;
+const scopeOf = (s: Scope): Scope => ({
+	tenant: s.tenant,
+	branch: s.branch,
+	industry: s.industry,
+	role: s.role,
+	company: s.company,
+	location: s.location,
+});
+function same(a: Scope, b: Scope) {
+	return (
+		a.tenant === b.tenant &&
+		a.branch === b.branch &&
+		a.industry === b.industry &&
+		a.role === b.role
+	);
+}
+async function fresh(user: Session, site: Scope): Promise<Data> {
+	if ((await queue(user, site).list()).length) throw Error("pendingFirst");
+	const v = await request<Sheet>(user, path(site));
+	if (!same(v, site)) throw Error("denied");
+	const now = Date.now();
+	return {
+		uid: user.uid,
+		created: now,
+		expires: now + shift,
+		pending: [],
+		sheet: {
+			...scopeOf(v),
+			lots: v.lots,
+			presets: v.presets,
+			packOptions: v.packOptions,
+			today: v.today,
+		},
+	};
+}
+async function write(
+	data: Data,
+	key: CryptoKey,
+	salt: Locked["salt"],
+	expected?: string,
+) {
+	const iv = crypto.getRandomValues(new Uint8Array(12));
+	const cipher = await crypto.subtle.encrypt(
+		{ name: "AES-GCM", iv, additionalData: aad },
+		key,
+		new TextEncoder().encode(JSON.stringify(data)),
+	);
+	const rev = commandId();
+	await db.transaction("rw", db.slot, async () => {
+		const old = await db.slot.get(id);
+		if (old?.rev !== expected) throw Error("deviceChanged");
+		await db.slot.put({ rev, salt, iv, cipher }, id);
+	});
+	return rev;
+}
+function checkTime(data: Data) {
+	if (Date.now() < data.created || Date.now() >= data.expires)
+		throw Error("expiredDevice");
+}
+export async function enroll(user: Session, site: Scope, password: string) {
+	const salt = crypto.getRandomValues(new Uint8Array(16));
+	const key = await derive(password, salt);
+	const data = await fresh(user, site);
+	await write(data, key, salt);
+}
+export async function deviceExists() {
+	return Boolean(await db.slot.count());
+}
+async function unlock(password: string) {
+	const locked = await db.slot.get(id);
+	if (!locked) throw Error("noDevice");
+	const key = await derive(password, locked.salt);
+	const plain = await crypto.subtle.decrypt(
+		{ name: "AES-GCM", iv: locked.iv, additionalData: aad },
+		key,
+		locked.cipher,
+	);
+	const data: Data = JSON.parse(new TextDecoder().decode(plain));
+	return { data, key, locked };
+}
+export async function localShift(password: string) {
+	const { data, key, locked } = await unlock(password);
+	checkTime(data);
+	let rev = locked.rev;
+	async function read() {
+		checkTime(data);
+		if ((await db.slot.get(id))?.rev !== rev) throw Error("deviceChanged");
+		return { ...data.sheet, today: day(new Date()) };
+	}
+	return {
+		site: scopeOf(data.sheet),
+		expires: data.expires,
+		created: data.created,
+		read,
+		count: () => data.pending.length,
+		async add(command: Command) {
+			if (!deviceActions.includes(command.action)) throw Error("denied");
+			const base = await read();
+			const expected = rev;
+			const state: State = {
+				lots: base.lots.map((l) => ({ ...l })),
+				events: [...(base.presets ?? []), ...(base.packOptions ?? [])].map(
+					(c) => ({
+						command: c,
+						id: "preset",
+						actor: data.uid,
+						time: new Date(data.created).toISOString(),
+					}),
+				),
+			};
+			const event = {
+				id: commandId(),
+				time: new Date().toISOString(),
+				actor: data.uid,
+				command,
+			};
+			apply(base, state, event);
+			const next = {
+				...data,
+				sheet: { ...base, lots: state.lots },
+				pending: [...data.pending, event],
+			};
+			rev = await write(next, key, locked.salt, expected);
+			Object.assign(data, next);
+		},
+	};
+}
+export type Shift = Awaited<ReturnType<typeof localShift>>;
+export async function reconcile(
+	user: Session,
+	site: Scope,
+	password: string,
+	forget = false,
+) {
+	const { data, key, locked } = await unlock(password);
+	if (user.uid !== data.uid || !same(site, data.sheet)) throw Error("denied");
+	if (forget) {
+		if (data.pending.length) throw Error("pendingFirst");
+		await db.transaction("rw", db.slot, async () => {
+			if ((await db.slot.get(id))?.rev !== locked.rev)
+				throw Error("deviceChanged");
+			await db.slot.delete(id);
+		});
+		return;
+	}
+	await fresh(user, site);
+	for (const { id, command } of data.pending) {
+		if (!deviceActions.includes(command.action)) throw Error("denied");
+		await request(user, path(site), { id, command });
+	}
+	const replacement = await fresh(user, site);
+	await write(replacement, key, locked.salt, locked.rev);
+	return replacement.sheet;
+}

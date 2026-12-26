@@ -162,6 +162,32 @@ const { chromium: engine } = require("playwright-core");
 					.getByText("Matches the loaded journal.", { exact: false })
 					.waitFor();
 				await check("encrypted download and local verification");
+				await details("Offline access");
+				await input("deviceSecret", password);
+				await input("deviceRepeat", password);
+				await click("Prepare this device");
+				await p.getByText(/Encrypted branch saved/).waitFor();
+				await click("Sign out");
+				await click("Open offline");
+				await input("unlock", password);
+				await click("Unlock branch");
+				await click("Add expense");
+				await input("note", "Offline transport");
+				await input("cents", "10");
+				await click("Save");
+				await p.getByText(/Pending sync · 1/).waitFor();
+				await click("Lock and return to sign-in");
+				await login("owner");
+				await details("Offline access");
+				await input("deviceSecret", password);
+				await click("Sync and renew");
+				await p.getByText(/Encrypted branch saved/).waitFor();
+				await details("Activity and traceability");
+				await p
+					.getByText(/Offline transport/)
+					.first()
+					.waitFor();
+				await check("device enrollment, local expense and authenticated sync");
 			} catch (e) {
 				console.log((await p.locator("body").innerText()).slice(0, 750));
 				throw e;

@@ -17,7 +17,7 @@ const format = z.strictObject({
 		}),
 	),
 });
-async function derive(password: string, salt: Uint8Array<ArrayBuffer>) {
+export async function derive(password: string, salt: Uint8Array<ArrayBuffer>) {
 	if (password.length < 12) throw Error("password");
 	const material = await crypto.subtle.importKey(
 		"raw",

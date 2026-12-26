@@ -1,4 +1,37 @@
 export const words: Record<string, [string, string]> = {
+	devicePassword: [
+		"Offline password (12+ characters)",
+		"የመስመር ውጭ ይለፍ ቃል (12 ፊደላት ወይም በላይ)",
+	],
+	deviceError: [
+		"Check your offline password, account, branch and connection.",
+		"የይለፍ ቃል፣ መለያ፣ ቅርንጫፍና ግንኙነት ያረጋግጡ።",
+	],
+	deviceSaved: [
+		"Saved on this device. Sync online later.",
+		"በዚህ መሣሪያ ተቀምጧል። በኋላ ያመሳስሉ።",
+	],
+	deviceChanged: [
+		"Device data changed. Lock and reopen.",
+		"መረጃው ተቀይሯል። ቆልፈው ይክፈቱ።",
+	],
+	pendingFirst: ["Sync pending work first.", "የሚጠብቁ ሥራዎችን ያመሳስሉ።"],
+	expiredDevice: [
+		"Access expired. Sign in online to sync and renew.",
+		"ጊዜው አልፏል። በመስመር ላይ ገብተው ያድሱ።",
+	],
+	noDevice: [
+		"Prepare this device while signed in online first.",
+		"በመጀመሪያ በኢንተርኔት ገብተው መሣሪያውን ያዘጋጁ።",
+	],
+	unlockError: [
+		"Unable to unlock. Check your offline password.",
+		"መክፈት አልተቻለም። የይለፍ ቃል ያረጋግጡ።",
+	],
+	cacheFirst: [
+		"Wait for the app to finish installing and retry.",
+		"መተግበሪያው እስኪጫን ይጠብቁና ይድገሙ።",
+	],
 	badReport: [
 		"Choose a UTF-8 text file with 1–1,000 characters.",
 		"ከ1 እስከ 1,000 ፊደላት ያሉት የUTF-8 ፋይል ይምረጡ።",

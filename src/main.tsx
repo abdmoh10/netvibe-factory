@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { grants, type Scope } from "./access";
 import { BillingPanel } from "./BillingPanel";
@@ -10,7 +10,24 @@ import { words } from "./words";
 import "./style.css";
 
 type T = (en: string, am: string) => string;
+const Offline = lazy(async () => {
+	try {
+		return await import("./Offline");
+	} catch {
+		return {
+			default: ({ t }: { t: T }) => (
+				<button type="button" onClick={() => window.location.reload()}>
+					{t(
+						"Offline files unavailable. Reconnect and reload.",
+						"መረጃው አልተገኘም። ከኢንተርኔት ጋር ይገናኙና ያድሱ።",
+					)}
+				</button>
+			),
+		};
+	}
+});
 function App() {
+	const [local, openLocal] = useState(false);
 	const [am, set] = useState(localStorage.lang === "am");
 	const t: T = (en, et) => (am ? et : en);
 	const w = (name: string) => words[name]?.[am ? 1 : 0] ?? name;
@@ -77,7 +94,7 @@ function App() {
 					{t("አማርኛ", "English")}
 				</button>
 			</header>
-			{offline && (
+			{offline && !local && (
 				<p role="status">
 					{user
 						? t(
@@ -85,7 +102,7 @@ function App() {
 								"ከመስመር ውጭ። ሲገናኙ ያልተመሳሰለውን ሥራ ይፈትሹ።",
 							)
 						: t(
-								"Offline. Reconnect to sign in. Pending work needs a connection to sync.",
+								"Offline. Reconnect to sign in or open a prepared device.",
 								"ከመስመር ውጭ። ለመግባት ኢንተርኔት ያስፈልጋል።",
 							)}
 				</p>
@@ -98,7 +115,11 @@ function App() {
 					)}
 				</p>
 			)}
-			{!user ? (
+			{local ? (
+				<Suspense fallback={<p>{t("Loading…", "በመጫን ላይ…")}</p>}>
+					<Offline t={t} w={w} close={() => openLocal(false)} />
+				</Suspense>
+			) : !user ? (
 				<div className="gate">
 					<Brand title={t("Factory workspace", "የፋብሪካ የሥራ ቦታ")} />
 					<form
@@ -192,6 +213,14 @@ function App() {
 								{t("Create account", "መለያ ይፍጠሩ")}
 							</button>
 						)}
+						<button
+							disabled={loading}
+							type="button"
+							style={{ marginTop: 12, width: "100%" }}
+							onClick={() => openLocal(true)}
+						>
+							{t("Open offline", "ያለ ኢንተርኔት ይክፈቱ")}
+						</button>
 						<span role="alert">{w(error)}</span>
 					</form>
 				</div>

@@ -10,6 +10,32 @@ const types = {
 	webmanifest: "application/manifest+json",
 };
 const server = http.createServer((req, res) => {
+	if (req.url === "/api/synthetic/bakery")
+		return res
+			.writeHead(200, {
+				"Content-Type": "application/json",
+				"Cache-Control": "no-store",
+			})
+			.end(
+				JSON.stringify({
+					tenant: "synthetic",
+					branch: "bakery",
+					industry: "bakery",
+					role: "sales",
+					today: "2026-01-01",
+					lots: [
+						{
+							lot: "Private-rolls",
+							item: "bread",
+							unit: "pcs",
+							qty: 10000,
+							expiry: "2099-01-01",
+							raw: false,
+							status: "released",
+						},
+					],
+				}),
+			);
 	const path = req.url === "/" ? "/index.html" : req.url;
 	if (path === "/api/probe")
 		return res
@@ -57,6 +83,28 @@ async function run() {
 		assert(cached.includes("/index.html"));
 		assert(cached.some((p) => p.includes("Workspace-")));
 		assert(!cached.some((p) => p.startsWith("/api")));
+		// Seed only the encrypted device slot via the real enrollment module.
+		const fixture = require("esbuild").buildSync({
+			entryPoints: ["src/device.ts"],
+			write: false,
+			bundle: true,
+			format: "iife",
+			globalName: "fixture",
+			define: { "import.meta.env": "{}" },
+		});
+		await page.addScriptTag({ content: fixture.outputFiles[0].text });
+		await page.evaluate(() =>
+			window.fixture.enroll(
+				{ uid: "clerk", token: async () => "test" },
+				{
+					tenant: "synthetic",
+					branch: "bakery",
+					industry: "bakery",
+					role: "sales",
+				},
+				"test only password",
+			),
+		);
 		await page.getByRole("button", { name: "አማርኛ" }).click();
 		await page.close();
 		await context.setOffline(true);
@@ -82,6 +130,36 @@ async function run() {
 				() => document.documentElement.scrollWidth <= innerWidth,
 			),
 		);
+		const click = (name) =>
+			second.getByRole("button", { name, exact: true }).click();
+		const fill = (name, v) => second.locator(`input[name="${name}"]`).fill(v);
+		const openCopy = async () => {
+			await click("Open offline");
+			await fill("unlock", "test only password");
+			await click("Unlock branch");
+			await second
+				.getByText(/Private-rolls/)
+				.first()
+				.waitFor();
+			assert.equal(await second.getByText("Approve batch").count(), 0);
+		};
+		await openCopy();
+		await click("Record sale");
+		await fill("customer", "Market");
+		await fill("qty", "4");
+		await fill("cents", "50");
+		await click("Save");
+		await second.getByText(/Pending sync · 1/).waitFor();
+		await second.reload();
+		assert.equal(await second.getByText(/Private-rolls/).count(), 0);
+		await openCopy();
+		await second
+			.getByText(/6 pieces/)
+			.first()
+			.waitFor();
+		await click("Lock and return to sign-in");
+		assert.equal(await second.getByText(/Private-rolls/).count(), 0);
+		console.log("Private offline unlock, sale, restart and lock passed");
 		await context.setOffline(false);
 		await second.locator("button[type=submit]:enabled").first().waitFor();
 		console.log("Offline reopen, language, API isolation and reconnect passed");

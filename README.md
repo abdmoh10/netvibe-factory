@@ -50,7 +50,7 @@ Use a newly registered practice factory. Under Subscriptions select the sample p
 
 ### Interrupted sales and mobile checks
 
-After online sign-in the open sales screen accepts multiple disconnected sales. Queued deductions appear immediately. Financial totals are confirmed by the server. Reconnection retries entries in order with stable IDs. Resolve a rejected entry before later ones can sync. Do not clear site storage while records are pending. Use a dedicated device profile for synthetic data. Opening private branch data after a fresh start still requires a connection.
+After online sign-in the open sales screen accepts multiple disconnected sales. Queued deductions appear immediately. Financial totals are confirmed by the server. Reconnection retries entries in order with stable IDs. Resolve a rejected entry before later ones can sync. Do not clear site storage while records are pending. Use a dedicated device profile for synthetic data. Use the separate device setup below for offline restarts.
 
 With a compatible local Chromium executable set CHROME_BIN to its path, then run `npm run test:browser`. The optional mobile test starts an isolated local server on port 5187 and stops it on exit. The regular CI checks run without a browser.
 
@@ -89,4 +89,13 @@ Run `npm run build` and `npm run test:snapshot` with Node 24. This starts a loca
 
 ### Test disconnected startup
 
-After building, use the same Chromium configuration as the mobile checks and run `npm run test:offline`. This serves the production build locally, verifies cache contents, closes the page, stops the server and opens a fresh page offline. See [offline milestones](docs/OFFLINE.md) for limits. The public interface can reopen without a connection. Accessing a private branch after restart still needs sign-in online.
+After building, use the same Chromium configuration as the mobile checks and run `npm run test:offline`. This serves the production build locally, verifies cache contents, closes the page, stops the server and opens a fresh page offline. See [offline milestones](docs/OFFLINE.md) for limits. A prepared device also tests private offline unlock with a synthetic sales account.
+
+### Prepare a branch for offline work
+
+1. Sign in online on a personal device, select a branch and finish any pending sync. Open **Offline access**. Set a separate password of at least 12 characters and choose **Prepare this device**. Keep that password safe. There is no recovery for a lost password.
+2. Sign out. Choose **Open offline** and unlock the branch. One user and branch are supported per browser profile. The provisional window is 12 hours from preparation or renewal. Hiding the page or 10 minutes of inactivity relocks it.
+3. Record permitted receipts, production, sales and expenses. New batches stay on hold until online inspection. Check the pending count. This is a local copy and another device can change stock meanwhile.
+4. Lock the copy, sign in online as the same user, select the same branch and choose **Offline access → Sync and renew** with the offline password. Do this before resuming normal online work. Only remove access after syncing. Do not uninstall or clear browser storage with pending work.
+
+See [offline limits](docs/OFFLINE.md) before using the prototype. Use synthetic records only.

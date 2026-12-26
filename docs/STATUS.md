@@ -39,9 +39,9 @@ Keep the supplied NetVibe branding, bilingual mobile-first layouts and low-bandw
 
 ### Required offline platform milestones
 
-Follow [the offline delivery plan](OFFLINE.md) during phase 7 and packaging. Reopening offline after initial setup is required on every platform. Tests cover interrupted sales and public interface relaunch in Chromium. Private offline unlock remains open.
+Follow [the offline delivery plan](OFFLINE.md) during phase 7 and packaging. Reopening offline after initial setup is required on every platform. Chromium tests cover interrupted sales and private offline relaunch. Physical device verification remains open.
 
-- [ ] Shared persistent branch data, offline unlock and multiple operational workflows
+- [x] Shared persistent branch data, offline unlock and multiple operational workflows in the web prototype
 - [ ] Installable iPhone and iPad PWA with offline relaunch
 - [ ] Android APK with offline relaunch
 - [ ] Windows desktop .exe installer with offline relaunch
@@ -64,3 +64,11 @@ There is no deployed timer, independent live archive or notification channel. Th
 ### Public offline relaunch
 
 Added a manifest, branded icons, versioned public shell and bilingual disconnected state. Production-build Chromium test at 320 px verified a second page after the first closed with server stopped, language persistence, no API caching and reconnect controls. Clean install, lint, typecheck, 30 automated tests, builds, Miniflare recovery and mobile flows passed. Startup budget is 92,780 compressed bytes including linked icon and manifest. Background installation of the offline files uses additional bandwidth. No iOS hardware test, offline branch unlock or native builds yet. Next implement protected device enrollment and expiring offline access with user and branch isolation.
+
+### Private offline access
+
+Encrypted branch enrollment, shift-limited unlock, local stock validation and authenticated sync are available for a single prepared device profile. Online access is required for safety releases and account administration. Provisional limits are 12 hours from enrollment and a 10-minute idle lock. See docs/OFFLINE.md for recovery and security limits.
+
+32 automated tests, lint, typecheck, client and Worker builds, local snapshot drill and both Chromium checks passed. The production-build offline check seeded enrollment from a synthetic API, stopped the server, reopened, recorded a sale, reloaded and verified persisted stock. The separate mobile check covered enrollment through the UI, local expense entry and authenticated sync. Initial compressed budget is 93,512 bytes.
+
+Next address assisted conflict recovery, offline transaction dates, shared-device storage and role revocation. Validate installed iOS and older hardware before pilot. Native APK and Windows .exe builds remain pending.

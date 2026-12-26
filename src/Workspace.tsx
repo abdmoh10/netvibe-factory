@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { grants, type Scope } from "./access";
 import { BackupPanel } from "./BackupPanel";
 import { ActionIcon } from "./Brand";
+import { DeviceForm } from "./DeviceForm";
+import { deviceActions, type Shift } from "./device";
 import {
 	batches,
 	historicalTypes,
@@ -33,12 +35,14 @@ type View = Scope & {
 };
 type T = (en: string, am: string) => string;
 export function Workspace({
+	device,
 	site,
 	user,
 	t,
 	w,
 	et,
 }: {
+	device?: Shift;
 	site: Scope;
 	user: Session;
 	t: T;
@@ -77,7 +81,10 @@ export function Workspace({
 	const [pending, update] = useState<Awaited<ReturnType<typeof q.list>>>([]);
 	useEffect(() => {
 		let live = true;
-		Promise.all([q.read(), q.list()])
+		Promise.all([
+			device ? device.read() : q.read(),
+			device ? Promise.resolve([]) : q.list(),
+		])
 			.then(([v, p]) => {
 				if (live) {
 					show(v);
@@ -88,15 +95,15 @@ export function Workspace({
 		return () => {
 			live = false;
 		};
-	}, [q]);
+	}, [q, device]);
 	useEffect(() => {
 		const reconnect = async () => {
-			if (syncing.current || !pending.length) return;
+			if (device || syncing.current || !pending.length) return;
 			syncing.current = true;
 			wait(true);
 			try {
 				show(await q.sync());
-				update(await q.list());
+				if (!device) update(await q.list());
 				say("saved");
 			} catch {
 				say("retry");
@@ -107,7 +114,7 @@ export function Workspace({
 		};
 		window.addEventListener("online", reconnect);
 		return () => window.removeEventListener("online", reconnect);
-	}, [pending, q]);
+	}, [pending, q, device]);
 	async function save(data?: FormData) {
 		if (syncing.current) return;
 		syncing.current = true;
@@ -158,6 +165,13 @@ export function Workspace({
 				if (extras.length) obj.extras = extras;
 				const result = schema.safeParse(obj);
 				if (!result.success) return say("fields");
+				if (device) {
+					await device.add(result.data);
+					show(await device.read());
+					choose("");
+					say("deviceSaved");
+					return;
+				}
 				await q.add(result.data);
 				choose("");
 			}
@@ -172,7 +186,7 @@ export function Workspace({
 		} finally {
 			syncing.current = false;
 			wait(false);
-			update(await q.list());
+			if (!device) update(await q.list());
 		}
 	}
 	const r = recipes[site.industry];
@@ -240,11 +254,17 @@ export function Workspace({
 		<>
 			<div className="row">
 				<h1>{w(site.industry)}</h1>
-				<button type="button" disabled={busy} onClick={() => save()}>
-					{pending.length
-						? t("Retry sync", "እንደገና ያመሳስሉ")
-						: t("Refresh", "ያድሱ")}
-				</button>
+				{device ? (
+					<strong>
+						{t("Pending sync", "ለማመሳሰል በመጠበቅ ላይ")} · {device.count()}
+					</strong>
+				) : (
+					<button type="button" disabled={busy} onClick={() => save()}>
+						{pending.length
+							? t("Retry sync", "እንደገና ያመሳስሉ")
+							: t("Refresh", "ያድሱ")}
+					</button>
+				)}
 			</div>
 			<p role="status">
 				{message === "saved"
@@ -281,7 +301,7 @@ export function Workspace({
 									say("retry");
 									return;
 								}
-								update(await q.list());
+								if (!device) update(await q.list());
 								say("");
 							}
 						}}
@@ -292,6 +312,24 @@ export function Workspace({
 			))}
 			{view && (
 				<>
+					{device ? (
+						<p>
+							{t(
+								"Local only. Sign in online and use Offline access → Sync and renew.",
+								"በዚህ መሣሪያ ብቻ። በኢንተርኔት ይግቡና ያመሳስሉ።",
+							)}
+						</p>
+					) : (
+						!action && (
+							<DeviceForm
+								site={site}
+								user={user}
+								t={t}
+								w={w}
+								refresh={async () => show(await q.read())}
+							/>
+						)
+					)}
 					{view.totals && (
 						<section>
 							{t("Cash in less cash out", "ገቢ ሲቀነስ ወጪ")}
@@ -311,6 +349,7 @@ export function Workspace({
 					{(!pending.length || queueSales) && !action && (
 						<nav>
 							{grants[site.role]
+								.filter((a) => !device || deviceActions.includes(a))
 								.filter((a) => !queueSales || a === "sell")
 								.filter((a) => a !== "payment" || !site.company)
 								.filter((a) => a !== "recipe" || site.industry === "bakery")

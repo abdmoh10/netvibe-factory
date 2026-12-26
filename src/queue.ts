@@ -3,7 +3,7 @@ import type { Scope } from "./access";
 import type { Command } from "./domain";
 import { request, type Session } from "./session";
 
-function commandId() {
+export function commandId() {
 	if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
 	const bytes = crypto.getRandomValues(new Uint8Array(16));
 	bytes[6] = (bytes[6] & 15) | 64;
