@@ -4,6 +4,7 @@ import { grants, type Scope } from "./access";
 import {
 	batches,
 	ingredients,
+	type Pack,
 	type Recipe,
 	recalledSales,
 	recipes,
@@ -20,6 +21,7 @@ type View = Scope & {
 	lots: State["lots"];
 	today: string;
 	presets?: Recipe[];
+	packOptions?: Pack[];
 	events?: State["events"];
 	totals?: ReturnType<typeof summary>;
 };
@@ -155,6 +157,9 @@ function Workspace({
 }) {
 	const [q] = useState(() => queue<View>(user, site));
 	const [view, show] = useState<View>();
+	const [saleLot, setSaleLot] = useState("");
+	const [packName, setPackName] = useState("");
+	const [packCount, setPackCount] = useState("");
 	const [presetName, setPreset] = useState("");
 	const [count, setCount] = useState("");
 	const [action, choose] = useState("");
@@ -201,7 +206,7 @@ function Workspace({
 				const extras = [];
 				for (const [k, v] of data.entries()) {
 					if (k.startsWith("pick:")) continue;
-					if (k === "loaves") {
+					if (k === "loaves" || k === "packs") {
 						obj[k] = Number(v);
 						continue;
 					}
@@ -218,9 +223,13 @@ function Workspace({
 						continue;
 					}
 					if (k === "waste" && !v) continue;
-					obj[k] = ["used", "qty", "bran", "cents", "waste"].includes(k)
+					obj[k] = ["used", "qty", "bran", "cents", "waste", "size"].includes(k)
 						? Math.round(Number(v) * (k === "cents" ? 100 : 1000))
 						: String(v);
+				}
+				if (selectedPack) {
+					obj.packName = selectedPack.packName;
+					obj.qty = selectedPack.size * Number(obj.packs);
 				}
 				if (preset) {
 					obj.preset = preset.name;
@@ -270,6 +279,15 @@ function Workspace({
 			l.expiry > (view?.today ?? "")
 		);
 	});
+	const activeLot = eligible.find((l) => l.lot === saleLot) ?? eligible[0];
+	const choices =
+		view?.packOptions?.filter((p) => p.product === activeLot?.item) ?? [];
+	const selectedPack =
+		action === "sell"
+			? choices.find((p) => p.packName === packName)
+			: undefined;
+	const converted = (selectedPack?.size ?? 0) * Number(packCount);
+	const insufficient = converted > (activeLot?.qty ?? 0);
 	const select = ["make", "release", "reject", "sell"].includes(action);
 	const date = (d: string) =>
 		new Intl.DateTimeFormat(t("en-GB", "am-ET"), {
@@ -282,7 +300,7 @@ function Workspace({
 		" " +
 		t("ETB", "ብር");
 	const field = (name: string, label = w(name), unit = "") => {
-		const numeric = ["qty", "used", "bran", "cents"].includes(name);
+		const numeric = ["qty", "used", "bran", "cents", "size"].includes(name);
 		const step = name === "cents" ? 0.01 : unit === "pcs" ? 1 : 0.001;
 		return (
 			<label>
@@ -362,6 +380,9 @@ function Workspace({
 										onClick={() => {
 											setPreset("");
 											setCount("");
+											setSaleLot("");
+											setPackName("");
+											setPackCount("");
 											choose(a);
 											say("");
 										}}
@@ -394,6 +415,33 @@ function Workspace({
 								</p>
 							) : (
 								<>
+									{action === "pack" && (
+										<>
+											<label>
+												{w("product")}
+												<select name="product">
+													{[
+														r.product,
+														...("secondary" in r ? [r.secondary] : []),
+													].map((product) => (
+														<option key={product} value={product}>
+															{w(product)}
+														</option>
+													))}
+												</select>
+											</label>
+											{field("packName")}
+											{field("size", w("size"), r.output)}
+											{site.industry === "dairy" && (
+												<p>
+													{t(
+														"For a 500 ml bottle, enter 0.5 L.",
+														"ለ500 ሚሊ ሊትር ጠርሙስ 0.5 ሊትር ያስገቡ።",
+													)}
+												</p>
+											)}
+										</>
+									)}
 									{action === "recipe" && (
 										<>
 											{field("name")}
@@ -489,10 +537,23 @@ function Workspace({
 									{select && !preset && (
 										<label>
 											{w(action === "make" ? "source" : "lot")}
-											<select name={action === "make" ? "source" : "lot"}>
+											<select
+												name={action === "make" ? "source" : "lot"}
+												value={action === "sell" ? activeLot?.lot : undefined}
+												onChange={(e) => {
+													if (action === "sell") {
+														setSaleLot(e.target.value);
+														setPackName("");
+														setPackCount("");
+													}
+												}}
+											>
 												{eligible.map((l) => (
 													<option value={l.lot} key={l.lot}>
-														{l.lot} · {w(l.item)} · {l.qty / 1000} {w(l.unit)}
+														{l.lot} · {w(l.item)} · {l.qty / 1000}{" "}
+														{l.unit === "pcs" && l.qty === 1000
+															? t("piece", "ፍሬ")
+															: w(l.unit)}
 													</option>
 												))}
 											</select>
@@ -577,7 +638,50 @@ function Workspace({
 									{action === "sell" && (
 										<>
 											{field("customer")}
-											{field("qty", w("qty"), r.output)}
+											{!!choices.length && (
+												<label>
+													{w("saleUnit")}
+													<select
+														value={packName}
+														onChange={(e) => {
+															setPackName(e.target.value);
+															setPackCount("");
+														}}
+													>
+														<option value="">{w(r.output)}</option>
+														{choices.map((p) => (
+															<option key={p.packName} value={p.packName}>
+																{p.packName} · {p.size / 1000} {w(r.output)}
+															</option>
+														))}
+													</select>
+												</label>
+											)}
+											{selectedPack ? (
+												<>
+													<label>
+														{w("packs")}
+														<input
+															name="packs"
+															type="number"
+															min="1"
+															step="1"
+															required
+															value={packCount}
+															onChange={(e) => setPackCount(e.target.value)}
+														/>
+													</label>
+													{packCount && (
+														<p role="status">
+															{t("Stock to deduct", "ከክምችት የሚቀነስ")} ·{" "}
+															{converted / 1000} {w(r.output)}{" "}
+															{insufficient && w("stock")}
+														</p>
+													)}
+												</>
+											) : (
+												field("qty", w("qty"), r.output)
+											)}
 										</>
 									)}
 									{action === "expense" && field("note")}
@@ -596,7 +700,10 @@ function Workspace({
 									)}
 									{["payment", "sell", "receive", "expense"].includes(action) &&
 										field("cents")}
-									<button type="submit" disabled={busy || shortage}>
+									<button
+										type="submit"
+										disabled={busy || shortage || insufficient}
+									>
 										{t("Save", "ያስቀምጡ")}
 									</button>
 								</>
@@ -643,7 +750,10 @@ function Workspace({
 									<strong>
 										{w(l.item)} · {l.lot}
 									</strong>
-									{l.qty / 1000} {w(l.unit)}
+									{l.qty / 1000}{" "}
+									{l.unit === "pcs" && l.qty === 1000
+										? t("piece", "ፍሬ")
+										: w(l.unit)}
 								</div>
 								<b>{w(l.expiry <= view.today ? "expired" : l.status)}</b> ·{" "}
 								{date(l.expiry)}
@@ -708,11 +818,11 @@ function Workspace({
 																		`${i.source} · ${i.used / 1000} ${w("kg")}`,
 																)
 																.join(", ")
-														: k === "ingredient"
+														: k === "ingredient" || k === "product"
 															? w(String(v))
 															: k === "cents"
 																? money(Number(v))
-																: k === "loaves"
+																: k === "loaves" || k === "packs"
 																	? v
 																	: typeof v === "number"
 																		? v / 1000

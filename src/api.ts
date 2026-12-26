@@ -6,6 +6,7 @@ import {
 	apply,
 	day,
 	type State,
+	savedPacks,
 	savedRecipes,
 	schema,
 	summary,
@@ -58,6 +59,9 @@ export function api(
 			return c.json({
 				...s,
 				lots: state.lots,
+				...(s.role === "owner" || s.role === "sales"
+					? { packOptions: savedPacks(state) }
+					: {}),
 				...(s.industry === "bakery" &&
 				(s.role === "owner" || s.role === "operator")
 					? { presets: savedRecipes(state) }

@@ -6,7 +6,7 @@ import { buildSync } from "esbuild";
 import { JSDOM } from "jsdom";
 import { local } from "./local";
 
-test("storekeeper receives flour, loses response, retries once and switches language", async () => {
+test("storekeeper retries a delivery, owner makes bread and sells packs", async () => {
 	const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost" });
 	const { window } = dom;
 	const { document, localStorage, FormData } = window;
@@ -120,5 +120,37 @@ test("storekeeper receives flour, loses response, retries once and switches lang
 	await click("Save");
 	await click("Record production");
 	assert.match(document.body.textContent, /19.5 kg/);
+	await click("Cancel");
+	await click("Approve batch");
+	await pause();
+	fill("record", "Pass");
+	await click("Save");
+	await click("Add pack size");
+	await pause();
+	fill("packName", "Pair");
+	fill("size", "2");
+	await click("Save");
+	await click("Record sale");
+	await pause();
+	const unit = document.querySelector("form")?.querySelectorAll("select")[1];
+	assert(unit);
+	unit.value = "Pair";
+	unit.dispatchEvent(new window.Event("change", { bubbles: true }));
+	await pause();
+	fill("packs", "3");
+	await pause();
+	assert(document.querySelector("form button[type=submit]:disabled"));
+	fill("packs", "2");
+	fill("customer", "Shop");
+	fill("cents", "40");
+	await pause();
+	assert.match(document.body.textContent, /Stock to deduct · 4 pieces/);
+	await click("Save");
+	await click("Record sale");
+	await pause();
+	assert.equal(
+		document.querySelector("form option")?.textContent,
+		"R1 · Bread · 1 piece",
+	);
 	dom.window.close();
 });

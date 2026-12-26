@@ -1,4 +1,10 @@
 export const words: Record<string, [string, string]> = {
+	pack: ["Add pack size", "የማሸጊያ መጠን ያክሉ"],
+	packName: ["Pack name", "የማሸጊያ ስም"],
+	product: ["Product", "ምርት"],
+	size: ["Quantity per pack", "በአንድ ጥቅል ውስጥ ያለ መጠን"],
+	saleUnit: ["Sell by", "የሽያጭ መለኪያ"],
+	packs: ["Number of packs", "የጥቅል ብዛት"],
 	recipe: ["Save a recipe", "የዳቦ አሰራር ይመዝግቡ"],
 	preset: ["Recipe", "የዳቦ አሰራር"],
 	name: ["Recipe name", "የአሰራሩ ስም"],

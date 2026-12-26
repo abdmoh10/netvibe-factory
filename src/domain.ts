@@ -20,7 +20,15 @@ const recipe = z.strictObject({
 	sugar: qty.optional(),
 });
 export type Recipe = z.infer<typeof recipe>;
+const pack = z.strictObject({
+	action: z.literal("pack"),
+	packName: label,
+	product: z.enum(["bread", "flour", "bran", "pasteurized"]),
+	size: qty,
+});
+export type Pack = z.infer<typeof pack>;
 export const schema = z.discriminatedUnion("action", [
+	pack,
 	recipe,
 	z.strictObject({
 		action: z.literal("receive"),
@@ -47,6 +55,8 @@ export const schema = z.discriminatedUnion("action", [
 	z.strictObject({ action: z.literal("reject"), ...lot, record: label }),
 	z.strictObject({
 		action: z.literal("sell"),
+		packName: label.optional(),
+		packs: z.int().positive().max(1e9).optional(),
 		...lot,
 		qty,
 		...amount,
@@ -98,6 +108,16 @@ export function apply(s: Scope, state: State, e: Entry) {
 		l.qty -= n;
 	}
 	switch (c.action) {
+		case "pack":
+			if (
+				c.product !== r.product &&
+				!("secondary" in r && r.secondary === c.product)
+			)
+				throw Error("fields");
+			if (r.output === "pcs" && c.size % 1000) throw Error("whole");
+			if (savedPacks(state).some((p) => p.packName === c.packName))
+				throw Error("duplicate");
+			break;
 		case "recipe":
 			if (s.industry !== "bakery") throw Error("fields");
 			if (savedRecipes(state).some((p) => p.name === c.name))
@@ -206,6 +226,17 @@ export function apply(s: Scope, state: State, e: Entry) {
 			break;
 		}
 		case "sell":
+			if (c.packName !== undefined || c.packs !== undefined) {
+				const choice = savedPacks(state).find((p) => p.packName === c.packName);
+				if (
+					!choice ||
+					!c.packs ||
+					choice.product !== get(c.lot)?.item ||
+					choice.size * c.packs !== c.qty
+				)
+					throw Error("fields");
+			}
+
 			if (get(c.lot)?.unit === "pcs" && c.qty % 1000) throw Error("whole");
 			take(c.lot, c.qty, false);
 			break;
@@ -292,4 +323,10 @@ export function scale(p: Recipe, count: number) {
 		const grams = p[item];
 		return grams ? [{ item, used: Math.ceil((grams * count) / p.loaves) }] : [];
 	});
+}
+
+export function savedPacks(state: State) {
+	return state.events.flatMap((e) =>
+		e.command.action === "pack" ? [e.command] : [],
+	);
 }

@@ -16,6 +16,7 @@ export const grants = {
 		"expense",
 		"payment",
 		"recipe",
+		"pack",
 	],
 	store: ["receive"],
 	operator: ["make"],

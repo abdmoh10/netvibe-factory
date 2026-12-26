@@ -31,3 +31,9 @@ Owners can expand Batch material costs for purchase cost allocated to each batch
 ### Reuse a bakery recipe
 
 As Owner, choose Save a recipe. Enter a unique name, loaf count and ingredient weights in kg. Leave unused ingredients blank. Owners and production operators can select the saved name under Record production. Enter the actual loaf count to see required quantities rounded up to whole grams. Pick one approved lot per ingredient, with the earliest eligible expiry listed first. Save is disabled if a single eligible lot cannot cover the requirement. Manual production remains available. Use a new name for a revised recipe.
+
+### Sell by pack or loose quantity
+
+On the selected branch, an owner can choose **Add pack size** and enter a product, unique label and amount per pack. For example, use 6 pieces for bread, 25 kg for flour, or 0.5 L for a milk bottle. Define bran bags separately. Use a new label when changing sizes.
+
+In **Record sale**, choose the batch, then select a pack or the base unit. Enter whole packs and check the deduction before saving. The price field is the total sale amount. Each sale draws from one approved lot. Packs convert quantities at sale time. Empty containers and prepacked inventory are not tracked separately.
