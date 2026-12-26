@@ -1,4 +1,10 @@
 export const words: Record<string, [string, string]> = {
+	ingredient: ["Ingredient", "ግብዓት"],
+	yeast: ["Yeast", "እርሾ"],
+	salt: ["Salt", "ጨው"],
+	sugar: ["Sugar", "ስኳር"],
+	waste: ["Waste", "ብክነት"],
+	extras: ["Other inputs", "ተጨማሪ ግብዓቶች"],
 	owner: ["Owner", "ባለቤት"],
 	operator: ["Production", "ምርት"],
 	store: ["Storekeeper", "የመጋዘን ሠራተኛ"],

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
 	apply,
+	batches,
 	type Command,
 	recalledSales,
 	type State,
@@ -79,3 +80,53 @@ for (const industry of ["bakery", "mill", "dairy"] as const)
 		);
 		assert(state.lots.every((l) => l.status === "rejected"));
 	});
+test("extra ingredients are atomic, costed and traceable", () => {
+	const state: State = { lots: [], events: [] };
+	const run = (command: Command) =>
+		apply(
+			{ industry: "bakery", tenant: "a", branch: "b", role: "owner" },
+			state,
+			{ command, time: "2026-01-01", actor: "a", id: crypto.randomUUID() },
+		);
+	const expiry = "2027-01-01";
+	for (const ingredient of ["flour", "yeast"] as const) {
+		run({
+			action: "receive",
+			ingredient,
+			lot: ingredient,
+			supplier: "farm",
+			qty: 1000,
+			cents: 500,
+			expiry,
+		});
+		run({ action: "release", lot: ingredient, record: "ok" });
+	}
+	const make = {
+		action: "make" as const,
+		source: "flour",
+		used: 500,
+		qty: 3000,
+		lot: "bread",
+		expiry,
+		waste: 10,
+		extras: [{ source: "yeast", used: 20 }],
+	};
+	assert.throws(() =>
+		run({ ...make, extras: [{ source: "yeast", used: 1001 }] }),
+	);
+	assert.throws(() => run({ ...make, waste: 521 }));
+	assert.equal(state.lots[0].qty, 1000);
+	run(make);
+	assert.equal(state.lots[1].qty, 980);
+	assert.equal(batches(state.events)[0].cost, 260);
+	run({ action: "release", lot: "bread", record: "ok" });
+	run({
+		action: "sell",
+		lot: "bread",
+		qty: 1000,
+		cents: 300,
+		customer: "cafe",
+	});
+	run({ action: "reject", lot: "yeast", record: "recall" });
+	assert.equal(recalledSales(state)[0].customer, "cafe");
+});

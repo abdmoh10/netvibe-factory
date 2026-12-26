@@ -4,6 +4,7 @@ import { bakery } from "./industries/bakery";
 import { dairy } from "./industries/dairy";
 import { mill } from "./industries/mill";
 export const recipes = { bakery, mill, dairy };
+export const ingredients = ["flour", "yeast", "sugar", "salt"] as const;
 const label = z.string().trim().min(1).max(80);
 const qty = z.int().positive().max(1e9);
 const lot = { lot: label };
@@ -14,6 +15,7 @@ export const schema = z.discriminatedUnion("action", [
 		action: z.literal("receive"),
 		...intake,
 		supplier: label,
+		ingredient: z.enum(ingredients).optional(),
 		...amount,
 	}),
 	z.strictObject({
@@ -21,6 +23,11 @@ export const schema = z.discriminatedUnion("action", [
 		...intake,
 		source: label,
 		used: qty,
+		extras: z
+			.array(z.strictObject({ source: label, used: qty }))
+			.max(12)
+			.optional(),
+		waste: z.int().min(0).max(1e9).optional(),
 		bran: qty.optional(),
 		record: label.optional(),
 	}),
@@ -51,6 +58,7 @@ export type Lot = {
 	raw: boolean;
 	status: "hold" | "released" | "rejected";
 	source?: string;
+	additional?: string[];
 	supplier?: string;
 	check?: string;
 };
@@ -90,9 +98,10 @@ export function apply(s: Scope, state: State, e: Entry) {
 				status: "hold" as const,
 			};
 			if (c.action === "receive") {
+				if (c.ingredient && s.industry !== "bakery") throw Error("fields");
 				state.lots.push({
 					...base,
-					item: r.input,
+					item: c.ingredient ?? r.input,
 					unit: r.unit,
 					raw: true,
 					supplier: c.supplier,
@@ -108,10 +117,32 @@ export function apply(s: Scope, state: State, e: Entry) {
 				throw Error("yield");
 			if (r.output === "pcs" && c.qty % 1000) throw Error("whole");
 			if (c.bran && c.lot.length > 78) throw Error("fields");
-			take(c.source, c.used, true);
+			const extras = c.extras ?? [];
+			if (s.industry !== "bakery" && (c.extras || c.waste !== undefined))
+				throw Error("fields");
+			if (get(c.source)?.item !== r.input) throw Error("stock");
+			const inputs = [{ source: c.source, used: c.used }, ...extras];
+			if (new Set(inputs.map((i) => i.source)).size !== inputs.length)
+				throw Error("duplicate");
+			if ((c.waste ?? 0) > inputs.reduce((a, i) => a + i.used, 0))
+				throw Error("yield");
+			const draws = inputs.map((i) => {
+				const l = get(i.source);
+				if (
+					!l?.raw ||
+					l.status !== "released" ||
+					l.expiry <= today ||
+					l.qty < i.used
+				)
+					throw Error("stock");
+				return { l, n: i.used };
+			});
+			for (const { l, n } of draws) l.qty -= n;
+
 			state.lots.push({
 				...base,
 				item: r.product,
+				additional: extras.map((i) => i.source),
 				unit: r.output,
 				raw: false,
 				source: c.source,
@@ -141,7 +172,8 @@ export function apply(s: Scope, state: State, e: Entry) {
 			l.check = c.record;
 			if (c.action === "reject")
 				for (const child of state.lots)
-					if (child.source === c.lot) child.status = "rejected";
+					if (child.source === c.lot || child.additional?.includes(c.lot))
+						child.status = "rejected";
 			break;
 		}
 		case "sell":
@@ -186,8 +218,36 @@ export function recalledSales({ lots, events }: State) {
 				lot: c.lot,
 				item: batch.item,
 				unit: batch.unit,
-				source: batch.source,
+				source: [batch.source, ...(batch.additional ?? [])].join(", "),
 			},
+		];
+	});
+}
+
+// Allocate cents by cumulative consumption so a fully used lot reconciles exactly.
+export function batches(events: State["events"]) {
+	const inventory = new Map<
+		string,
+		{ qty: number; cents: number; drawn: number }
+	>();
+	return events.flatMap(({ command: c }) => {
+		if (c.action === "receive")
+			inventory.set(c.lot, { qty: c.qty, cents: c.cents, drawn: 0 });
+		if (c.action !== "make") return [];
+		let cost = 0;
+		for (const i of [c, ...(c.extras ?? [])]) {
+			const l = inventory.get(i.source);
+			if (!l) throw Error("stock");
+			const allocated = (n: number) =>
+				Number(
+					(BigInt(n) * BigInt(l.cents) + BigInt(Math.floor(l.qty / 2))) /
+						BigInt(l.qty),
+				);
+			cost += allocated(l.drawn + i.used) - allocated(l.drawn);
+			l.drawn += i.used;
+		}
+		return [
+			{ lot: c.lot, cost, waste: c.waste, gap: c.used - c.qty - (c.bran ?? 0) },
 		];
 	});
 }

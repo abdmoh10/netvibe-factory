@@ -21,3 +21,9 @@ Run `npm run lint && npm run typecheck && npm test && npm run build`. Vite emits
 Production builds expect same-origin /api requests, a dedicated Firebase project with verified email sign-in, and an independent D1 DB binding. Client build settings are VITE_FIREBASE_PROJECT_ID, VITE_FIREBASE_APP_ID and VITE_FIREBASE_API_KEY. The Worker uses FIREBASE_PROJECT_ID. Never reuse other products' projects or credentials.
 
 The local schema is migrations/0001_factory.sql. Each site has an immutable industry and explicit user memberships. Each write checks membership and appends one validated event at the next unique branch sequence. Conflicting operations require a fresh read and retry. Quantity uses thousandths and ETB uses cents. The server replays the journal for each request. This is intended for small test datasets. No infrastructure is provisioned by these instructions.
+
+### Practice a multi-ingredient batch
+
+Receive and approve yeast, salt or sugar separately. In Bakery production, enter kilograms used from each applicable lot. Leave unused lots blank. Recorded waste is part of the input already consumed. Blocking an ingredient also blocks its bread and identifies affected customer sales.
+
+Owners can expand Batch material costs for purchase cost allocated to each batch. Milling costs cover flour and bran together. Milk and wheat input differences are unaccounted quantities. Labor, overhead and packaging are excluded.

@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { grants, type Scope } from "./access";
 import {
+	batches,
+	ingredients,
 	recalledSales,
 	recipes,
 	type State,
@@ -173,11 +175,23 @@ function Workspace({
 		say("");
 		try {
 			if (data) {
-				const obj: Record<string, string | number> = { action };
-				for (const [k, v] of data.entries())
-					obj[k] = ["used", "qty", "bran", "cents"].includes(k)
+				const obj: Record<string, unknown> = { action };
+				const extras = [];
+				for (const [k, v] of data.entries()) {
+					if (k.startsWith("extra:")) {
+						if (v)
+							extras.push({
+								source: k.slice(6),
+								used: Math.round(Number(v) * 1000),
+							});
+						continue;
+					}
+					if (k === "waste" && !v) continue;
+					obj[k] = ["used", "qty", "bran", "cents", "waste"].includes(k)
 						? Math.round(Number(v) * (k === "cents" ? 100 : 1000))
 						: String(v);
+				}
+				if (extras.length) obj.extras = extras;
 				const result = schema.safeParse(obj);
 				if (!result.success) return say("fields");
 				await q.add(result.data);
@@ -209,6 +223,7 @@ function Workspace({
 		if (action === "reject") return l.status !== "rejected";
 		return (
 			l.raw === (action === "make") &&
+			(action !== "make" || l.item === r.input) &&
 			l.qty > 0 &&
 			l.status === "released" &&
 			l.expiry > (view?.today ?? "")
@@ -347,13 +362,65 @@ function Workspace({
 										</label>
 									)}
 									{action === "make" && field("used", w("used"), r.unit)}
+									{action === "receive" && site.industry === "bakery" && (
+										<label>
+											{w("ingredient")}
+											<select name="ingredient">
+												{ingredients.map((i) => (
+													<option key={i} value={i}>
+														{w(i)}
+													</option>
+												))}
+											</select>
+										</label>
+									)}
+									{action === "make" && site.industry === "bakery" && (
+										<>
+											{lots
+												.filter(
+													(l) =>
+														l.raw &&
+														l.item !== r.input &&
+														l.qty > 0 &&
+														l.status === "released" &&
+														l.expiry > view.today,
+												)
+												.map((l) => (
+													<label key={l.lot}>
+														{w(l.item)} · {l.lot} ({l.qty / 1000} {w("kg")})
+														<input
+															name={`extra:${l.lot}`}
+															type="number"
+															step="0.001"
+															min="0.001"
+															max={l.qty / 1000}
+														/>
+													</label>
+												))}
+											<label>
+												{w("waste")} ({w("kg")})
+												<input
+													type="number"
+													name="waste"
+													min="0"
+													step="0.001"
+												/>
+											</label>
+										</>
+									)}
 									{action === "receive" && field("supplier")}
 									{["make", "receive"].includes(action) && (
 										<>
 											{field("lot")}
 											{field(
 												"qty",
-												w(action === "make" ? r.product : r.input),
+												w(
+													action === "make"
+														? r.product
+														: site.industry === "bakery"
+															? "qty"
+															: r.input,
+												),
 												action === "make" ? r.output : r.unit,
 											)}
 											{action === "make" &&
@@ -440,9 +507,38 @@ function Workspace({
 								<b>{w(l.expiry <= view.today ? "expired" : l.status)}</b> ·{" "}
 								{date(l.expiry)}
 								<br />
-								{l.source ? `${w("source")} ${l.source}` : l.supplier} {l.check}
+								{l.source
+									? `${w("source")} ${[l.source, ...(l.additional ?? [])].join(", ")}`
+									: l.supplier}{" "}
+								{l.check}
 							</article>
 						))}
+					{view.events && site.role === "owner" && (
+						<details>
+							<summary>{t("Batch material costs", "የምርት ግብዓት ወጪ")}</summary>
+							{batches(view.events)
+								.reverse()
+								.map((b) => (
+									<article key={b.lot}>
+										<strong>
+											{b.lot} · {money(b.cost)}
+										</strong>
+										{site.industry === "bakery" ? (
+											b.waste !== undefined && (
+												<div>
+													{w("waste")} · {b.waste / 1000} {w("kg")}
+												</div>
+											)
+										) : (
+											<div>
+												{t("Unaccounted input", "ያልተቆጠረ ግብዓት")} · {b.gap / 1000}{" "}
+												{w(r.unit)}
+											</div>
+										)}
+									</article>
+								))}
+						</details>
+					)}
 					{view.events && (
 						<details>
 							<summary>{t("Activity and traceability", "የሥራ ታሪክ")}</summary>
@@ -464,13 +560,22 @@ function Workspace({
 															: k,
 													)}{" "}
 													·{" "}
-													{k === "cents"
-														? money(Number(v))
-														: typeof v === "number"
-															? v / 1000
-															: k === "method"
-																? w(v)
-																: v}
+													{Array.isArray(v)
+														? v
+																.map(
+																	(i) =>
+																		`${i.source} · ${i.used / 1000} ${w("kg")}`,
+																)
+																.join(", ")
+														: k === "ingredient"
+															? w(String(v))
+															: k === "cents"
+																? money(Number(v))
+																: typeof v === "number"
+																	? v / 1000
+																	: k === "method"
+																		? w(v)
+																		: v}
 												</div>
 											))}
 									</article>
