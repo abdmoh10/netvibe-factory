@@ -1,0 +1,61 @@
+// No account, network storage, or production configuration is used by this drill.
+import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { Miniflare } from "miniflare";
+import { migrate, recoverServer } from "./serverRecovery";
+
+const key = randomBytes(32).toString("hex");
+const source = "netvibe-factory-local";
+const mf = new Miniflare({
+	modules: true,
+	scriptPath: "dist-worker/snapshot.js",
+	compatibilityDate: "2025-06-01",
+	d1Databases: ["DB"],
+	r2Buckets: ["ARCHIVE"],
+	bindings: { FACTORY_SOURCE: source, SNAPSHOT_KEY: key },
+});
+const dir = mkdtempSync(join(tmpdir(), "factory-worker-"));
+try {
+	const db = await mf.getD1Database("DB");
+	const bucket = await mf.getR2Bucket("ARCHIVE");
+	const local = new DatabaseSync(":memory:");
+	migrate(local);
+	const statements = local
+		.prepare(
+			"SELECT sql FROM sqlite_schema WHERE sql IS NOT NULL ORDER BY rowid",
+		)
+		.all();
+	local.close();
+	await db.batch(statements.map((row) => db.prepare(String(row.sql))));
+	await db
+		.prepare(
+			"INSERT INTO workplaces VALUES ('demo','main','Sample','North','owner','mill')",
+		)
+		.run();
+	const worker = await mf.getWorker();
+	await worker.scheduled();
+	const objects = await bucket.list();
+	assert.equal(objects.objects.length, 2);
+	const file = objects.objects.find((o) => o.key.endsWith(".nvfs"));
+	assert(file);
+	const marker = await bucket.get(`${file.key}.verified`);
+	assert(marker);
+	assert.equal(JSON.parse(await marker.text()).path, file.key);
+	const stored = await bucket.get(file.key);
+	assert(stored);
+	const restored = await recoverServer(
+		new Uint8Array(await stored.arrayBuffer()),
+		key,
+		source,
+		join(dir, "drill.sqlite"),
+	);
+	assert.equal(restored.sites, 1);
+	console.log("Local scheduled Worker, D1, R2 and isolated restore passed");
+} finally {
+	await mf.dispose();
+	rmSync(dir, { recursive: true, force: true });
+}

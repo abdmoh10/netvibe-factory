@@ -54,3 +54,9 @@ Owner-only historical records, month filtering, short text report import, manual
 ### Bulk history and backup checks
 
 Implemented bilingual owner CSV template, preview, issue list, explicit confirmation, all-or-nothing branch journal insertion and read-only local .nvf verification. Verified 26 automated tests, lint, typecheck, web and Worker builds. A 360 px Chromium run imported a report, downloaded the encrypted journal and reopened it for comparison. Synthetic local SQLite only. No real backup storage, device recovery, original attachments or direct Excel workbook support yet. Next prioritize automated backup preparation and isolated restore drills under docs/RECOVERY.md, plus the open phase 7 and offline milestones.
+
+### Server snapshot preparation
+
+A separate scheduled Worker now encrypts all eight application tables and reads back each object before writing a verification marker. A local recovery tool restores a new database and replays each branch. Clean install, lint, strict TypeScript, 30 tests, three builds, simulated 360 px browser flows and an isolated Miniflare D1/R2 scheduled invocation passed. Tests covered cross-tenant table fidelity, corrupted storage, incorrect keys, schema changes, journal gaps, trigger behavior and overwrite refusal.
+
+There is no deployed timer, independent live archive or notification channel. The current implementation buffers up to 8 MiB of serialized data. See docs/RECOVERY.md. Next continue offline startup and bounded session recovery per docs/OFFLINE.md. Keep monitoring, retention decisions, large-data drills and private attachment coverage open before live use.

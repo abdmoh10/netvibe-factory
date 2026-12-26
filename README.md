@@ -82,3 +82,7 @@ In the owner's branch, open **Import previous records (CSV)** and download the b
 Use Gregorian dates and one of sale, purchase, production, expense, stock or report. Leave missing amounts blank. Limit each file to 100 records and 64 KiB. Preview the selected branch and rows, fix any errors in the spreadsheet and select the file again. Confirm only when ready. Imports require a connection and do not change live stock or cash.
 
 Use **Check a backup** to verify a downloaded .nvf file against the loaded branch. Refresh first for the latest records. Verification happens on the device and replaces nothing.
+
+### Server recovery drill
+
+Run `npm run build` and `npm run test:snapshot` with Node 24. This starts a local Cloudflare emulator with synthetic D1 and R2 data, invokes the scheduled backup handler and tests recovery into an isolated SQLite file. The drill also runs in PR checks. It does not schedule or upload a live backup. See [server recovery](docs/RECOVERY.md#server-snapshots) for coverage, prerequisites and limits.

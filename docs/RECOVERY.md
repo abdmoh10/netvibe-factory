@@ -23,7 +23,7 @@ The utility authenticates and decrypts the file, checks its schema and replays e
 ## Remaining before pilot
 
 - Add private original report attachments and native workbook support. CSV preview and duplicate checks are available. Keep opening balances distinct from historical summaries.
-- Implement scheduled encrypted backups of all required server data to an independent destination, with retention, last successful backup, failure alerts and recovery drills. Decide retention and cost before provisioning anything.
+- Validate the scheduled Worker against a separate staging destination, define retention, surface last success and configure missed-run and failure alerts. Decide retention and cost before provisioning anything.
 - Test device replacement, partial loss, corruption and branch-specific restore without exposing another tenant. Add authorized recovery after read-only verification and reconcile outstanding offline queues.
 
 ## Verification and bulk history
@@ -31,3 +31,28 @@ The utility authenticates and decrypts the file, checks its schema and replays e
 The owner can decrypt a branch file locally and replay its journal without uploading the file or overwriting anything. A match compares ordered IDs, actors, timestamps and commands against the loaded journal. Refresh and finish syncing before comparing. The check covers neither unsynced devices nor independent server backups.
 
 CSV history preview accepts up to 100 rows and 65,536 input bytes. The server independently parses and validates the entire batch, checks branch ownership again at insertion and rejects stale journal positions. Each imported record is a normal archive event and survives encrypted export. A retry with duplicate references is rejected. Check history before trying again after a lost response.
+
+## Server snapshots
+
+Development only. The separate scheduled entry point in dist-worker/snapshot.js has no HTTP handler. It is not deployed. Its service identity is separate from factory owners. A .nvfs snapshot contains **all tenants** and must never be sent to an individual owner or placed in public storage. The existing .nvf download remains a single-branch journal.
+
+The Worker reads the eight application tables in one D1 batch. It checks the table inventory, column names, foreign keys and per-branch journal sequences. Each run uses a new AES-GCM nonce, encrypts the snapshot and writes to a unique object path. It reads the object back, decrypts it and compares it to the source data. Only then does it create a .verified marker with the object path, time and byte count. The marker confirms a storage round trip. Separate restore drills are needed to establish recoverability.
+
+### Before activation
+
+- Prepare dedicated NetVibeFactory staging resources and an approved schedule. DB must be the intended D1 instance and ARCHIVE a private, independently protected R2 bucket. Verify the source binding manually. FACTORY_SOURCE is an environment label beginning with netvibe-factory-, not proof of database identity.
+- Supply SNAPSHOT_KEY as a secret with 32 random bytes encoded in hexadecimal. Preserve recovery copies of keys separately from archives. Record key rotation dates and retain access to historical keys. No production secrets belong in this repository.
+- Choose retention and independent storage protections. The worker never deletes old backups. Configure monitoring for execution failures and missing verification markers. No live alerts or timers have been configured.
+- Validate data size. This first version buffers the batch and rejects serialized snapshots above 8 MiB. Platform limits may be reached earlier. Test larger datasets and implement consistent chunking before scaling. Firebase identities, secrets, deployments, pending device transactions and external files are outside these tables.
+
+### Operator recovery
+
+Use a private Node 24 environment with the matching repository version. Obtain the verified object and corresponding key separately. Use a new output path on encrypted local storage. In Bash replace the example source label and file paths with those for the drill.
+
+```bash
+read -r -s -p 'Snapshot key ' snapshot_key
+printf '%s' "$snapshot_key" | npm run recover:server -- netvibe-factory-staging archive.nvfs restored.sqlite
+unset snapshot_key
+```
+
+The tool restores a new, private plaintext database from the repository's migrations. It uses fixed table names and bound values, restores triggers, replays each journal and checks integrity. It refuses existing destinations. Verify the source, time, membership, inventory and finance totals against expected figures. Never connect this drill copy to live services. A live recovery requires explicit authorization, identity reconciliation and a separate cutover plan.

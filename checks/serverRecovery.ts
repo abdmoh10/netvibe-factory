@@ -1,0 +1,105 @@
+import { closeSync, openSync, readFileSync, unlinkSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+import { apply, type State } from "../src/domain";
+import { loadKey, openSnapshot, tables } from "../src/snapshots/format";
+export function migrate(db: DatabaseSync) {
+	for (const file of ["0001_factory", "0002_setup", "0003_billing"])
+		db.exec(
+			readFileSync(
+				new URL(`../migrations/${file}.sql`, import.meta.url),
+				"utf8",
+			),
+		);
+}
+export async function recoverServer(
+	file: Uint8Array<ArrayBuffer>,
+	secret: string,
+	source: string,
+	destination: string,
+) {
+	const snapshot = await openSnapshot(file, await loadKey(secret), source);
+	closeSync(openSync(destination, "wx", 0o600));
+	let complete = false;
+	try {
+		const db = new DatabaseSync(destination);
+		try {
+			db.exec("PRAGMA foreign_keys=ON; BEGIN");
+			migrate(db);
+			// The snapshot already contains generated sites and memberships.
+			const triggers = db
+				.prepare("SELECT sql FROM sqlite_schema WHERE type='trigger'")
+				.all();
+			db.exec(
+				"DROP TRIGGER create_workplace; DROP TRIGGER grant_staff; DROP TRIGGER revoke_staff",
+			);
+			for (const table of tables) {
+				const columns = db
+					.prepare(`PRAGMA table_info(${table})`)
+					.all()
+					.map((c) => String(c.name));
+				const insert = db.prepare(
+					`INSERT INTO ${table} VALUES(${columns.map(() => "?").join(",")})`,
+				);
+				for (const row of snapshot.rows[table]) {
+					if (
+						Object.keys(row).length !== columns.length ||
+						columns.some((c) => !Object.hasOwn(row, c))
+					)
+						throw Error("Incompatible columns");
+					insert.run(...columns.map((c) => row[c]));
+				}
+			}
+			for (const trigger of triggers) db.exec(String(trigger.sql));
+			for (const site of snapshot.rows.sites) {
+				const state: State = { lots: [], events: [] };
+				const entries = db
+					.prepare(
+						"SELECT * FROM journal WHERE tenant=? AND branch=? ORDER BY seq",
+					)
+					.all(site.tenant, site.branch);
+				for (const [index, row] of entries.entries()) {
+					if (row.seq !== index + 1) throw Error("Journal sequence gap");
+					const industry = site.industry;
+					if (
+						industry !== "mill" &&
+						industry !== "bakery" &&
+						industry !== "dairy"
+					)
+						throw Error("Invalid industry");
+					apply(
+						{
+							tenant: String(site.tenant),
+							branch: String(site.branch),
+							industry,
+							role: "owner",
+						},
+						state,
+						{
+							id: String(row.id),
+							time: String(row.time),
+							actor: String(row.actor),
+							command: JSON.parse(String(row.payload)),
+						},
+					);
+				}
+			}
+			if (
+				db.prepare("PRAGMA integrity_check").get()?.integrity_check !== "ok" ||
+				db.prepare("PRAGMA foreign_key_check").all().length
+			)
+				throw Error("Recovery validation failed");
+			db.exec("COMMIT");
+			complete = true;
+			return {
+				source,
+				created: snapshot.created,
+				sites: snapshot.rows.sites.length,
+				events: snapshot.rows.journal.length,
+			};
+		} finally {
+			db.close();
+		}
+	} finally {
+		if (!complete) unlinkSync(destination);
+	}
+}
