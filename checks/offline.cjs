@@ -187,19 +187,7 @@ async function run() {
 		await fill("qty", "4");
 		await fill("cents", "50");
 		// Simulate a full disk at the encrypted write, after stock validation.
-		await second.evaluate(() => {
-			const original = IDBObjectStore.prototype.put;
-			IDBObjectStore.prototype.put = function (...args) {
-				if (this.name === "slot") {
-					IDBObjectStore.prototype.put = original;
-					throw new DOMException(
-						"Synthetic storage pressure",
-						"QuotaExceededError",
-					);
-				}
-				return original.apply(this, args);
-			};
-		});
+		await require("./storage.cjs")(second);
 		await click("Save");
 		await second.getByText(/Not saved. Free space/).waitFor();
 		await second.getByText(/Pending sync · 0/).waitFor();

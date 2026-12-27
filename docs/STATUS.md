@@ -136,3 +136,7 @@ Lint, typecheck, 47 tests, build, isolated snapshot restore, Worker and both bro
 The bilingual workspace distinguishes a failed local write from an unconfirmed sync. A simulated IndexedDB quota failure left the customer field intact and the queue empty. Retrying once and restarting Chromium offline showed one pending sale and the expected six units. New R2 snapshot markers include the destination object version. The local recovery drill restored a synthetic replica, then detected a same-size replacement and a missing copy.
 
 Lint, typecheck, 47 tests, build, snapshot and Worker drills, mobile browser and offline checks passed. Next test storage pressure during device renewal. Physical devices, iOS installation, Android APK and Windows installer remain unverified. Independent retention and external alert delivery remain unconfigured.
+
+### 27 December 2026 · Interrupted renewal
+
+Added bilingual recovery guidance for a full device during preparation or renewal. The mobile drill lost an accepted expense response, reloaded, simulated a quota failure while persisting the renewed copy, then reloaded and retried. All three payloads matched and the journal showed one expense. Lint, typecheck, 47 tests, build, recovery, Worker and browser checks passed locally. Next verify installed app lifecycle and physical storage behavior separately.

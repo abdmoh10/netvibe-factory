@@ -100,6 +100,7 @@ After building, use the same Chromium configuration as the mobile checks and run
 3. Record permitted receipts, production, sales and expenses. New batches stay on hold until online inspection. Check the pending count. This is a local copy and another device can change stock meanwhile.
 4. Lock the copy, sign in online as the same user, select the same branch and choose **Offline access → Sync and renew** with the offline password. Do this before resuming normal online work. Only remove access after syncing. Do not uninstall or clear browser storage with pending work.
    If sync is unconfirmed, reconnect and retry **Sync and renew**. Keep the original copy and avoid entering the records again.
+   If renewal fails because storage is full, keep the old copy and free space elsewhere before retrying **Sync and renew**. The server may already have accepted the records.
 
 5. If sync reports an entry sent for review, do not enter it again. The branch owner opens **Offline entries to review**, checks the actual stock and payment, handles any necessary correction separately and records the outcome with **Close review**. Closing only saves a note.
 

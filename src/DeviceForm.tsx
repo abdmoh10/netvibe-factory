@@ -127,6 +127,21 @@ export function DeviceForm({
 							}
 						} catch (e) {
 							if (
+								!forget &&
+								e instanceof Error &&
+								e.name === "QuotaExceededError"
+							) {
+								say(
+									exists
+										? t(
+												"Offline copy not renewed. Records may already be synced. Free space without clearing app data, then retry Sync and renew. Do not re-enter records.",
+												"የመስመር ውጭ ቅጂው አልታደሰም። መዝገቦቹ ተልከው ሊሆን ይችላል። የመተግበሪያውን ውሂብ ሳያጠፉ ቦታ ያስለቅቁና ያመሳስሉና ያድሱ የሚለውን እንደገና ይጫኑ። መዝገቦችን ደግመው አያስገቡ።",
+											)
+										: w("storageFull"),
+								);
+								return;
+							}
+							if (
 								exists &&
 								!forget &&
 								(e instanceof TypeError ||

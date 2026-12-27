@@ -73,3 +73,7 @@ The local offline drill closes the Chromium process after saving an encrypted sa
 ### Full device during entry
 
 When an encrypted write fails with a storage quota error, the open entry stays on screen. Free space outside Factory, keep site data intact and retry the form. The warning applies only to a failed local save. If the entry is already pending, sync it instead of entering it again. In the synthetic browser drill the first write fails before commit and the retry must leave exactly one pending sale after restart.
+
+### Full device during renewal
+
+A failed local renewal can follow a successful server write. Keep the encrypted copy, free space elsewhere and retry **Sync and renew** under the same account and branch. Do not enter the same expense again. The original operation IDs remain in the copy until the new local snapshot commits.
