@@ -9,11 +9,18 @@ type Env = {
 	REPLICA: Bucket;
 	FACTORY_SOURCE: string;
 	MAX_AGE_HOURS: string;
+	REPLICA_DAYS?: string;
 };
 
 export async function checkArchives(env: Env, now = Date.now()) {
 	const hours = Number(env.MAX_AGE_HOURS);
 	const source = env.FACTORY_SOURCE;
+	const days = env.REPLICA_DAYS === undefined ? 0 : Number(env.REPLICA_DAYS);
+	if (
+		env.REPLICA_DAYS !== undefined &&
+		(!Number.isInteger(days) || days < 1 || days > 31)
+	)
+		throw Error("invalid-policy");
 	if (
 		!Number.isInteger(hours) ||
 		hours < 1 ||
@@ -25,9 +32,18 @@ export async function checkArchives(env: Env, now = Date.now()) {
 	const cutoff = now - hours * 3600000;
 	const date = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 	const files = new Map<string, number>();
-	for (const bucket of [env.ARCHIVE, env.REPLICA]) {
+	const retained = new Map<string, { path: string; time: number }>();
+	const oldest = date(now - days * 86400000);
+	for (const [bucket, secondary] of [
+		[env.ARCHIVE, false],
+		[env.REPLICA, true],
+	] as const) {
 		// Include the UTC day that contains the oldest acceptable snapshot.
-		for (let day = now; date(day) >= date(cutoff); day -= 86400000) {
+		for (
+			let day = now;
+			date(day) >= date(cutoff) || (secondary && date(day) >= oldest);
+			day -= 86400000
+		) {
 			const prefix = `${source}/${date(day)}/`;
 			let cursor: string | undefined;
 			do {
@@ -36,11 +52,19 @@ export async function checkArchives(env: Env, now = Date.now()) {
 					const path = obj.key.endsWith(".nvfs.verified")
 						? obj.key.slice(0, -9)
 						: obj.key;
-					if (!path.endsWith(".nvfs")) continue;
-					files.set(
-						path,
-						Math.max(files.get(path) ?? 0, obj.uploaded.getTime()),
-					);
+					if (!path.startsWith(prefix) || !path.endsWith(".nvfs")) continue;
+					const time = obj.uploaded.getTime();
+					if (
+						secondary &&
+						day < now &&
+						date(day) >= oldest &&
+						time > (retained.get(prefix)?.time ?? 0)
+					) {
+						retained.set(prefix, { path, time });
+					}
+					// Historical replicas may legitimately outlive the primary.
+					if (date(day) < date(cutoff)) continue;
+					files.set(path, Math.max(files.get(path) ?? 0, time));
 				}
 				cursor = page.truncated ? page.cursor : undefined;
 			} while (cursor);
@@ -48,11 +72,11 @@ export async function checkArchives(env: Env, now = Date.now()) {
 	}
 	const [path] = [...files].sort((a, b) => b[1] - a[1])[0] ?? [];
 	if (!path) throw Error("missing-or-overdue");
-	async function inspect(bucket: Bucket, label: string) {
+	async function inspect(bucket: Bucket, label: string, path: string) {
 		const file = await bucket.head(path);
-		if (!file) throw Error(label + "-missing");
-		const proof = await bucket.get(path + ".verified");
-		if (!proof || proof.size > 2048) throw Error(label + "-unverified");
+		if (!file) throw Error(`${label}-missing`);
+		const proof = await bucket.get(`${path}.verified`);
+		if (!proof || proof.size > 2048) throw Error(`${label}-unverified`);
 		const marker = await proof.json<{
 			path: string;
 			created: string;
@@ -72,16 +96,20 @@ export async function checkArchives(env: Env, now = Date.now()) {
 			!Number.isFinite(end) ||
 			start > end ||
 			end > now ||
-			!path.startsWith(source + "/" + date(start) + "/")
+			!path.startsWith(`${source}/${date(start)}/`)
 		)
-			throw Error(label + "-invalid");
-		if (start < cutoff) throw Error("overdue");
+			throw Error(`${label}-invalid`);
+		if (label !== "retained" && start < cutoff) throw Error("overdue");
 		return { created: marker.created, bytes: file.size };
 	}
-	const primary = await inspect(env.ARCHIVE, "primary");
-	const replica = await inspect(env.REPLICA, "replica");
+	const primary = await inspect(env.ARCHIVE, "primary", path);
+	const replica = await inspect(env.REPLICA, "replica", path);
 	if (primary.created !== replica.created || primary.bytes !== replica.bytes)
 		throw Error("replica-mismatch");
+	if (retained.size !== days) throw Error("retention-gap");
+	for (const entry of retained.values()) {
+		if (entry.path !== path) await inspect(env.REPLICA, "retained", entry.path);
+	}
 	// The encrypted envelope adds a 12-byte IV and 16-byte authentication tag.
 	return { ...primary, nearLimit: primary.bytes - 28 >= maxBytes * 0.75 };
 }
@@ -100,12 +128,12 @@ export default {
 		} catch (e) {
 			const reason =
 				e instanceof Error &&
-				/^(invalid-policy|overdue|missing-or-overdue|(primary|replica)-(missing|unverified|invalid|mismatch))$/.test(
+				/^(invalid-policy|overdue|retention-gap|missing-or-overdue|(primary|replica|retained)-(missing|unverified|invalid|mismatch))$/.test(
 					e.message,
 				)
 					? e.message
 					: "check-failed";
-			throw Error("Factory backup alert " + reason);
+			throw Error(`Factory backup alert ${reason}`);
 		}
 	},
 };

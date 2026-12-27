@@ -10,7 +10,7 @@ export type Destination = {
 	write: (
 		name: string,
 		data: Uint8Array<ArrayBuffer>,
-	) => Promise<void | string>;
+	) => Promise<void> | Promise<string>;
 	read: (name: string) => Promise<Uint8Array<ArrayBuffer>>;
 };
 const columns = {

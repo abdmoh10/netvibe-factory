@@ -47,7 +47,7 @@ try {
 	assert(marker);
 	assert.equal(JSON.parse(await marker.text()).path, file.key);
 	const replica = await mf.getR2Bucket("REPLICA");
-	assert(await replica.get(file.key + ".verified"));
+	assert(await replica.get(`${file.key}.verified`));
 	const stored = await replica.get(file.key);
 	assert(stored);
 	const restored = await recoverServer(
@@ -69,6 +69,22 @@ try {
 	await assert.rejects(checkHeartbeat(watch), /Missing/);
 	await monitor.scheduled({} as ScheduledController, { ...env, HEARTBEATS });
 	await checkHeartbeat(watch);
+	const heartbeatKey = `${source}/monitor-ok`;
+	const beforeGap = await HEARTBEATS.head(heartbeatKey);
+	assert(beforeGap);
+	// A fresh pair must not mask missing historical recovery points.
+	await assert.rejects(
+		monitor.scheduled({} as ScheduledController, {
+			...env,
+			HEARTBEATS,
+			REPLICA_DAYS: "2",
+		}),
+		/retention-gap/,
+	);
+	assert.equal(
+		(await HEARTBEATS.head(heartbeatKey))?.version,
+		beforeGap.version,
+	);
 	await assert.rejects(
 		checkHeartbeat(watch, Date.now() + 16 * 60000),
 		/Overdue/,
@@ -87,7 +103,7 @@ try {
 		"Replacement of a verified replica detected without downloading it",
 	);
 	await replica.delete(file.key);
-	const stamp = () => HEARTBEATS.head(source + "/monitor-ok");
+	const stamp = () => HEARTBEATS.head(`${source}/monitor-ok`);
 	const previous = await stamp();
 	assert(previous);
 	await assert.rejects(

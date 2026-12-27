@@ -90,3 +90,11 @@ The API checks the owner and branch for uploads, downloads and full exports. Nor
 Use the updated client for backup and verification. The encrypted branch export requests the full journal. The encrypted server snapshot covers the same bytes through the journal table. The downloaded original and restored SQLite file are plaintext. Do not share either file on an unprotected device.
 
 This design is for small synthetic datasets. Every record is still replayed on the server. Base64 adds about a third to file size. Attachments count toward the 8 MiB full snapshot ceiling across all branches. The monitor logs a capacity warning at 6 MiB of plaintext (75% of this limit) without invalidating the successful check. Before larger imports or a pilot, add separate private storage with coordinated restore tests. No storage services were provisioned.
+
+### Check retained daily copies
+
+The monitor can check daily recovery points independently of primary retention. Leave REPLICA_DAYS unset until the secondary archive has accumulated the intended history. For daily schedules, set it to the approved number of completed UTC days from 1 through 31. The current partial day is excluded. Monitoring adds list requests for older replica prefixes and metadata and marker reads for up to one candidate per day.
+
+For each day the latest uploaded replica file or verification marker identifies the snapshot to check. A missing day raises retention-gap. Missing, replaced or inconsistent evidence fails the check even if an older snapshot exists that day. The monitor withholds its success heartbeat on failure. Investigate the archive and run an isolated authenticated restore before relying on it.
+
+This setting only audits evidence. It never expires files, locks storage, configures lifecycle rules or sends notifications. Independent access controls, retention enforcement and alert routing still require separate setup.
