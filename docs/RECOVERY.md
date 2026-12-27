@@ -85,7 +85,7 @@ The tool reports which copy it restored. If the primary is missing, damaged or h
 
 ### Detect a stopped monitor
 
-Optionally bind HEARTBEATS to a separate private status bucket. Only a successful check of both archives updates the source-specific monitor-ok object. It contains no records or keys. The independently built dist-worker/watchdog.js needs only read access to HEARTBEATS, the same FACTORY_SOURCE and MAX_CHECK_MINUTES (1 to 10080). Use a threshold longer than the intended monitoring interval plus expected delays. The watchdog fails on absent, future, unreadable or overdue storage timestamps. Schedule it separately and monitor its own execution externally. No live schedule or notification channel is enabled.
+Optionally bind HEARTBEATS to a separate private status bucket. Only a successful check of both archives updates the source-specific monitor-ok object. The watchdog reads only the two-byte success value `ok` and uses the storage upload time for freshness. Empty, oversized or incorrect values fail even when recently uploaded. Restrict writes to the monitor. The value itself does not authenticate the writer. The independently built dist-worker/watchdog.js needs only read access to HEARTBEATS, the same FACTORY_SOURCE and MAX_CHECK_MINUTES (1 to 10080). Use a threshold longer than the intended monitoring interval plus expected delays. The watchdog fails on absent, future, unreadable or overdue storage timestamps. Schedule it separately and monitor its own execution externally. No live schedule or notification channel is enabled.
 
 ### Historical report originals
 

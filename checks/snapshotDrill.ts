@@ -68,9 +68,14 @@ try {
 	const HEARTBEATS = await mf.getR2Bucket("HEARTBEATS");
 	const watch = { HEARTBEATS, FACTORY_SOURCE: source, MAX_CHECK_MINUTES: "15" };
 	await assert.rejects(checkHeartbeat(watch), /Missing/);
+	const heartbeatKey = `${source}/monitor-ok`;
+	for (const invalid of ["no", "failed", ""]) {
+		await HEARTBEATS.put(heartbeatKey, invalid);
+		await assert.rejects(checkHeartbeat(watch), /Invalid backup heartbeat/);
+	}
 	await monitor.scheduled({} as ScheduledController, { ...env, HEARTBEATS });
 	await checkHeartbeat(watch);
-	const heartbeatKey = `${source}/monitor-ok`;
+
 	const beforeGap = await HEARTBEATS.head(heartbeatKey);
 	assert(beforeGap);
 	// Read the primary twice through separate bindings. A single copy cannot prove redundancy.
