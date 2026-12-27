@@ -2,6 +2,8 @@
 
 Staging infrastructure partially provisioned. No production deployment.
 
+The bilingual owner CSV preview groups counts and known amounts by record type. The simulated owner workflow confirms two sales and blocks a duplicate upload. Next, check readability on an older phone with an Amharic spreadsheet.
+
 The backup watchdog checks the exact success value and upload time. The local storage drill covers empty, incorrect and oversized values followed by a successful monitor run. External alert delivery still needs verification.
 
 Backup monitoring now rejects duplicate object versions across the primary and replica. The isolated storage drill checks that two bindings to one bucket leave the previous success heartbeat unchanged. Independent retention and alert delivery still require staging verification.

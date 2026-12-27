@@ -30,6 +30,8 @@ The utility authenticates and decrypts the file, checks its schema and replays e
 
 The owner can decrypt a branch file locally and replay its journal without uploading the file or overwriting anything. A match compares ordered IDs, actors, timestamps and commands against the loaded journal. Refresh and finish syncing before comparing. The check covers neither unsynced devices nor independent server backups.
 
+Check the preview against the original spreadsheet. Each type has its own count and subtotal for known amounts. A blank amount is unknown and a zero is included. A group with no amounts shows no subtotal. Errors hide the summary and disable confirmation until the corrected file is selected. These historical figures do not change current stock or cash.
+
 CSV history preview accepts up to 100 rows and 65,536 input bytes. The server independently parses and validates the entire batch, checks branch ownership again at insertion and rejects stale journal positions. Each imported record is a normal archive event and survives encrypted export. A retry with duplicate references is rejected. Check history before trying again after a lost response.
 
 ## Server snapshots

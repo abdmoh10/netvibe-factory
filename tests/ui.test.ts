@@ -176,5 +176,38 @@ test("storekeeper retries a delivery, owner makes bread and sells packs", async 
 	await click("Save");
 	await click("Add past record");
 	assert.match(document.body.textContent, /March production summary/);
+	await click("Cancel");
+	await pause();
+	const input = document.querySelector('input[accept=".csv,text/csv"]');
+	assert(input);
+	const csv =
+		"date,type,reference,details,etb\n2024-03-01,sale,Old1,Old shop,12.50\n2024-03-02,sale,Old2,Other shop,";
+	Object.defineProperty(input, "files", {
+		value: [new File([csv], "records.csv")],
+	});
+	const selectCsv = async () => {
+		input.dispatchEvent(new window.Event("change", { bubbles: true }));
+		await pause();
+	};
+	await selectCsv();
+	assert.match(document.body.textContent, /Known total 12.50 ETB/);
+	assert.match(document.body.textContent, /Amount unknown 1/);
+	await click("Confirm import");
+	for (
+		let i = 0;
+		i < 100 && !document.body.textContent.includes("Records saved");
+		i++
+	)
+		await pause();
+	assert.match(document.body.textContent, /Records saved · 2/);
+	await pause();
+	await selectCsv();
+	assert.match(document.body.textContent, /Fix all errors/);
+	assert.equal(
+		Array.from(document.querySelectorAll("button")).find(
+			(b) => b.textContent === "Confirm import",
+		)?.disabled,
+		true,
+	);
 	dom.window.close();
 });

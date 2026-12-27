@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { backup, recover } from "../src/backup";
 import type { State } from "../src/domain";
-import { preview, template } from "../src/history";
+import { preview, summarizeHistory, template } from "../src/history";
 import { local } from "./local";
 
 const csv = [
@@ -66,4 +66,23 @@ test("import is owner scoped and atomic, replay safe, and included in recovery",
 		password,
 	);
 	assert.deepEqual((await recover(data, password)).state.events, v.events);
+});
+
+test("history preview separates types and distinguishes zero from missing amounts", () => {
+	const batch = preview(
+		[
+			csv,
+			"2024-03-03,sale,S2,Second,0.10",
+			"2024-03-04,sale,S3,Unknown,",
+			"2024-03-05,expense,E1,Free,0",
+		].join("\n"),
+		"2025-01-01",
+		[],
+	);
+	assert.deepEqual(batch.issues, []);
+	assert.deepEqual(summarizeHistory(batch.records), [
+		{ kind: "pastSale", count: 3, missing: 1, cents: 1015 },
+		{ kind: "pastReport", count: 1, missing: 1, cents: 0 },
+		{ kind: "pastExpense", count: 1, missing: 0, cents: 0 },
+	]);
 });

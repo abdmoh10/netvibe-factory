@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { Scope } from "./access";
 import { recover } from "./backup";
 import { historicalTypes, type State } from "./domain";
-import { preview, template, types } from "./history";
+import { preview, summarizeHistory, template, types } from "./history";
 import { request, type Session } from "./session";
 
 type Props = {
@@ -31,9 +31,10 @@ export function HistoryTools({
 	const [msg, say] = useState("");
 	const [busy, wait] = useState(false);
 	const [check, result] = useState("");
-	const { records, issues } = csv
-		? preview(csv, today, events)
-		: { records: [], issues: [] };
+	const { records, issues } = useMemo(
+		() => (csv ? preview(csv, today, events) : { records: [], issues: [] }),
+		[csv, today, events],
+	);
 	const path = `/api/${encodeURIComponent(site.tenant)}/${encodeURIComponent(site.branch)}`;
 	const errors: Record<string, string> = {
 		format: t(
@@ -139,13 +140,46 @@ export function HistoryTools({
 							{t("Review before saving", "ከማስቀመጥዎ በፊት ያረጋግጡ")} ·{" "}
 							{site.location ?? site.branch} · {records.length}
 						</p>
+						{issues.length ? (
+							<p role="status">
+								{t(
+									"Fix all errors and select the file again. Nothing has been imported.",
+									"ሁሉንም ስህተቶች ያርሙና ፋይሉን እንደገና ይምረጡ። ምንም መረጃ አልገባም።",
+								)}
+							</p>
+						) : (
+							<ul>
+								{summarizeHistory(records).map(
+									({ kind, count, missing, cents }) => (
+										<li key={kind}>
+											{w(kind)} · {count}
+											{missing < count && (
+												<>
+													{" "}
+													· {t("Known total", "የታወቀ ድምር")}{" "}
+													{(cents / 100).toFixed(2)} ETB
+												</>
+											)}
+											{missing > 0 && (
+												<>
+													{" "}
+													· {t("Amount unknown", "መጠኑ ያልታወቀ")} {missing}
+												</>
+											)}
+										</li>
+									),
+								)}
+							</ul>
+						)}
 						<div style={{ maxHeight: 300, overflow: "auto" }}>
 							{records.map((c) => (
 								<article key={JSON.stringify([c.kind, c.documentRef])}>
 									{c.recordDate} · {w(c.kind)} · {c.documentRef}
 									<br />
 									{c.details}{" "}
-									{c.cents !== undefined && `${(c.cents / 100).toFixed(2)} ETB`}
+									{c.cents === undefined
+										? t("Amount unknown", "መጠኑ ያልታወቀ")
+										: `${(c.cents / 100).toFixed(2)} ETB`}
 								</article>
 							))}
 						</div>
