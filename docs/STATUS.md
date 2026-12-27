@@ -2,6 +2,8 @@
 
 Staging infrastructure partially provisioned. No production deployment.
 
+Owners can renew expired pending invitations with a new ID for seven days. A synthetic boundary test covers stale links, repeated requests, active staff and other branches. The billing query now checks reviewer access when reading pending transfers, including when access changes during loading. Next, verify the bilingual staff flow on physical devices.
+
 CSV imports now check for an exact match after lost confirmation. Owners can repeat the read after reconnecting without sending a second import. This check is available while the preview stays open.
 
 The bilingual owner CSV preview groups counts and known amounts by record type. The simulated owner workflow confirms two sales and blocks a duplicate upload. Next, check readability on an older phone with an Amharic spreadsheet.

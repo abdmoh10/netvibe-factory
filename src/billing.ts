@@ -42,9 +42,9 @@ export async function billing(db: Store, uid: string, body: unknown) {
 			"SELECT * FROM offers WHERE active=1 ORDER BY months",
 		);
 		const transfers = await db.query(
-			`SELECT t.*,b.company FROM transfers t JOIN (${business}) b USING(tenant) WHERE t.owner=? OR (?=1 AND t.status='pending') ORDER BY submitted DESC`,
+			`SELECT t.*,b.company FROM transfers t JOIN (${business}) b USING(tenant) WHERE t.owner=? OR (EXISTS(${reviewer}) AND t.status='pending') ORDER BY submitted DESC`,
 			uid,
-			Number(admin),
+			uid,
 		);
 		return { admin, offers, transfers };
 	}

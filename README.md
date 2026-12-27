@@ -40,7 +40,7 @@ In **Record sale**, choose the batch, then select a pack or the base unit. Enter
 
 ### Register a practice factory
 
-Choose New owner, create a business and open Staff and branches. Invite newstaff@example.org to one branch, sign out and choose New staff to accept. Invitations appear in the app for seven days. They send no external messages. Remove a pending or accepted invitation to withdraw access. Reinvite to change roles. New branches inherit the industry and start with empty stock. The demo identities are local only.
+Choose New owner, create a business and open Staff and branches. Invite newstaff@example.org to one branch, sign out and choose New staff to accept. Invitations appear in the app for seven days. They send no external messages. Choose **Renew for 7 days** on an expired invitation to keep the same branch, email and role. The old invitation stops working. Remove a pending or accepted invitation to withdraw access. Reinvite to change roles. New branches inherit the industry and start with empty stock. The demo identities are local only.
 
 The production client includes Firebase account creation and verification. A verified session is required to accept an invitation. No real account or email is needed for tests. Apply local schema files in numerical order on a fresh test database.
 
