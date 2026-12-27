@@ -122,3 +122,5 @@ The tool authenticates the encrypted snapshot and checks its creation time befor
 The synthetic Worker drill changes a sample location between two backups and removes only the older simulated primary and its marker. It rejects the newer file for the historical request, restores the earlier location from the replica and checks that the source still has the newer location.
 
 Use a completed local download. The service recovery command checks the opened file type and size before allocating memory. It rejects incomplete reads and size changes. A missing or truncated single copy leaves no output database. Obtain another verified copy for that same recovery point.
+
+Mill credit balances are reconstructed from purchase, sale and settlement entries. Use a recovery build that understands settlement entries. A branch export contains only synced events from that branch. It cannot recover pending device work.

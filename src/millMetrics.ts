@@ -1,4 +1,4 @@
-import { businessDay, type State } from "./domain";
+import { batches, businessDay, type State } from "./domain";
 
 export function millReport(state: State, from: string, to: string) {
 	const lots = new Map(state.lots.map((l) => [l.lot, l.item]));
@@ -9,6 +9,13 @@ export function millReport(state: State, from: string, to: string) {
 	let received = 0,
 		purchases = 0,
 		used = 0;
+	const costs = new Map(batches(state.events).map((b) => [b.lot, b.cost]));
+	const sold = new Map<string, { qty: number; cents: number }>();
+	for (const { command: c } of state.events) {
+		if (c.action !== "sell") continue;
+		const prior = sold.get(c.lot) ?? { qty: 0, cents: 0 };
+		sold.set(c.lot, { qty: prior.qty + c.qty, cents: prior.cents + c.cents });
+	}
 	const runs = [];
 	for (const entry of state.events) {
 		const c = entry.command;
@@ -24,7 +31,18 @@ export function millReport(state: State, from: string, to: string) {
 			used += c.used;
 			products.flour.made += c.qty;
 			products.bran.made += bran;
+			const flourSales = sold.get(c.lot);
+			const branSales = sold.get(c.lot + "-B");
+			const cost = costs.get(c.lot);
+			const margin =
+				cost !== undefined &&
+				flourSales?.qty === c.qty &&
+				branSales?.qty === bran
+					? flourSales.cents + branSales.cents - cost
+					: null;
 			runs.push({
+				cost,
+				margin,
 				date,
 				lot: c.lot,
 				source: c.source,
@@ -49,4 +67,19 @@ export function millReport(state: State, from: string, to: string) {
 		gap: used - products.flour.made - products.bran.made,
 		runs: runs.reverse(),
 	};
+}
+
+// Keep expired and blocked stock separate. Never combine lots to fill a bag.
+export function millStock(lots: State["lots"], today: string) {
+	return ["wheat", "flour", "bran"].map((item) => {
+		const row = { item, available: 0, held: 0, blocked: 0, expired: 0 };
+		for (const lot of lots) {
+			if (lot.item !== item) continue;
+			if (lot.status === "rejected") row.blocked += lot.qty;
+			else if (lot.expiry <= today) row.expired += lot.qty;
+			else if (lot.status === "hold") row.held += lot.qty;
+			else row.available += lot.qty;
+		}
+		return row;
+	});
 }

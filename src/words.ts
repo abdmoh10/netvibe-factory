@@ -1,4 +1,6 @@
 export const words: Record<string, [string, string]> = {
+	overpaid: ["Paid amount exceeds the total.", "ክፍያው ከጠቅላላ ዋጋው ይበልጣል።"],
+	settle: ["Balance payment", "የቀሪ ሂሳብ ክፍያ"],
 	invalidReport: [
 		"Choose a PDF, JPG or PNG up to 64 KB.",
 		"እስከ 64 KB የሆነ PDF፣ JPG ወይም PNG ይምረጡ።",

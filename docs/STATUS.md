@@ -2,6 +2,8 @@
 
 Staging infrastructure partially provisioned. No production deployment.
 To conserve usage, start from the last verified commit and review changes relevant to the next task. Batch related edits and run the full required checks once per batch. Repeat only for changed code or a failed check.
+Mill owner pilot · Credit sales and wheat purchases, receipt history, stock by status, bag equivalents and completed batch material margin are included. Next, verify deployment compatibility and run a mill-specific customer pilot. No real customer records were used.
+
 Flour mill priority — owners can view wheat intake and cost, milling runs, extraction, weight differences and separate flour and bran sales by date. Next, verify the workflow with a mill owner on an older phone.
 
 The Worker validates sign-in and issuance times. The isolated staging drill checks every public shell file against the build digest. Next, verify live sign-in and installed clients after staging deployment is authorized.

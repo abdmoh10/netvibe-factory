@@ -122,13 +122,26 @@ export function MillReport({
 									"የተላኩ መዝገቦች ብቻ። ሽያጭ የቀድሞ ምርትን ሊያካትት ይችላል። ምርት ምርመራ የሚጠብቀውንም ያካትታል።",
 								)}
 							</small>
+							<p>
+								{t(
+									"Completed batches show all sales to date less wheat cost, before operating expenses.",
+									"ሙሉ በሙሉ ለተሸጡ ምርቶች እስከዛሬ ከተገኘው ሽያጭ የስንዴ ዋጋ ተቀንሷል። የሥራ ማስኬጃ ወጪ አልተቀነሰም።",
+								)}
+							</p>
 							{report.runs.map((r) => (
 								<article key={r.lot}>
 									<strong>
 										{date(r.date)} · {r.source} → {r.lot}
 									</strong>
 									<div>
-										{w("wheat")} · {weight(r.used)}
+										{w("wheat")} · {weight(r.used)} ·{" "}
+										{r.cost !== undefined && money(r.cost)}
+										{r.margin !== null && (
+											<div>
+												{t("Sales less wheat cost", "ሽያጭ ሲቀነስ የስንዴ ዋጋ")} ·{" "}
+												{money(r.margin)}
+											</div>
+										)}
 									</div>
 									<div>
 										{w("flour")} · {weight(r.flour)} ·{" "}

@@ -160,3 +160,12 @@ The local Worker drill verifies routed offline files and rejects signed test ide
 Open the mill branch as its owner. Select **Flour mill report** and choose today, the current Gregorian month or an inclusive date range. Switch between kilograms and metric quintals (100 kg). Entries remain in their original units. Flour extraction is total flour produced divided by total wheat milled. The weight difference is wheat used less flour and bran produced. Investigate differences before treating them as losses.
 
 Sales use the business date of the sale, even for earlier batches. Production includes held or subsequently blocked lots. Check stock and inspection status before dispatch. Pending, disputed and archived records are excluded. This report uses the current branch data without an extra download.
+
+### Mill owner workflow
+
+1. Receive wheat in kilograms, enter the supplier, lot, expiry and full purchase total. Enter **Paid now** only for credit. Blank means fully paid, zero means the full amount is outstanding. Credit entry is restricted to the mill owner. Staff transactions are fully paid.
+2. Inspect and release wheat. Record the quantity milled and both outputs in kilograms. Inspect flour and bran separately. The bran lot adds -B to the production code.
+3. Use **Add pack size** to define bags per product. The suggested sizes are editable. Each approved lot shows alternative whole bag counts and loose kilograms for each size. Do not add those alternatives together.
+4. Record a sale by weight or bags. Enter the full sale price and the amount actually received. Cash totals reflect receipts and payments. The mill report shows full sales and purchase values.
+5. Open **Customer and supplier balances** online. Search by name or lot, select the correct dated entry and record a payment already made with a unique branch receipt number. Search filters both totals. The app records payments without moving funds. Check payment history after any interruption. Reuse the original reference for the same receipt.
+6. When both outputs sell out, the report shows their total invoiced sales less allocated wheat cost. It includes credit sales and excludes wages, electricity, packaging, taxes and other operating expenses. It is not net profit.
