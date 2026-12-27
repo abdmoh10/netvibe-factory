@@ -142,6 +142,7 @@ The [packaged session drill](docs/OFFLINE.md#packaged-session-drill) exercises t
 The [desktop restart drill](docs/OFFLINE.md#desktop-process-restart-drill) tests a local Electron profile with synthetic sign-in, encrypted offline work and reconnect sync.
 
 If you leave during offline unlock, enter your password again when you return. Pending entries stay on the device.
+If offline access expires while saving, sync and renew online. Check the synced records before entering the transaction again.
 
 Offline setup checks cached app files locally and re-downloads only missing or damaged files from the same build. Keep site data intact if repair fails.
 

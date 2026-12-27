@@ -131,13 +131,15 @@ async function write(
 	await db.transaction("rw", db.slot, async () => {
 		const old = await db.slot.get(id);
 		if (old?.rev !== expected) throw Error("deviceChanged");
+		// Encryption and waiting for another tab can outlast the shift.
+		checkTime(data);
 		await db.slot.put({ rev, salt, iv, cipher, ownerTag, scopeTag }, id);
 	});
 	return rev;
 }
 function checkTime(data: Data) {
-	if (Date.now() < data.created || Date.now() >= data.expires)
-		throw Error("expiredDevice");
+	const now = Date.now();
+	if (now < data.created || now >= data.expires) throw Error("expiredDevice");
 }
 export async function enroll(user: Session, site: Scope, password: string) {
 	const salt = crypto.getRandomValues(new Uint8Array(16));
@@ -168,6 +170,7 @@ export async function localShift(password: string) {
 	async function read() {
 		checkTime(data);
 		if ((await db.slot.get(id))?.rev !== rev) throw Error("deviceChanged");
+		checkTime(data);
 		return { ...data.sheet, today: day(new Date()) };
 	}
 	return {

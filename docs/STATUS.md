@@ -2,6 +2,8 @@
 
 Staging infrastructure partially provisioned. No production deployment.
 
+Offline reads now recheck shift time after storage access. Writes recheck it inside the transaction after encryption. The synthetic expiry test verifies that a late expense is rejected and the two earlier entries survive reopening.
+
 Offline access now cancels an unfinished unlock and clears the password when the page is hidden. The browser drill checks that private stock stays hidden and a fresh unlock recovers the pending sale.
 
 Offline readiness now detects damaged cached files and unconfirmed repair writes. This checks public app files only. It does not change encrypted branch records. The persistent WebKit test timed out once waiting for unlock during concurrent checks and passed on a separate rerun. The cause remains unconfirmed.
