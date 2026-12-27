@@ -22,7 +22,7 @@ function setup() {
 			};
 		},
 		async head() {
-			return { size: marker.bytes };
+			return { size: marker.bytes, version: "primary" };
 		},
 		async get() {
 			return { size: 250, json: async () => marker };
@@ -32,7 +32,10 @@ function setup() {
 		marker,
 		env: {
 			ARCHIVE: bucket,
-			REPLICA: bucket,
+			REPLICA: {
+				...bucket,
+				head: async () => ({ size: marker.bytes, version: "secondary" }),
+			} as unknown as R2Bucket,
 			FACTORY_SOURCE: source,
 			MAX_AGE_HOURS: "1",
 		},
@@ -106,7 +109,7 @@ test("retention checks completed UTC days independently of primary expiry", asyn
 		verified: "2026-12-25T10:00:02Z",
 	};
 	const replica = {
-		...archive,
+		...env.REPLICA,
 		list: async (opts?: R2ListOptions) =>
 			opts?.prefix === `${source}/2026-12-25/` && available
 				? {
@@ -155,4 +158,12 @@ test("an impossible snapshot size cannot refresh the successful check heartbeat"
 	marker.bytes = maximum;
 	await run();
 	assert.equal(writes, 1);
+});
+
+test("separate bindings to the same object fail even with legacy markers", async () => {
+	const { env } = setup();
+	await assert.rejects(
+		checkArchives({ ...env, REPLICA: { ...env.ARCHIVE } }, now),
+		/replica-duplicate/,
+	);
 });

@@ -73,6 +73,20 @@ try {
 	const heartbeatKey = `${source}/monitor-ok`;
 	const beforeGap = await HEARTBEATS.head(heartbeatKey);
 	assert(beforeGap);
+	// Read the primary twice through separate bindings. A single copy cannot prove redundancy.
+	const alias = await mf.getR2Bucket("ARCHIVE");
+	await assert.rejects(
+		monitor.scheduled({} as ScheduledController, {
+			...env,
+			REPLICA: alias,
+			HEARTBEATS,
+		}),
+		{ message: "Factory backup alert replica-duplicate" },
+	);
+	assert.equal(
+		(await HEARTBEATS.head(heartbeatKey))?.version,
+		beforeGap.version,
+	);
 	// A fresh pair must not mask missing historical recovery points.
 	await assert.rejects(
 		monitor.scheduled({} as ScheduledController, {

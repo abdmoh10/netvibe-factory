@@ -124,7 +124,7 @@ After deployment check that the root, service worker and manifest return 200 wit
 
 The full-service snapshot drill now restores the encrypted secondary copy. See [secondary archive recovery](docs/RECOVERY.md#optional-secondary-archive) for verification, limits and failure handling. Manual branch exports remain separate.
 
-The build includes a [read-only backup monitor](docs/RECOVERY.md#read-only-backup-monitor). The local snapshot drill checks freshness, same-size object replacement and loss of the secondary archive after recovery. It rejects encrypted archive sizes outside the recovery tool’s limits before recording success. No notification is sent.
+The build includes a [read-only backup monitor](docs/RECOVERY.md#read-only-backup-monitor). The local snapshot drill checks freshness, same-size object replacement and loss of the secondary archive after recovery. It rejects encrypted archive sizes outside the recovery tool’s limits before recording success. It also rejects a single stored object presented as both copies. No notification is sent.
 The optional REPLICA_DAYS check detects missing days in secondary backup history. See [retention checks](docs/RECOVERY.md#check-retained-daily-copies).
 
 The [recovery guide](docs/RECOVERY.md#recovering-with-a-damaged-primary) covers optional second-copy recovery and a separate check for missed backup monitoring. Both are tested locally with synthetic data.

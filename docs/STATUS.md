@@ -2,6 +2,8 @@
 
 Staging infrastructure partially provisioned. No production deployment.
 
+Backup monitoring now rejects duplicate object versions across the primary and replica. The isolated storage drill checks that two bindings to one bucket leave the previous success heartbeat unchanged. Independent retention and alert delivery still require staging verification.
+
 The service backup monitor, download reader and decryptor share the same size limits. Synthetic checks cover empty payloads, oversize files and the maximum allowed size. Next, verify alert routing and retention in an authorized isolated environment. External notifications remain unconfigured.
 
 Offline reads now recheck shift time after storage access. Writes recheck it inside the transaction after encryption. The synthetic expiry test verifies that a late expense is rejected and the two earlier entries survive reopening.

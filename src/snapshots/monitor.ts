@@ -75,7 +75,8 @@ export async function checkArchives(env: Env, now = Date.now()) {
 	async function inspect(bucket: Bucket, label: string, path: string) {
 		const file = await bucket.head(path);
 		if (!file) throw Error(`${label}-missing`);
-		if (!validArchiveSize(file.size)) throw Error(`${label}-invalid`);
+		if (!file.version || !validArchiveSize(file.size))
+			throw Error(`${label}-invalid`);
 		const proof = await bucket.get(`${path}.verified`);
 		if (!proof || proof.size > 2048) throw Error(`${label}-unverified`);
 		const marker = await proof.json<{
@@ -100,10 +101,12 @@ export async function checkArchives(env: Env, now = Date.now()) {
 		)
 			throw Error(`${label}-invalid`);
 		if (label !== "retained" && start < cutoff) throw Error("overdue");
-		return { created: marker.created, bytes: file.size };
+		return { created: marker.created, bytes: file.size, version: file.version };
 	}
 	const primary = await inspect(env.ARCHIVE, "primary", path);
 	const replica = await inspect(env.REPLICA, "replica", path);
+	// Separate bindings can still point to one bucket and the same object.
+	if (primary.version === replica.version) throw Error("replica-duplicate");
 	if (primary.created !== replica.created || primary.bytes !== replica.bytes)
 		throw Error("replica-mismatch");
 	if (retained.size !== days) throw Error("retention-gap");
@@ -112,7 +115,8 @@ export async function checkArchives(env: Env, now = Date.now()) {
 	}
 	// The encrypted envelope adds a 12-byte IV and 16-byte authentication tag.
 	return {
-		...primary,
+		created: primary.created,
+		bytes: primary.bytes,
 		nearLimit: primary.bytes - envelopeBytes >= maxBytes * 0.75,
 	};
 }
@@ -131,7 +135,7 @@ export default {
 		} catch (e) {
 			const reason =
 				e instanceof Error &&
-				/^(invalid-policy|overdue|retention-gap|missing-or-overdue|(primary|replica|retained)-(missing|unverified|invalid|mismatch))$/.test(
+				/^(replica-duplicate|invalid-policy|overdue|retention-gap|missing-or-overdue|(primary|replica|retained)-(missing|unverified|invalid|mismatch))$/.test(
 					e.message,
 				)
 					? e.message
