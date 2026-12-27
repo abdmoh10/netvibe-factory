@@ -2,6 +2,8 @@
 
 Staging infrastructure partially provisioned. No production deployment.
 To conserve usage, start from the last verified commit and review changes relevant to the next task. Batch related edits and run the full required checks once per batch. Repeat only for changed code or a failed check.
+The Worker validates sign-in and issuance times. The isolated staging drill checks every public shell file against the build digest. Next, verify live sign-in and installed clients after staging deployment is authorized.
+
 
 Interrupted payment reviews now offer a read-only status check in English and Amharic. The synthetic UI test loses the approval response and verifies a single submission. The selected ID stays in memory only. Real billing policy and device checks remain pending.
 

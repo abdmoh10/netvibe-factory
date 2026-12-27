@@ -1,4 +1,5 @@
 // Local-only keys, database and identity provider. No external requests.
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
@@ -34,17 +35,23 @@ const mf = new Miniflare({
 		return LocalResponse.json({ keys });
 	},
 });
-const token = async (uid: string, verified = true, audience = project) =>
+const token = async (
+	uid: string,
+	verified = true,
+	audience = project,
+	issued = Math.floor(Date.now() / 1000),
+	signedIn: unknown = issued,
+) =>
 	new SignJWT({
 		email_verified: verified,
 		email: `${uid}@example.org`,
-		auth_time: Math.floor(Date.now() / 1000),
+		auth_time: signedIn,
 	})
 		.setProtectedHeader({ alg: "RS256", kid })
 		.setIssuer(`https://securetoken.google.com/${project}`)
 		.setAudience(audience)
 		.setSubject(uid)
-		.setIssuedAt()
+		.setIssuedAt(issued)
 		.setExpirationTime("5m")
 		.sign(privateKey);
 const request = async (auth: string, body?: unknown) =>
@@ -70,6 +77,41 @@ try {
 		assert.equal(response.status, status, path);
 		await response.text();
 	}
+	const worker = readFileSync("dist/sw.js", "utf8");
+	const served = await mf.dispatchFetch("https://factory.invalid/sw.js", {
+		redirect: "manual",
+	});
+	assert.equal(await served.text(), worker);
+	const header = worker.split("\n", 1)[0];
+	const digests: Record<string, string> = JSON.parse(
+		header.slice(header.indexOf("digests=") + 8, -1),
+	);
+	for (const required of [
+		"/",
+		"/factory.webmanifest",
+		"/factory-180.png",
+		"/factory-192.png",
+		"/factory-512.png",
+	])
+		assert(Object.hasOwn(digests, required));
+	assert(
+		Object.keys(digests).some((path) => path.startsWith("/assets/Offline-")),
+	);
+	for (const [path, digest] of Object.entries(digests)) {
+		assert(path === "/" || /^\/(factory[-.]|assets\/)/.test(path));
+		const asset = await mf.dispatchFetch("https://factory.invalid" + path, {
+			redirect: "manual",
+		});
+		assert.equal(asset.status, 200, path);
+		assert.equal(
+			createHash("sha256")
+				.update(new Uint8Array(await asset.arrayBuffer()))
+				.digest("base64"),
+			digest,
+			path,
+		);
+	}
+	console.log("Verified routed shell files", Object.keys(digests).length);
 	const db = await mf.getD1Database("DB");
 	const source = new DatabaseSync(":memory:");
 	migrate(source);
@@ -85,13 +127,18 @@ try {
 			"INSERT INTO workplaces VALUES ('demo','main','Sample','North','owner','mill')",
 		)
 		.run();
+	const now = Math.floor(Date.now() / 1000);
 	for (const bad of [
 		"owner",
 		await token("owner", false),
+		await token("owner", true, project, now + 600),
+		await token("owner", true, project, now, now + 600),
+		await token("owner", true, project, now, "invalid"),
+		await token("owner", true, project, now, 0),
 		await token("owner", true, "unrelated"),
 	])
 		assert.equal((await request(bad)).status, 401);
-	const owner = await token("owner");
+	const owner = await token("owner", true, project, now, now - 86400);
 	const entry = {
 		id: crypto.randomUUID(),
 		command: { action: "expense", note: "Synthetic transport", cents: 350 },

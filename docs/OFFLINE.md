@@ -134,3 +134,7 @@ Install the Playwright WebKit browser matching the locked test dependency on a s
 The first drill keeps one browser context. The second (`--webkit-profile`) restarts WebKit with the same disk profile after enrollment and again after a sale. The local server continues serving public assets but drops API connections. Unlock must recover one pending sale and six remaining pieces. This isolates encrypted record persistence from offline startup.
 
 Neither drill simulates an OS restart. A separate Linux persistent-profile probe could open a cache but did not return a test entry after writing it. This limitation remains unresolved. Chromium independently tests process restart and cache upgrades. For iOS, still test actual Safari installation, Home Screen launch, storage pressure, full shutdown, airplane mode and reconnect on a physical device.
+
+### Staging asset verification
+
+After building, run `npm run test:worker`. The local staging router must serve the generated service worker and every listed public file without redirects or changed bytes. This covers installation icons and the lazy offline entry. Physical installation, full shutdown and reconnect checks remain separate.
