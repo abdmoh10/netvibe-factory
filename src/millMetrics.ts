@@ -16,13 +16,51 @@ export function millReport(state: State, from: string, to: string) {
 		const prior = sold.get(c.lot) ?? { qty: 0, cents: 0 };
 		sold.set(c.lot, { qty: prior.qty + c.qty, cents: prior.cents + c.cents });
 	}
+	// Both outputs share a cost pool. Round cumulative allocations to avoid losing cents on split sales.
+	type Pool = { cost: number; output: number; sold: number };
+	const pools = new Map<string, Pool>();
+	const expenses = new Map<string, number>();
+	let wheatCost = 0,
+		operating = 0;
+	const allocated = (pool: Pool) =>
+		Number(
+			(BigInt(pool.cost) * BigInt(pool.sold) +
+				BigInt(Math.floor(pool.output / 2))) /
+				BigInt(pool.output),
+		);
 	const runs = [];
 	for (const entry of state.events) {
 		const c = entry.command;
-		if (c.action !== "receive" && c.action !== "make" && c.action !== "sell")
+		if (c.action === "make") {
+			const pool = {
+				cost: costs.get(c.lot)!,
+				output: c.qty + (c.bran ?? 0),
+				sold: 0,
+			};
+			pools.set(c.lot, pool);
+			pools.set(c.lot + "-B", pool);
+		}
+		if (
+			c.action !== "receive" &&
+			c.action !== "make" &&
+			c.action !== "sell" &&
+			c.action !== "expense"
+		)
 			continue;
 		const date = businessDay(entry);
+		if (c.action === "sell") {
+			const pool = pools.get(c.lot);
+			if (!pool) throw Error("stock");
+			const before = allocated(pool);
+			pool.sold += c.qty;
+			if (date >= from && date <= to) wheatCost += allocated(pool) - before;
+		}
 		if (date < from || date > to) continue;
+		if (c.action === "expense") {
+			operating += c.cents;
+			expenses.set(c.note, (expenses.get(c.note) ?? 0) + c.cents);
+			continue;
+		}
 		if (c.action === "receive") {
 			received += c.qty;
 			purchases += c.cents;
@@ -59,7 +97,13 @@ export function millReport(state: State, from: string, to: string) {
 			}
 		}
 	}
+	const revenue = products.flour.revenue + products.bran.revenue;
 	return {
+		revenue,
+		wheatCost,
+		operating,
+		expenses: Array.from(expenses),
+		estimated: revenue - wheatCost - operating,
 		received,
 		purchases,
 		used,

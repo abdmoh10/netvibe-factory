@@ -169,3 +169,9 @@ Sales use the business date of the sale, even for earlier batches. Production in
 4. Record a sale by weight or bags. Enter the full sale price and the amount actually received. Cash totals reflect receipts and payments. The mill report shows full sales and purchase values.
 5. Open **Customer and supplier balances** online. Search by name or lot, select the correct dated entry and record a payment already made with a unique branch receipt number. Search filters both totals. The app records payments without moving funds. Check payment history after any interruption. Reuse the original reference for the same receipt.
 6. When both outputs sell out, the report shows their total invoiced sales less allocated wheat cost. It includes credit sales and excludes wages, electricity, packaging, taxes and other operating expenses. It is not net profit.
+
+### Estimated mill operating result
+
+The selected period includes flour and bran invoices on their sale dates, including sales on credit. Each milling run spreads its wheat cost evenly per kilogram of combined output. Only the portion sold counts toward this period's cost. The difference between cumulative allocations before and after a sale preserves the last cent. Enter operating expenses such as wages and electricity separately using **Add expense**. Use consistent notes to group expenses. Do not enter wheat purchases twice.
+
+Collections and supplier payments change cash and balances without counting as new sales or expenses. This management estimate excludes unrecorded costs and inventory write-offs. Confirm the weight-based split with the mill before using it for accounting.

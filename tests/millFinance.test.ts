@@ -84,6 +84,8 @@ test("mill supplier and customer credit, settlement, margin and encrypted recove
 	const customer = run(sale);
 	const report = () => millReport(state, "2026-12-27", "2026-12-27");
 	assert.equal(report().runs[0].margin, null);
+	assert.equal(report().wheatCost, 39474);
+	assert.equal(report().estimated, 20526);
 	run({
 		action: "sell",
 		lot: "F-B",
@@ -122,6 +124,16 @@ test("mill supplier and customer credit, settlement, margin and encrypted recove
 	);
 	assert.equal(summary(state, "2026-12-28").net, 60000);
 	assert.equal(summary(state).net, 43000);
+	assert.equal(report().wheatCost, 50000);
+	run(
+		{ action: "expense", note: "Power", cents: 1250 },
+		"2026-12-28T09:00:00Z",
+	);
+	run({ action: "expense", note: "Power", cents: 750 }, "2026-12-28T10:00:00Z");
+	const next = millReport(state, "2026-12-28", "2026-12-28");
+	assert.equal(next.estimated, -2000);
+	assert.deepEqual(next.expenses, [["Power", 2000]]);
+	assert.equal(millReport(state, "2026-12-27", "2026-12-28").estimated, 16000);
 	const pass = "synthetic passphrase";
 	const restored = (await recover(await backup(site, state.events, pass), pass))
 		.state;

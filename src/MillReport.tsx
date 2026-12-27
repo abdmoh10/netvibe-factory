@@ -90,6 +90,37 @@ export function MillReport({
 							<p>
 								{date(start)} – {date(end)}
 							</p>
+							<article>
+								<strong>
+									{t("Estimated operating result", "ግምታዊ የሥራ ውጤት")} ·{" "}
+									{money(report.estimated)}
+								</strong>
+								<div>
+									{t("Sales including credit", "ብድርን ጨምሮ ሽያጭ")} ·{" "}
+									{money(report.revenue)}
+								</div>
+								<div>
+									{t("Wheat cost of goods sold", "ለተሸጠው ምርት የስንዴ ወጪ")} ·{" "}
+									{money(report.wheatCost)}
+								</div>
+								<details>
+									<summary>
+										{t("Recorded expenses", "የተመዘገቡ ወጪዎች")} ·{" "}
+										{money(report.operating)}
+									</summary>
+									{report.expenses.map(([note, amount]) => (
+										<div key={note}>
+											{note} · {money(amount)}
+										</div>
+									))}
+								</details>
+								<small>
+									{t(
+										"Wheat cost is shared by flour and bran weight. Enter wages, power and other costs under Add expense. Unrecorded costs are excluded.",
+										"የስንዴ ወጪ በዱቄትና በፉርሽካ ክብደት ይከፋፈላል። ደመወዝ፣ መብራትና ሌሎች ወጪዎችን ይመዝግቡ። ያልተመዘገበ ወጪ አይካተትም።",
+									)}
+								</small>
+							</article>
 							<strong>
 								{t("Flour extraction", "የዱቄት ምርት መጠን")} ·{" "}
 								{yieldText(report.products.flour.made, report.used)}
