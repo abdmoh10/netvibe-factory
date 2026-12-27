@@ -2,6 +2,8 @@
 
 Staging infrastructure partially provisioned. No production deployment.
 
+The service backup monitor, download reader and decryptor share the same size limits. Synthetic checks cover empty payloads, oversize files and the maximum allowed size. Next, verify alert routing and retention in an authorized isolated environment. External notifications remain unconfigured.
+
 Offline reads now recheck shift time after storage access. Writes recheck it inside the transaction after encryption. The synthetic expiry test verifies that a late expense is rejected and the two earlier entries survive reopening.
 
 Offline access now cancels an unfinished unlock and clears the password when the page is hidden. The browser drill checks that private stock stays hidden and a fresh unlock recovers the pending sale.

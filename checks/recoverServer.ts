@@ -7,13 +7,13 @@ import {
 } from "node:fs";
 import { recoverCopies, recoverServer } from "./serverRecovery";
 
-import { maxBytes } from "../src/snapshots/format";
+import { validArchiveSize } from "../src/snapshots/format";
 
 function loadArchive(path: string) {
 	const fd = openSync(path, "r");
 	try {
 		const info = fstatSync(fd);
-		if (!info.isFile() || info.size <= 28 || info.size > maxBytes + 28)
+		if (!info.isFile() || !validArchiveSize(info.size))
 			throw Error("Invalid snapshot length or file type");
 		const bytes = new Uint8Array(info.size);
 		let offset = 0;

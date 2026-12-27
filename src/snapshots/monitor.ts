@@ -1,4 +1,4 @@
-import { maxBytes } from "./format";
+import { envelopeBytes, maxBytes, validArchiveSize } from "./format";
 import { heartbeatPath } from "./watchdog";
 
 // Read-only monitor. No encryption key, database or network notification required.
@@ -75,6 +75,7 @@ export async function checkArchives(env: Env, now = Date.now()) {
 	async function inspect(bucket: Bucket, label: string, path: string) {
 		const file = await bucket.head(path);
 		if (!file) throw Error(`${label}-missing`);
+		if (!validArchiveSize(file.size)) throw Error(`${label}-invalid`);
 		const proof = await bucket.get(`${path}.verified`);
 		if (!proof || proof.size > 2048) throw Error(`${label}-unverified`);
 		const marker = await proof.json<{
@@ -91,7 +92,6 @@ export async function checkArchives(env: Env, now = Date.now()) {
 			marker.bytes !== file.size ||
 			(marker.objectVersion !== undefined &&
 				marker.objectVersion !== file.version) ||
-			file.size <= 0 ||
 			!Number.isFinite(start) ||
 			!Number.isFinite(end) ||
 			start > end ||
@@ -111,7 +111,10 @@ export async function checkArchives(env: Env, now = Date.now()) {
 		if (entry.path !== path) await inspect(env.REPLICA, "retained", entry.path);
 	}
 	// The encrypted envelope adds a 12-byte IV and 16-byte authentication tag.
-	return { ...primary, nearLimit: primary.bytes - 28 >= maxBytes * 0.75 };
+	return {
+		...primary,
+		nearLimit: primary.bytes - envelopeBytes >= maxBytes * 0.75,
+	};
 }
 export default {
 	async scheduled(_event: ScheduledController, env: Env) {

@@ -17,6 +17,14 @@ export type Snapshot = {
 	rows: Record<(typeof tables)[number], Row[]>;
 };
 export const maxBytes = 8 * 1024 * 1024;
+export const envelopeBytes = 12 + 16; // IV and authentication tag
+export function validArchiveSize(bytes: number) {
+	return (
+		Number.isSafeInteger(bytes) &&
+		bytes > envelopeBytes &&
+		bytes <= maxBytes + envelopeBytes
+	);
+}
 const prefix = new TextEncoder().encode("NetVibeFactory/server/v1");
 export async function loadKey(secret: string) {
 	if (!/^[0-9a-f]{64}$/i.test(secret))
@@ -48,8 +56,7 @@ export async function openSnapshot(
 	key: CryptoKey,
 	source: string,
 ) {
-	if (file.length > maxBytes + 28 || file.length < 28)
-		throw Error("Invalid snapshot length");
+	if (!validArchiveSize(file.length)) throw Error("Invalid snapshot length");
 	const decrypted = await crypto.subtle.decrypt(
 		{ name: "AES-GCM", iv: file.slice(0, 12), additionalData: prefix },
 		key,

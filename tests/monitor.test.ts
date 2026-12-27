@@ -131,3 +131,28 @@ test("retention checks completed UTC days independently of primary expiry", asyn
 			/invalid-policy/,
 		);
 });
+
+test("an impossible snapshot size cannot refresh the successful check heartbeat", async (t) => {
+	t.mock.method(Date, "now", () => now);
+	const { env, marker } = setup();
+	let writes = 0;
+	const HEARTBEATS = {
+		put: async () => {
+			writes++;
+			return {};
+		},
+	} as unknown as Pick<R2Bucket, "put">;
+	const run = () =>
+		monitor.scheduled({} as ScheduledController, { ...env, HEARTBEATS });
+	const maximum = 8 * 1024 * 1024 + 28;
+	for (const bytes of [1, 28, maximum + 1]) {
+		marker.bytes = bytes;
+		await assert.rejects(run(), {
+			message: "Factory backup alert primary-invalid",
+		});
+	}
+	assert.equal(writes, 0);
+	marker.bytes = maximum;
+	await run();
+	assert.equal(writes, 1);
+});
