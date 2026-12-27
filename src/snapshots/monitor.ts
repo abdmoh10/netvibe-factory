@@ -25,22 +25,26 @@ export async function checkArchives(env: Env, now = Date.now()) {
 	const cutoff = now - hours * 3600000;
 	const date = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 	const files = new Map<string, number>();
-	// Include the UTC day that contains the oldest acceptable snapshot.
-	for (let day = now; date(day) >= date(cutoff); day -= 86400000) {
-		const prefix = `${source}/${date(day)}/`;
-		let cursor: string | undefined;
-		do {
-			const page: R2Objects = await env.ARCHIVE.list({ prefix, cursor });
-			for (const obj of page.objects) {
-				if (obj.key.endsWith(".nvfs"))
-					files.set(obj.key, obj.uploaded.getTime());
-				else if (obj.key.endsWith(".nvfs.verified")) {
-					const path = obj.key.slice(0, -9);
-					if (!files.has(path)) files.set(path, obj.uploaded.getTime());
+	for (const bucket of [env.ARCHIVE, env.REPLICA]) {
+		// Include the UTC day that contains the oldest acceptable snapshot.
+		for (let day = now; date(day) >= date(cutoff); day -= 86400000) {
+			const prefix = `${source}/${date(day)}/`;
+			let cursor: string | undefined;
+			do {
+				const page: R2Objects = await bucket.list({ prefix, cursor });
+				for (const obj of page.objects) {
+					const path = obj.key.endsWith(".nvfs.verified")
+						? obj.key.slice(0, -9)
+						: obj.key;
+					if (!path.endsWith(".nvfs")) continue;
+					files.set(
+						path,
+						Math.max(files.get(path) ?? 0, obj.uploaded.getTime()),
+					);
 				}
-			}
-			cursor = page.truncated ? page.cursor : undefined;
-		} while (cursor);
+				cursor = page.truncated ? page.cursor : undefined;
+			} while (cursor);
+		}
 	}
 	const [path] = [...files].sort((a, b) => b[1] - a[1])[0] ?? [];
 	if (!path) throw Error("missing-or-overdue");

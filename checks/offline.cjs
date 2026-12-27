@@ -68,15 +68,21 @@ const server = http.createServer((req, res) => {
 async function run() {
 	await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 	const url = `http://127.0.0.1:${server.address().port}/`;
-	const browser = await chromium.launch({
-		executablePath: process.env.CHROME_BIN,
-		headless: true,
-		args: process.env.CHROME_ARGS ? JSON.parse(process.env.CHROME_ARGS) : [],
-	});
-	try {
-		const context = await browser.newContext({
+	const { mkdtempSync, rmSync } = require("node:fs");
+	const profile = mkdtempSync(
+		require("node:path").join(require("node:os").tmpdir(), "factory-drill-"),
+	);
+	const launch = (offline) =>
+		chromium.launchPersistentContext(profile, {
+			offline,
 			viewport: { width: 320, height: 640 },
+			executablePath: process.env.CHROME_BIN,
+			headless: true,
+			args: process.env.CHROME_ARGS ? JSON.parse(process.env.CHROME_ARGS) : [],
 		});
+	let context;
+	try {
+		context = await launch(false);
 		const page = await context.newPage();
 		await page.goto(url);
 		await page.waitForFunction(
@@ -140,7 +146,7 @@ async function run() {
 		await context.setOffline(true);
 		server.close();
 		server.closeAllConnections();
-		const second = await context.newPage();
+		let second = await context.newPage();
 		second.setDefaultTimeout(7000);
 		const response = await second.goto(url);
 		assert(response.fromServiceWorker());
@@ -182,7 +188,12 @@ async function run() {
 		await fill("cents", "50");
 		await click("Save");
 		await second.getByText(/Pending sync · 1/).waitFor();
-		await second.reload();
+		await context.close();
+		context = await launch(true);
+		second = await context.newPage();
+		second.setDefaultTimeout(7000);
+		assert((await second.goto(url)).fromServiceWorker());
+		await second.getByText(/Reconnect to sign in/).waitFor();
 		assert.equal(await second.getByText(/Private-rolls/).count(), 0);
 		await openCopy();
 		await second
@@ -243,7 +254,8 @@ async function run() {
 		);
 		console.log("Offline reopen, language, API isolation and reconnect passed");
 	} finally {
-		await browser.close();
+		await context?.close();
+		rmSync(profile, { recursive: true, force: true });
 	}
 }
 run().finally(() => {

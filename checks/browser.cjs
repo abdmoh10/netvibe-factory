@@ -221,8 +221,22 @@ const { chromium: engine } = require("playwright-core");
 				await details("Offline access");
 				await input("deviceSecret", password);
 				await input("deviceRepeat", password);
+				await p.evaluate(() => {
+					navigator.storage.persisted = async () => false;
+				});
 				await click("Prepare this device");
 				await p.getByText(/Encrypted branch saved/).waitFor();
+				// Exercise both browser decisions without requesting a real permission.
+				await p.evaluate(() => {
+					navigator.storage.persist = async () => false;
+				});
+				await click("Request persistent storage");
+				await p.getByText(/storage was not confirmed/).waitFor();
+				await p.evaluate(() => {
+					navigator.storage.persist = async () => true;
+				});
+				await click("Request persistent storage");
+				await p.getByText(/Persistent storage enabled/).waitFor();
 				await click("Sign out");
 				await click("Open offline");
 				await input("unlock", password);

@@ -124,3 +124,9 @@ The signed-in retry queue now resumes on workspace load and return to the foregr
 The bilingual renewal screen now explains when sync is in progress and how to retry an unconfirmed request. The mobile Chromium drill dropped a response after the synthetic server accepted an expense. After reload and sign-in, retry sent an identical payload and activity showed one expense. Empty renewals now use one authorized snapshot request, covered by a request-count assertion.
 
 Lint, typecheck, all 46 tests, build, snapshot recovery, mobile browser and offline checks passed locally. Next verify installed app lifecycle and storage persistence. Physical iOS, Android APK and Windows installer checks remain pending.
+
+### 27 December 2026 · Browser restart and backup monitoring
+
+Added optional persistent storage with English and Amharic guidance. A synthetic sale survived a complete Linux Chromium process restart with the server stopped. Unlock showed one pending sale and six remaining units. Mobile checks simulated denial and approval. The monitor now scans both archives. A test verified that an older healthy pair cannot mask a missing newest primary when the replica survives.
+
+Lint, typecheck, 47 tests, build, isolated snapshot restore, Worker and both browser drills passed locally. Next verify physical iOS installation and storage pressure. Android APK and Windows installer work remains open. Independent retention and external alert delivery are unverified. No live configuration changed.

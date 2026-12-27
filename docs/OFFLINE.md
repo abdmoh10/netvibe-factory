@@ -63,3 +63,9 @@ The password-protected offline copy still requires **Offline access → Sync and
 If the network drops after the server receives an entry, it may already be in the journal. Keep the encrypted copy. Sign in to the same branch and retry **Sync and renew** with the same offline password. The device sends the original operation IDs and timestamps. Re-entering a sale or expense by hand would create a new ID.
 
 Renewal checks access with a fresh branch snapshot. When no entries are pending, that snapshot is sufficient for renewal. With pending entries the device reads the branch again after replay before replacing the local copy.
+
+### Storage and restart checks
+
+After preparation, **Request persistent storage** asks the browser to retain local data under storage pressure when supported. Declining leaves the offline copy usable. Even if granted, clearing site data or removing the app can destroy unsent records. Sync frequently. Service backups only cover accepted server records.
+
+The local offline drill closes the Chromium process after saving an encrypted sale. It reuses the temporary browser profile with the test server stopped, checks the locked screen, unlocks and checks pending count and stock. The profile is deleted after the drill. The separate mobile workflow simulates storage permission decisions. Physical storage pressure, operating system restart and installed app testing are still pending.

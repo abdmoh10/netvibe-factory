@@ -16,8 +16,24 @@ export function DeviceForm({
 	refresh: () => Promise<void>;
 }) {
 	const [exists, set] = useState<boolean>();
+	const [storage, setStorage] = useState<
+		"unknown" | "checking" | "granted" | "unconfirmed"
+	>("unknown");
 	const [busy, wait] = useState(false);
 	const [message, say] = useState("");
+	useEffect(() => {
+		if (!exists || !navigator.storage?.persisted) return;
+		let current = true;
+		navigator.storage
+			.persisted()
+			.then((granted) => {
+				if (current && granted) setStorage("granted");
+			})
+			.catch(() => {});
+		return () => {
+			current = false;
+		};
+	}, [exists]);
 	useEffect(() => {
 		deviceExists()
 			.then(set)
@@ -181,6 +197,44 @@ export function DeviceForm({
 				</form>
 			)}
 			<p role="status">{message}</p>
+			{exists && (
+				<>
+					<p role="status">
+						{storage === "granted"
+							? t(
+									"Persistent storage enabled. Sync often. Clearing app data still erases unsent records.",
+									"ቋሚ ማከማቻ ነቅቷል። ቶሎ ቶሎ ያመሳስሉ። የመተግበሪያውን ውሂብ ማጥፋት ያልተላኩ መዝገቦችን ያጠፋል።",
+								)
+							: t(
+									"Low storage can erase unsent records. Sync often and keep browser data.",
+									"የማከማቻ ቦታ ሲያንስ ያልተላኩ መዝገቦች ሊጠፉ ይችላሉ። ቶሎ ቶሎ ያመሳስሉ፣ የአሳሹን ውሂብ አያጥፉ።",
+								)}
+						{storage === "unconfirmed" &&
+							t(" Persistent storage was not confirmed.", " ቋሚ ማከማቻ አልተረጋገጠም።")}
+					</p>
+					{typeof navigator.storage?.persist === "function" &&
+						storage !== "granted" && (
+							<button
+								type="button"
+								disabled={busy || storage === "checking"}
+								onClick={async () => {
+									setStorage("checking");
+									try {
+										setStorage(
+											(await navigator.storage.persist())
+												? "granted"
+												: "unconfirmed",
+										);
+									} catch {
+										setStorage("unconfirmed");
+									}
+								}}
+							>
+								{t("Request persistent storage", "ቋሚ ማከማቻ ይጠይቁ")}
+							</button>
+						)}
+				</>
+			)}
 		</details>
 	);
 }

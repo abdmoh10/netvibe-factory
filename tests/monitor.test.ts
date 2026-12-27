@@ -72,3 +72,24 @@ test("snapshot warning starts at 75 percent excluding encryption overhead", asyn
 	marker.bytes++;
 	assert.equal((await checkArchives(env, now)).nearLimit, true);
 });
+
+test("an older healthy pair cannot hide loss of the newest primary and marker", async () => {
+	const { env } = setup();
+	const newest = source + "/2026-12-27/new.nvfs";
+	const primary = env.ARCHIVE;
+	env.ARCHIVE = {
+		...primary,
+		head: async (key) => (key === newest ? null : primary.head(key)),
+	};
+	env.REPLICA = {
+		...primary,
+		list: async (opts) =>
+			opts?.prefix === source + "/2026-12-27/"
+				? ({
+						objects: [{ key: newest, uploaded: new Date(now - 1000) }],
+						truncated: false,
+					} as R2Objects)
+				: primary.list(opts),
+	};
+	await assert.rejects(checkArchives(env, now), /primary-missing/);
+});
