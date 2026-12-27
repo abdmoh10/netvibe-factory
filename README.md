@@ -154,3 +154,9 @@ Offline setup checks cached app files locally and re-downloads only missing or d
 Run `npm run test:webkit` after installing the matching WebKit test browser and building. This runs both the server-off page reopening test and the browser restart test with static files available and API access cut off. See [mobile coverage and limits](docs/OFFLINE.md#webkit-mobile-check).
 
 The local Worker drill verifies routed offline files and rejects signed test identities with future issuance, invalid authentication times or authentication after issuance. A refreshed token may have an earlier sign-in time.
+
+### Flour mill report
+
+Open the mill branch as its owner. Select **Flour mill report** and choose today, the current Gregorian month or an inclusive date range. Switch between kilograms and metric quintals (100 kg). Entries remain in their original units. Flour extraction is total flour produced divided by total wheat milled. The weight difference is wheat used less flour and bran produced. Investigate differences before treating them as losses.
+
+Sales use the business date of the sale, even for earlier batches. Production includes held or subsequently blocked lots. Check stock and inspection status before dispatch. Pending, disputed and archived records are excluded. This report uses the current branch data without an extra download.

@@ -1,0 +1,151 @@
+import { useMemo, useState } from "react";
+import type { State } from "./domain";
+import { millReport } from "./millMetrics";
+
+export function MillReport({
+	state,
+	today,
+	t,
+	w,
+	money,
+	date,
+}: {
+	state: State;
+	today: string;
+	t: (en: string, am: string) => string;
+	w: (key: string) => string;
+	money: (n: number) => string;
+	date: (s: string) => string;
+}) {
+	const [open, setOpen] = useState(false);
+	const [start, setStart] = useState(today);
+	const [end, setEnd] = useState(today);
+	const [quintal, unit] = useState(false);
+	const report = useMemo(
+		() =>
+			open && start && start <= end && end <= today
+				? millReport(state, start, end)
+				: null,
+		[open, start, end, today, state],
+	);
+	const weight = (g: number) =>
+		g / (quintal ? 100000 : 1000) +
+		" " +
+		(quintal ? t("quintals", "ኩንታል") : w("kg"));
+	const yieldText = (flour: number, used: number) =>
+		used ? ((flour * 100) / used).toFixed(2) + "%" : "—";
+	return (
+		<details onToggle={(e) => setOpen(e.currentTarget.open)}>
+			<summary>{t("Flour mill report", "የዱቄት ፋብሪካ ሪፖርት")}</summary>
+			{open && (
+				<>
+					<div className="row">
+						<button
+							type="button"
+							onClick={() => {
+								setStart(today);
+								setEnd(today);
+							}}
+						>
+							{t("Today", "ዛሬ")}
+						</button>
+						<button
+							type="button"
+							onClick={() => {
+								setStart(today.slice(0, 8) + "01");
+								setEnd(today);
+							}}
+						>
+							{t("This month (Gregorian)", "ይህ ወር (እ.ኤ.አ.)")}
+						</button>
+					</div>
+					<label>
+						{t("From (Gregorian)", "ከ (እ.ኤ.አ.)")}
+						<input
+							type="date"
+							max={today}
+							value={start}
+							onChange={(e) => setStart(e.target.value)}
+						/>
+					</label>
+					<label>
+						{t("Through (Gregorian)", "እስከ (እ.ኤ.አ.)")}
+						<input
+							type="date"
+							min={start}
+							max={today}
+							value={end}
+							onChange={(e) => setEnd(e.target.value)}
+						/>
+					</label>
+					<button type="button" onClick={() => unit(!quintal)}>
+						{quintal
+							? t("Show kg", "በኪሎ ያሳዩ")
+							: t("Show quintals (100 kg)", "በኩንታል ያሳዩ (100 ኪ.ግ)")}
+					</button>
+					{!report ? (
+						<p role="alert">{t("Check both dates.", "ሁለቱን ቀኖች ያረጋግጡ።")}</p>
+					) : (
+						<>
+							<p>
+								{date(start)} – {date(end)}
+							</p>
+							<strong>
+								{t("Flour extraction", "የዱቄት ምርት መጠን")} ·{" "}
+								{yieldText(report.products.flour.made, report.used)}
+							</strong>
+							<p>
+								{t("Wheat received", "የገባ ስንዴ")} · {weight(report.received)} ·{" "}
+								{money(report.purchases)}
+							</p>
+							<p>
+								{t("Wheat milled", "የተፈጨ ስንዴ")} · {weight(report.used)}
+							</p>
+							{(["flour", "bran"] as const).map((k) => (
+								<article key={k}>
+									<strong>{w(k)}</strong>
+									<div>
+										{t("Produced", "የተመረተ")} · {weight(report.products[k].made)}
+									</div>
+									<div>
+										{t("Sold", "የተሸጠ")} · {weight(report.products[k].sold)} ·{" "}
+										{money(report.products[k].revenue)}
+									</div>
+								</article>
+							))}
+							<p>
+								{t("Unaccounted weight", "ያልተቆጠረ ክብደት")} · {weight(report.gap)}
+							</p>
+							<small>
+								{t(
+									"Synced activity only. Sales can include earlier batches. Production includes batches awaiting inspection.",
+									"የተላኩ መዝገቦች ብቻ። ሽያጭ የቀድሞ ምርትን ሊያካትት ይችላል። ምርት ምርመራ የሚጠብቀውንም ያካትታል።",
+								)}
+							</small>
+							{report.runs.map((r) => (
+								<article key={r.lot}>
+									<strong>
+										{date(r.date)} · {r.source} → {r.lot}
+									</strong>
+									<div>
+										{w("wheat")} · {weight(r.used)}
+									</div>
+									<div>
+										{w("flour")} · {weight(r.flour)} ·{" "}
+										{yieldText(r.flour, r.used)}
+									</div>
+									<div>
+										{w("bran")} · {weight(r.bran)}
+									</div>
+									<div>
+										{t("Unaccounted weight", "ያልተቆጠረ ክብደት")} · {weight(r.gap)}
+									</div>
+								</article>
+							))}
+						</>
+					)}
+				</>
+			)}
+		</details>
+	);
+}

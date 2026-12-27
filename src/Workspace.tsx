@@ -1,3 +1,4 @@
+import { MillReport } from "./MillReport";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { grants, type Scope } from "./access";
 import { readAttachment } from "./attachment";
@@ -388,6 +389,16 @@ export function Workspace({
 							t={t}
 							w={w}
 							refresh={async () => show(await q.read())}
+						/>
+					)}
+					{site.industry === "mill" && site.role === "owner" && view.events && (
+						<MillReport
+							state={{ events: view.events, lots: view.lots }}
+							today={view.today}
+							t={t}
+							w={w}
+							date={date}
+							money={money}
 						/>
 					)}
 					{view.totals && (
