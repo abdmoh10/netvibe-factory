@@ -14,7 +14,7 @@
     "test:worker": "node --import tsx checks/workerDrill.ts",
     "test:snapshot": "node --import tsx checks/snapshotDrill.ts && npm run test:worker",
     "test:offline": "node checks/offline.cjs",
-    "test:webkit": "node checks/offline.cjs --webkit"
+    "test:webkit": "node checks/offline.cjs --webkit && node checks/offline.cjs --webkit-profile"
   },
   "keywords": [],
   "author": "",

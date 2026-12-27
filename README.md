@@ -141,4 +141,4 @@ The [packaged session drill](docs/OFFLINE.md#packaged-session-drill) exercises t
 
 The [desktop restart drill](docs/OFFLINE.md#desktop-process-restart-drill) tests a local Electron profile with synthetic sign-in, encrypted offline work and reconnect sync.
 
-Run `npm run test:webkit` after installing the matching WebKit test browser and building. See [mobile coverage and limits](docs/OFFLINE.md#webkit-mobile-check).
+Run `npm run test:webkit` after installing the matching WebKit test browser and building. This runs both the server-off page reopening test and the browser restart test with static files available and API access cut off. See [mobile coverage and limits](docs/OFFLINE.md#webkit-mobile-check).

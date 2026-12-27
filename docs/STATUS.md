@@ -1,6 +1,8 @@
-# Development status · 26 December 2026
+# Development status · 27 December 2026
 
 Staging infrastructure partially provisioned. No production deployment.
+
+Linux WebKit recovered a pending synthetic sale and the correct stock after a browser restart with the API disconnected and static files available. Full offline cold startup remains unverified in persistent WebKit. Next, verify the installed Home Screen app after an offline device restart on iOS.
 
 | Phase | Implemented | Evidence |
 | --- | --- | --- |

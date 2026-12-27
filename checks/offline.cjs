@@ -1,7 +1,9 @@
 const assert = require("node:assert/strict");
 const http = require("node:http");
 const { readFileSync, existsSync } = require("node:fs");
-const useWebKit = process.argv.includes("--webkit");
+const persistent = process.argv.includes("--webkit-profile");
+let disconnectApi = false;
+const useWebKit = persistent || process.argv.includes("--webkit");
 const { chromium, webkit } = require("playwright-core");
 const types = {
 	html: "text/html",
@@ -13,6 +15,7 @@ const types = {
 let upgrade = "";
 let mismatch = false;
 const server = http.createServer((req, res) => {
+	if (disconnectApi && req.url.startsWith("/api/")) return req.socket.destroy();
 	if (req.url === "/api/synthetic/bakery")
 		return res
 			.writeHead(200, {
@@ -73,24 +76,30 @@ async function run() {
 	const profile = mkdtempSync(
 		require("node:path").join(require("node:os").tmpdir(), "factory-drill-"),
 	);
-	const engine = useWebKit ? await webkit.launch() : null;
+	const engine = useWebKit && !persistent ? await webkit.launch() : null;
 	const launch = (offline) =>
-		useWebKit
-			? engine.newContext({
-					offline,
+		persistent
+			? webkit.launchPersistentContext(profile, {
 					viewport: { width: 320, height: 640 },
 					isMobile: true,
 					hasTouch: true,
 				})
-			: chromium.launchPersistentContext(profile, {
-					offline,
-					viewport: { width: 320, height: 640 },
-					executablePath: process.env.CHROME_BIN,
-					headless: true,
-					args: process.env.CHROME_ARGS
-						? JSON.parse(process.env.CHROME_ARGS)
-						: [],
-				});
+			: useWebKit
+				? engine.newContext({
+						offline,
+						viewport: { width: 320, height: 640 },
+						isMobile: true,
+						hasTouch: true,
+					})
+				: chromium.launchPersistentContext(profile, {
+						offline,
+						viewport: { width: 320, height: 640 },
+						executablePath: process.env.CHROME_BIN,
+						headless: true,
+						args: process.env.CHROME_ARGS
+							? JSON.parse(process.env.CHROME_ARGS)
+							: [],
+					});
 	let context;
 	try {
 		context = await launch(false);
@@ -112,22 +121,24 @@ async function run() {
 		await restricted.close();
 		const page = await context.newPage();
 		await page.goto(url);
-		await page.waitForFunction(
-			() => !!navigator.serviceWorker.controller,
-			null,
-			{ timeout: 10000 },
-		);
-		const cached = await page.evaluate(async () => {
-			await fetch("/api/probe", {
-				headers: { Authorization: "Bearer synthetic" },
+		if (!persistent) {
+			await page.waitForFunction(
+				() => !!navigator.serviceWorker.controller,
+				null,
+				{ timeout: 10000 },
+			);
+			const cached = await page.evaluate(async () => {
+				await fetch("/api/probe", {
+					headers: { Authorization: "Bearer synthetic" },
+				});
+				const keys = await caches.keys();
+				const entries = await (await caches.open(keys[0])).keys();
+				return entries.map((req) => new URL(req.url).pathname);
 			});
-			const keys = await caches.keys();
-			const entries = await (await caches.open(keys[0])).keys();
-			return entries.map((req) => new URL(req.url).pathname);
-		});
-		assert(cached.includes("/"));
-		assert(cached.some((p) => p.includes("Workspace-")));
-		assert(!cached.some((p) => p.startsWith("/api")));
+			assert(cached.includes("/"));
+			assert(cached.some((p) => p.includes("Workspace-")));
+			assert(!cached.some((p) => p.startsWith("/api")));
+		}
 		// Seed only the encrypted device slot via the real enrollment module.
 		const fixture = require("esbuild").buildSync({
 			entryPoints: ["src/device.ts"],
@@ -138,17 +149,19 @@ async function run() {
 			define: { "import.meta.env": "{}" },
 		});
 		await page.addScriptTag({ content: fixture.outputFiles[0].text });
-		const verify = () => page.evaluate(() => window.fixture.checkShell());
-		assert.equal(await verify(), true);
-		await page.evaluate(async () => {
-			const cache = await caches.open((await caches.keys())[0]);
-			await cache.delete("/");
-		});
-		mismatch = true;
-		assert.equal(await verify(), false);
-		mismatch = false;
-		assert.equal(await verify(), true);
-		console.log("Offline file repair and mixed-version rejection passed");
+		if (!persistent) {
+			const verify = () => page.evaluate(() => window.fixture.checkShell());
+			assert.equal(await verify(), true);
+			await page.evaluate(async () => {
+				const cache = await caches.open((await caches.keys())[0]);
+				await cache.delete("/");
+			});
+			mismatch = true;
+			assert.equal(await verify(), false);
+			mismatch = false;
+			assert.equal(await verify(), true);
+			console.log("Offline file repair and mixed-version rejection passed");
+		}
 		await page.evaluate(() =>
 			window.fixture.enroll(
 				{ uid: "clerk", token: async () => "test" },
@@ -173,13 +186,20 @@ async function run() {
 		// WebKit automation can block navigation before service worker dispatch.
 		// Stop the server for both engines and additionally simulate airplane mode in Chromium.
 		if (!useWebKit) await context.setOffline(true);
-		server.close();
-		server.closeAllConnections();
+		if (persistent) {
+			disconnectApi = true;
+			await context.close();
+			context = await launch(false);
+		} else {
+			server.close();
+			server.closeAllConnections();
+		}
 		let second = await context.newPage();
 		second.setDefaultTimeout(7000);
 		const response = await second.goto(url);
 		if (!useWebKit) assert(response.fromServiceWorker());
-		assert(await second.evaluate(() => !!navigator.serviceWorker.controller));
+		if (!persistent)
+			assert(await second.evaluate(() => !!navigator.serviceWorker.controller));
 		await second.getByRole("button", { name: "English" }).click();
 		await second.getByText("Install on iPhone or iPad").click();
 		await second.getByText(/In Safari/).waitFor();
@@ -230,7 +250,7 @@ async function run() {
 		);
 		await click("Save");
 		await second.getByText(/Pending sync · 1/).waitFor();
-		if (useWebKit) {
+		if (useWebKit && !persistent) {
 			await second.close();
 		} else {
 			await context.close();
@@ -247,11 +267,14 @@ async function run() {
 			.getByText(/6 pieces/)
 			.first()
 			.waitFor();
+		await second.getByText(/Pending sync · 1/).waitFor();
 		await click("Lock and return to sign-in");
 		assert.equal(await second.getByText(/Private-rolls/).count(), 0);
 		if (useWebKit) {
 			console.log(
-				"WebKit offline page reopen, encrypted sale and lock passed in one context",
+				persistent
+					? "WebKit encrypted sale survived process restart with static files online and API disconnected"
+					: "WebKit offline page reopen, encrypted sale and lock passed in one context",
 			);
 			return;
 		}
