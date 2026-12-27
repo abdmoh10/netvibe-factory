@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const { local } = require("../tests/local.ts");
 
 // Exercise the production client with synthetic identity responses and an in-memory API.
-module.exports = async function session(page, origin, hideAsset) {
+module.exports = async function session(page, origin, hideAsset, restart) {
 	const api = local();
 	const uid = "owner",
 		email = "owner@example.org",
@@ -11,10 +11,10 @@ module.exports = async function session(page, origin, hideAsset) {
 	const unexpected = [];
 	const writes = [];
 	const apiOrigin = "https://netvibefactory-staging.synthetic.workers.dev";
-	await page.route("**/*", async (route) => {
+	const intercept = async (route) => {
 		const req = route.request(),
 			url = new URL(req.url());
-		if (url.origin === origin) return route.fallback();
+		if (url.protocol + "//" + url.host === origin) return route.fallback();
 		if (offline) {
 			unexpected.push(url.host);
 			return route.abort();
@@ -70,8 +70,9 @@ module.exports = async function session(page, origin, hideAsset) {
 			headers: Object.fromEntries(res.headers),
 			body: await res.text(),
 		});
-	});
-	page.setDefaultTimeout(7000);
+	};
+	await page.route("**/*", intercept);
+	page.setDefaultTimeout(10000);
 	const click = (name) =>
 		page.getByRole("button", { name, exact: true }).click();
 	const fill = (name, value) =>
@@ -102,7 +103,13 @@ module.exports = async function session(page, origin, hideAsset) {
 	await page.getByText(/Encrypted branch saved/).waitFor();
 	await click("Sign out");
 	offline = true;
-	await page.reload();
+	if (restart) {
+		page = await restart();
+		page.setDefaultTimeout(10000);
+		await page.route("**/*", intercept);
+		await page.getByRole("button", { name: "Open offline" }).waitFor();
+		assert.equal(await page.getByText(/Staging delivery/).count(), 0);
+	} else await page.reload();
 	await click("Open offline");
 	await fill("unlock", password);
 	await click("Unlock branch");
@@ -111,7 +118,13 @@ module.exports = async function session(page, origin, hideAsset) {
 	await fill("cents", "12");
 	await click("Save");
 	await page.getByText(/Pending sync · 1/).waitFor();
-	await page.reload();
+	if (restart) {
+		page = await restart();
+		page.setDefaultTimeout(10000);
+		await page.route("**/*", intercept);
+		await page.getByRole("button", { name: "Open offline" }).waitFor();
+		assert.equal(await page.getByText(/Staging delivery/).count(), 0);
+	} else await page.reload();
 	await click("Open offline");
 	await fill("unlock", password);
 	await click("Unlock branch");

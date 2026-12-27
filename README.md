@@ -138,3 +138,5 @@ See [native staging builds](docs/OFFLINE.md#native-staging-builds) for the share
 The [Android package checks](docs/OFFLINE.md#android-package-verification) compare the generated project and APK against the local offline bundle. Device verification is tracked separately.
 
 The [packaged session drill](docs/OFFLINE.md#packaged-session-drill) exercises the compiled interface against simulated identity responses and the in-memory Factory API without using a live account.
+
+The [desktop restart drill](docs/OFFLINE.md#desktop-process-restart-drill) tests a local Electron profile with synthetic sign-in, encrypted offline work and reconnect sync.

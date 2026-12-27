@@ -176,3 +176,9 @@ The generated staging project passed identity, icon, offline asset and backup ex
 The previous Android CI step assembled and verified a synthetic debug APK without uploading it. Added a Chromium session drill for the shared native bundle. It tests sign-in with intercepted identity responses, encrypted enrollment, two disconnected reloads, one expense write and renewal with a missing asset. The packaged client now gives app-specific instructions in English and Amharic. The 320px check passed in both languages. Local lint, typecheck, 51 tests, builds, recovery, Worker and browser checks passed.
 
 Next verify authenticated sessions with the separately approved staging configuration. Real Android, Windows and iOS installation, restart and upgrade checks remain open. No production resources or credentials were used.
+
+### 27 December 2026 · Desktop restarts
+
+The Windows entry now requests one process per profile and restores the current window on repeated launches. A simulated Windows test checked the duplicate exit and window behavior. This environment blocks the local socket used by Electron's Linux single-instance lock. The lock is Windows-specific and remains unverified on a real Windows host.
+
+The Linux Electron drill ran the actual desktop entry with a temporary profile, intercepted sign-in and local API. Two process restarts preserved the encrypted pending expense, required unlock and produced one server write. Lint, typecheck, 52 tests, build, isolated recovery, Worker, Chromium and native bundle checks passed. Next rebuild and verify the installer on Windows, including second launch, restart and upgrade. No live services were used.

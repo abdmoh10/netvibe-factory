@@ -116,3 +116,11 @@ After building with the synthetic settings from the Android check, run `CHROME_B
 The drill checks English and Amharic setup errors at 320 pixels, prepares an encrypted copy, blocks remote requests through two page reloads and submits a local expense after signing back in. When files are missing during renewal, the app still sends pending work and warns the user to update before the next offline shift. Retrying after the files return must produce no duplicate write. Do not uninstall or clear app data to repair a damaged package.
 
 The Android debug assembly and signature check passed in [run 52070239981](https://github.com/abdmoh10/netvibe-factory/actions/runs/52070239981). No artifact was uploaded. Real Firebase, WebView, Electron and physical device behavior require separate verification.
+
+### Desktop process restart drill
+
+After preparing the synthetic native bundle and installing the desktop dependencies, run `node --import tsx checks/desktop.cjs` at the repository root. If the Electron executable is absent, run `node native/windows/node_modules/electron/install.js` first. The drill copies only the app entry, package metadata and web assets into a temporary directory. It uses a disposable profile and simulated sign-in. Never point it at a working profile.
+
+The drill exercises the actual Electron protocol and storage across two full process restarts. It expects a locked screen after restarting, a retained pending expense after unlocking, and exactly one write on reconnection. It temporarily hides a file only in the disposable copy. On Windows it also starts a second process and expects the existing window to handle that launch. The Linux drill cannot verify the Windows profile lock, installer or upgrade path.
+
+For a Windows device check, minimize the app with unsynced work, launch its shortcut a second time and confirm there is still only one window. Unlock again if prompted. Confirm the original pending count before restarting Windows offline or installing an update.
