@@ -158,8 +158,20 @@ async function run() {
 			});
 			mismatch = true;
 			assert.equal(await verify(), false);
+			await page.evaluate(async () => {
+				const cache = await caches.open((await caches.keys())[0]);
+				await cache.put("/", new Response("damaged"));
+			});
+			assert.equal(await verify(), false);
 			mismatch = false;
 			assert.equal(await verify(), true);
+			assert.equal(
+				await page.evaluate(async () => {
+					const cache = await caches.open((await caches.keys())[0]);
+					return (await (await cache.match("/")).text()).includes("<html");
+				}),
+				true,
+			);
 			console.log("Offline file repair and mixed-version rejection passed");
 		}
 		await page.evaluate(() =>

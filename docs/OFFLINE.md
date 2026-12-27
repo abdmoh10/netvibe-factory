@@ -50,7 +50,7 @@ Devices cannot reserve stock across disconnected copies. Server backups exclude 
 
 Sync pending work in the original browser before switching to a Home Screen installation. Open the new icon while online and prepare **Offline access** inside that copy. Never assume browser storage transfers between installations. Keep the original copy until sync is confirmed.
 
-Installation and repair check each public file against its build digest. A rejected update leaves the previous worker in control. Close all app windows to activate a waiting update. Never clear site data to force an update. During a synthetic device drill, record a pending sale, update in place, reopen offline, unlock, check stock and the queue, then sync and verify exactly one server entry.
+Installation and repair check each public file against its build digest. The readiness check reads cached bytes locally, downloads only missing or damaged files, and verifies each replacement again from storage. If the browser silently drops a write, readiness fails. A rejected update leaves the previous worker in control. Close all app windows to activate a waiting update. Never clear site data to force an update. During a synthetic device drill, record a pending sale, update in place, reopen offline, unlock, check stock and the queue, then sync and verify exactly one server entry.
 
 ### Returning to a signed-in workspace
 
