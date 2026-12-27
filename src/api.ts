@@ -71,6 +71,7 @@ export function api(
 							c.req.method === "GET"
 								? undefined
 								: await c.req.json().catch(() => null),
+							c.req.method === "GET" ? c.req.query("review") : undefined,
 						)
 					: await setup(
 							db,

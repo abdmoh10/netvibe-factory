@@ -249,5 +249,56 @@ test("storekeeper retries a delivery, owner makes bread and sells packs", async 
 	assert.match(document.body.textContent, /All rows are already saved/);
 	assert.equal(posts, 1);
 	globalThis.fetch = originalFetch;
+	await click("Sign out");
+	const post = async (path: string, body: object) =>
+		app.request(path, {
+			headers: { Authorization: "sampleowner" },
+			method: "POST",
+			body: JSON.stringify(body),
+		});
+	const { tenant } = (await (
+		await post("/api/setup", {
+			action: "start",
+			company: "Practice",
+			industry: "mill",
+			location: "East",
+		})
+	).json()) as { tenant: string };
+	assert(
+		(
+			await post("/api/billing", {
+				action: "submit",
+				tenant,
+				offer: "sample",
+				method: "bank",
+				reference: "DEMO987",
+			})
+		).ok,
+	);
+	const selector = document.querySelector("select");
+	assert(selector);
+	selector.value = "reviewer";
+	Object.assign(globalThis, { confirm: () => true });
+	let decisions = 0;
+	globalThis.fetch = async (url, init) => {
+		const response = await originalFetch(url, init);
+		if (String(url) === "/api/billing" && init?.method === "POST") {
+			decisions++;
+			throw Error("offline");
+		}
+		return response;
+	};
+	await click("Sign in");
+	await click("Approve");
+	await click("Check payment status");
+	for (
+		let i = 0;
+		i < 100 && !document.body.textContent.includes("Practice · Approved");
+		i++
+	)
+		await pause();
+	assert.match(document.body.textContent, /Practice · Approved/);
+	assert.equal(decisions, 1);
+	globalThis.fetch = originalFetch;
 	dom.window.close();
 });

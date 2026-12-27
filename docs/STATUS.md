@@ -1,6 +1,9 @@
 # Development status · 27 December 2026
 
 Staging infrastructure partially provisioned. No production deployment.
+To conserve usage, start from the last verified commit and review changes relevant to the next task. Batch related edits and run the full required checks once per batch. Repeat only for changed code or a failed check.
+
+Interrupted payment reviews now offer a read-only status check in English and Amharic. The synthetic UI test loses the approval response and verifies a single submission. The selected ID stays in memory only. Real billing policy and device checks remain pending.
 
 Owners can renew expired pending invitations with a new ID for seven days. A synthetic boundary test covers stale links, repeated requests, active staff and other branches. The billing query now checks reviewer access when reading pending transfers, including when access changes during loading. Next, verify the bilingual staff flow on physical devices.
 

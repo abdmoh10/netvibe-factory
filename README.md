@@ -47,6 +47,7 @@ The production client includes Firebase account creation and verification. A ver
 ### Practice manual billing
 
 Use a newly registered practice factory. Under Subscriptions select the sample plan and report a fictional bank or Telebirr reference. Sign in as Payment reviewer to approve or reject it. Reviewers are provisioned separately in the database, never by a browser role selector outside development. Submitted months and total price are preserved when a plan is retired. An approval extends the recorded end date by calendar months. No funds move and access enforcement is disabled. No real plans or reviewers are seeded by migrations.
+If the connection drops during review, stay on the page and choose **Check payment status** after reconnecting. This reads the decision without submitting it again. Completed decisions are available through this check only to the original reviewer while authorized. Owners still see their own payment history.
 
 ### Interrupted sales and mobile checks
 

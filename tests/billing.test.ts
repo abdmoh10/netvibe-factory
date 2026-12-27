@@ -9,7 +9,10 @@ test("calendar month end", () => {
 	assert.equal(renew("2028-02-29", 12), "2029-02-28");
 });
 test("review is separate from ownership, single-use and retains submitted price", async () => {
-	const db = local();
+	const storage = new DatabaseSync(":memory:");
+	const db = local(storage);
+	storage.exec("INSERT INTO reviewers VALUES ('second')");
+
 	const call = (uid: string, body?: object, path = "/api/billing") =>
 		db.request(path, {
 			headers: { Authorization: uid },
@@ -44,6 +47,24 @@ test("review is separate from ownership, single-use and retains submitted price"
 	);
 	assert.equal((await call("reviewer", decision)).status, 200);
 	assert.equal((await call("reviewer", decision)).status, 403);
+	const check = "/api/billing?review=" + id;
+	assert.doesNotMatch(
+		await (await call("second", undefined, check)).text(),
+		/TRANSFER123/,
+	);
+	assert.doesNotMatch(await (await call("reviewer")).text(), /TRANSFER123/);
+	assert.match(
+		await (await call("reviewer", undefined, check)).text(),
+		/TRANSFER123/,
+	);
+	assert.doesNotMatch(
+		await (await call("eve", undefined, check)).text(),
+		/TRANSFER123/,
+	);
+	assert.equal(
+		(await call("reviewer", undefined, "/api/billing?review=bad")).status,
+		403,
+	);
 	const result = (await (await call("alice")).json()) as {
 		transfers: { cents: number; until_day: string }[];
 	};
