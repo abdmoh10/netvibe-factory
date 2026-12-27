@@ -1,6 +1,7 @@
+import { DatabaseSync } from "node:sqlite";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { renew } from "../src/billing";
+import { billing, renew } from "../src/billing";
 import { local } from "./local";
 
 test("calendar month end", () => {
@@ -8,7 +9,10 @@ test("calendar month end", () => {
 	assert.equal(renew("2028-02-29", 12), "2029-02-28");
 });
 test("review is separate from ownership, single-use and retains submitted price", async () => {
-	const db = local();
+	const storage = new DatabaseSync(":memory:");
+	const db = local(storage);
+	storage.exec("INSERT INTO reviewers VALUES ('second')");
+
 	const call = (uid: string, body?: object, path = "/api/billing") =>
 		db.request(path, {
 			headers: { Authorization: uid },
@@ -43,6 +47,24 @@ test("review is separate from ownership, single-use and retains submitted price"
 	);
 	assert.equal((await call("reviewer", decision)).status, 200);
 	assert.equal((await call("reviewer", decision)).status, 403);
+	const check = "/api/billing?review=" + id;
+	assert.doesNotMatch(
+		await (await call("second", undefined, check)).text(),
+		/TRANSFER123/,
+	);
+	assert.doesNotMatch(await (await call("reviewer")).text(), /TRANSFER123/);
+	assert.match(
+		await (await call("reviewer", undefined, check)).text(),
+		/TRANSFER123/,
+	);
+	assert.doesNotMatch(
+		await (await call("eve", undefined, check)).text(),
+		/TRANSFER123/,
+	);
+	assert.equal(
+		(await call("reviewer", undefined, "/api/billing?review=bad")).status,
+		403,
+	);
 	const result = (await (await call("alice")).json()) as {
 		transfers: { cents: number; until_day: string }[];
 	};
@@ -67,4 +89,30 @@ test("review is separate from ownership, single-use and retains submitted price"
 		(await call("reviewer", { ...decision, id: self.id })).status,
 		403,
 	);
+});
+
+test("revocation during billing load prevents disclosure of pending transfers", async (t) => {
+	const db = new DatabaseSync(":memory:");
+	t.after(() => db.close());
+	local(db);
+	db.exec(
+		"INSERT INTO workplaces VALUES ('tenant','main','Example','Main','alice','bakery'); INSERT INTO transfers(id,tenant,owner,plan,months,cents,method,reference,submitted) VALUES('test','tenant','alice','Demo',1,10000,'bank','PRIVATE','2026-12-27')",
+	);
+	let revoke = false;
+	const read = () =>
+		billing(
+			{
+				async query(sql, ...args) {
+					const result = db.prepare(sql).all(...args);
+					if (revoke && sql.includes("FROM offers"))
+						db.exec("DELETE FROM reviewers");
+					return result;
+				},
+			},
+			"reviewer",
+			undefined,
+		);
+	assert.match(JSON.stringify(await read()), /PRIVATE/);
+	revoke = true;
+	assert.doesNotMatch(JSON.stringify(await read()), /PRIVATE/);
 });

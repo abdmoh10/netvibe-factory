@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { localShift, type Shift } from "./device";
 import { Workspace } from "./Workspace";
 export default function Offline({
@@ -13,6 +13,25 @@ export default function Offline({
 	const [shift, set] = useState<Shift>();
 	const [error, say] = useState("");
 	const [busy, wait] = useState(false);
+	const generation = useRef(0);
+	const formRef = useRef<HTMLFormElement>(null);
+	useEffect(() => {
+		function lock() {
+			generation.current++;
+			formRef.current?.reset();
+			set(undefined);
+		}
+		function visibility() {
+			if (document.hidden) lock();
+		}
+		document.addEventListener("visibilitychange", visibility);
+		window.addEventListener("pagehide", lock);
+		return () => {
+			generation.current++;
+			document.removeEventListener("visibilitychange", visibility);
+			window.removeEventListener("pagehide", lock);
+		};
+	}, []);
 	useEffect(() => {
 		if (!shift) return;
 		let last = Date.now();
@@ -37,19 +56,11 @@ export default function Offline({
 		reset();
 		window.addEventListener("pointerdown", reset);
 		window.addEventListener("keydown", reset);
-		function visibility() {
-			if (document.hidden) set(undefined);
-			else reset();
-		}
-		document.addEventListener("visibilitychange", visibility);
-		window.addEventListener("pagehide", visibility);
 		return () => {
 			clearInterval(verify);
 			clearTimeout(timer);
 			window.removeEventListener("pointerdown", reset);
 			window.removeEventListener("keydown", reset);
-			document.removeEventListener("visibilitychange", visibility);
-			window.removeEventListener("pagehide", visibility);
 		};
 	}, [shift]);
 	return (
@@ -61,17 +72,22 @@ export default function Offline({
 			</button>
 			{!shift ? (
 				<form
+					ref={formRef}
 					onSubmit={async (e) => {
 						e.preventDefault();
+						if (busy || document.hidden) return;
+						const attempt = generation.current;
 						const form = e.currentTarget;
 						const pass = String(new FormData(form).get("unlock"));
 						wait(true);
 						say("");
 						try {
 							const unlocked = await localShift(pass);
+							if (attempt !== generation.current || document.hidden) return;
 							form.reset();
 							set(unlocked);
 						} catch (e) {
+							if (attempt !== generation.current) return;
 							say(
 								w(
 									e instanceof Error &&

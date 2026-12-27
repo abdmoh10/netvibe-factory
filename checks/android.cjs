@@ -1,0 +1,95 @@
+const assert = require("node:assert/strict");
+const { execFileSync } = require("node:child_process");
+const { createHash } = require("node:crypto");
+const { readFileSync, readdirSync } = require("node:fs");
+const { join, resolve } = require("node:path");
+
+const root = resolve(__dirname, "../native");
+const generated = join(root, "android/app/src/main");
+const expected = require("../native/capacitor.config.json");
+
+function verifyFiles(manifest, files, read) {
+	assert(files.some((name) => name.startsWith("Workspace-")));
+	assert.deepEqual(
+		Object.keys(manifest).sort(),
+		files.map((name) => "/assets/" + name).sort(),
+	);
+	for (const [path, digest] of Object.entries(manifest)) {
+		const file = read("public" + path);
+		assert.equal(
+			createHash("sha256").update(file).digest("base64"),
+			digest,
+			path,
+		);
+	}
+}
+function verifyAssets(read) {
+	const config = JSON.parse(read("capacitor.config.json"));
+	assert.deepEqual(config, expected);
+	assert.equal(config.appId, "com.netvibe.factory.staging");
+	assert.equal(config.server.url, undefined);
+	assert.equal(config.server.cleartext, false);
+	assert.equal(config.server.hostname, "netvibefactory.localhost");
+	const manifest = JSON.parse(read("public/factory-files.json"));
+	const files = readdirSync(join(root, "web/assets")).filter((name) =>
+		/\.(css|js)$/.test(name),
+	);
+	verifyFiles(manifest, files, read);
+	for (const file of [
+		"index.html",
+		"factory-files.json",
+		"factory-512.png",
+		"factory.webmanifest",
+	]) {
+		assert.deepEqual(
+			read("public/" + file),
+			readFileSync(join(root, "web", file)),
+			file,
+		);
+	}
+}
+async function verifyProject() {
+	verifyAssets((name) => readFileSync(join(generated, "assets", name)));
+	assert.match(
+		readFileSync(join(generated, "AndroidManifest.xml"), "utf8"),
+		/android:allowBackup="false"/,
+	);
+	const sharp = require("sharp");
+	const icon = join(generated, "res/mipmap-xxxhdpi/ic_launcher.png");
+	const { width, height } = await sharp(icon).metadata();
+	const logo = await sharp(join(root, "web/factory-512.png"))
+		.resize(width, height)
+		.ensureAlpha()
+		.raw()
+		.toBuffer();
+	assert.deepEqual(await sharp(icon).ensureAlpha().raw().toBuffer(), logo);
+	console.log(
+		"Android app identity, local files, launcher branding and backup exclusion verified",
+	);
+}
+function verifyApk(path) {
+	const entries = execFileSync("unzip", ["-Z1", path], { encoding: "utf8" })
+		.trim()
+		.split("\n");
+	assert(
+		entries.includes("AndroidManifest.xml") && entries.includes("classes.dex"),
+	);
+	assert(!entries.includes("assets/public/sw.js"));
+	verifyAssets((name) =>
+		execFileSync("unzip", ["-p", path, "assets/" + name], {
+			maxBuffer: 4194304,
+		}),
+	);
+	console.log("APK contains the expected offline interface");
+}
+if (require.main === module) {
+	verifyProject()
+		.then(() => {
+			if (process.argv[2]) verifyApk(process.argv[2]);
+		})
+		.catch((e) => {
+			console.error(e);
+			process.exitCode = 1;
+		});
+}
+module.exports = { verifyFiles, verifyAssets, verifyApk };

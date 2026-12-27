@@ -1,3 +1,4 @@
+import { bundled, checkBundle } from "./native";
 import Dexie, { type Table } from "dexie";
 import type { Scope } from "./access";
 import { derive } from "./backup";
@@ -130,13 +131,15 @@ async function write(
 	await db.transaction("rw", db.slot, async () => {
 		const old = await db.slot.get(id);
 		if (old?.rev !== expected) throw Error("deviceChanged");
+		// Encryption and waiting for another tab can outlast the shift.
+		checkTime(data);
 		await db.slot.put({ rev, salt, iv, cipher, ownerTag, scopeTag }, id);
 	});
 	return rev;
 }
 function checkTime(data: Data) {
-	if (Date.now() < data.created || Date.now() >= data.expires)
-		throw Error("expiredDevice");
+	const now = Date.now();
+	if (now < data.created || now >= data.expires) throw Error("expiredDevice");
 }
 export async function enroll(user: Session, site: Scope, password: string) {
 	const salt = crypto.getRandomValues(new Uint8Array(16));
@@ -167,6 +170,7 @@ export async function localShift(password: string) {
 	async function read() {
 		checkTime(data);
 		if ((await db.slot.get(id))?.rev !== rev) throw Error("deviceChanged");
+		checkTime(data);
 		return { ...data.sheet, today: day(new Date()) };
 	}
 	return {
@@ -226,7 +230,7 @@ export async function reconcile(
 		return;
 	}
 	try {
-		await fresh(user, site);
+		const initial = await fresh(user, site);
 		let reviews = 0;
 		for (const { id, command, time } of data.pending) {
 			if (!deviceActions.includes(command.action)) throw Error("denied");
@@ -241,7 +245,7 @@ export async function reconcile(
 			);
 			if (response.review) reviews++;
 		}
-		const replacement = await fresh(user, site);
+		const replacement = data.pending.length ? await fresh(user, site) : initial;
 		await write(replacement, key, locked.salt, locked.rev);
 		return { ...replacement.sheet, reviews };
 	} catch (e) {
@@ -251,6 +255,7 @@ export async function reconcile(
 }
 
 export function checkShell(): Promise<boolean> {
+	if (bundled) return checkBundle();
 	const worker = navigator.serviceWorker?.controller;
 	if (!worker || typeof MessageChannel === "undefined")
 		return Promise.resolve(false);

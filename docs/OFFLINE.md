@@ -32,16 +32,109 @@ On an iPhone test device, open the prepared site in Safari while online, use Sha
 
 One encrypted IndexedDB slot per browser profile holds a minimal branch snapshot (stock, permitted packs and recipes, scope, user ID and timestamps) and new offline commands. It excludes account passwords, Firebase tokens, owner cash reports and journal history. Each save checks the previous revision, validates role and stock, and persists the updated projection and queue together. A stale tab must reopen. The existing ordinary online retry queue remains separate and must be emptied before preparing or renewing a device.
 
-The offline password unlocks the copy for up to 12 hours from its last online preparation. This provisional time bound relies on the device clock. Backgrounding and 10 minutes idle lock the view. An offline device cannot learn about server-side revocation immediately. Protect the physical device, use a strong unique password and do not share browser profiles. A new or renewed enrollment saves salted user and role identifiers beside its encrypted data. The app compares these tags against signed-in memberships on login, reconnect, return to the foreground and every five minutes while visible online. A confirmed removal or changed role suspends that copy. A failed network request alone does not count as revocation. A denied device sync also suspends the copy. Already open offline views check the stored revision on reads and every 30 seconds. Older enrollments only gain tags on renewal. A disconnected device can still operate until its shift expires.
+The app checks the shift clock again after loading the stored revision and immediately before writing the encrypted copy. If the shift expires during encryption, the operation is rejected and earlier pending entries stay available for authenticated sync.
+
+The offline password unlocks the copy for up to 12 hours from its last online preparation. This provisional time bound relies on the device clock. Backgrounding, leaving the page or 10 minutes idle locks the view. Hiding the page also clears the password field and cancels any pending unlock. Re-enter the password on return. An offline device cannot learn about server-side revocation immediately. Protect the physical device, use a strong unique password and do not share browser profiles. A new or renewed enrollment saves salted user and role identifiers beside its encrypted data. The app compares these tags against signed-in memberships on login, reconnect, return to the foreground and every five minutes while visible online. A confirmed removal or changed role suspends that copy. A failed network request alone does not count as revocation. A denied device sync also suspends the copy. Already open offline views check the stored revision on reads and every 30 seconds. Older enrollments only gain tags on renewal. A disconnected device can still operate until its shift expires.
 
 Suspension keeps the encrypted pending entries intact. The original user needs the original role, branch and password to synchronize and renew. There is no alternate recovery for a permanently removed employee. Sync before changing access when possible.
 
 The separate ordinary retry queue encrypts command contents with a non-exportable AES-GCM key per user, branch, industry and role. The IndexedDB upgrade encrypts existing pending work in one transaction. IDs, order and scope remain visible. A missing key or damaged entry blocks replay. Never clear browser storage to resolve an error. The key is in the same browser profile, so this cannot protect against another person controlling that profile or scripts running on the origin.
 
-Before enrollment, the service worker checks its list of public files and tries to replace only missing files from the same build. It compares each replacement against the build digest. An incomplete cache does not block sending existing work. After renewal, follow the warning if files are still missing. Browser storage may still be evicted later.
+Before enrollment, the service worker checks its list of public files and tries to replace only missing or damaged files from the same build. It compares each replacement against the build digest. An incomplete cache does not block sending existing work. After renewal, follow the warning if files are still missing. Browser storage may still be evicted later.
 
 After restart, reconnecting alone does not authenticate the device. The original user signs in online to the same role and branch and explicitly selects Sync and renew. This is possible even after offline access expires. The server rechecks each operation and deduplicates retries by ID. Stock, expiry and duplicate batch conflicts are saved in the branch journal for owner review. Later operations can still sync. Other failures, including lost permissions, stop sync. The encrypted queue stays in place until the entire replay and refresh succeed. Do not re-enter pending transactions.
 
 Review entries preserve the original device time and details without affecting inventory, cash or sales totals. Daily cash, activity and recall dates use the device timestamp in Ethiopia for synced operations. Missing or future timestamps fall back to the server date. The device clock is unverified and can misdate entries. Journal order, stock validation and expiry checks still use server acceptance time. Check the physical batch, payment and related entries before closing with a note. Handle corrections separately. Potential customers from disputed sales remain in recall tracing even after closure.
 
 Devices cannot reserve stock across disconnected copies. Server backups exclude unsynced changes. Hardware testing remains pending.
+
+### Upgrading a prepared device
+
+Sync pending work in the original browser before switching to a Home Screen installation. Open the new icon while online and prepare **Offline access** inside that copy. Never assume browser storage transfers between installations. Keep the original copy until sync is confirmed.
+
+Installation and repair check each public file against its build digest. The readiness check reads cached bytes locally, downloads only missing or damaged files, and verifies each replacement again from storage. If the browser silently drops a write, readiness fails. A rejected update leaves the previous worker in control. Close all app windows to activate a waiting update. Never clear site data to force an update. During a synthetic device drill, record a pending sale, update in place, reopen offline, unlock, check stock and the queue, then sync and verify exactly one server entry.
+
+### Returning to a signed-in workspace
+
+If writes failed during an online session, reopen the same branch under the same account and role. After the initial branch read, the visible workspace retries pending entries once. Reconnecting or returning to the foreground also triggers a retry. A failed request leaves the queue intact. Use **Retry sync** if the network recovers without a browser event. Check pending entries before recording a sale again.
+
+The password-protected offline copy still requires **Offline access → Sync and renew**. Signing in alone cannot unlock that copy.
+
+### Lost sync confirmation
+
+If the network drops after the server receives an entry, it may already be in the journal. Keep the encrypted copy. Sign in to the same branch and retry **Sync and renew** with the same offline password. The device sends the original operation IDs and timestamps. Re-entering a sale or expense by hand would create a new ID.
+
+Renewal checks access with a fresh branch snapshot. When no entries are pending, that snapshot is sufficient for renewal. With pending entries the device reads the branch again after replay before replacing the local copy.
+
+### Storage and restart checks
+
+After preparation, **Request persistent storage** asks the browser to retain local data under storage pressure when supported. Declining leaves the offline copy usable. Even if granted, clearing site data or removing the app can destroy unsent records. Sync frequently. Service backups only cover accepted server records.
+
+The local offline drill closes the Chromium process after saving an encrypted sale. It reuses the temporary browser profile with the test server stopped, checks the locked screen, unlocks and checks pending count and stock. The profile is deleted after the drill. The separate mobile workflow simulates storage permission decisions. Physical storage pressure, operating system restart and installed app testing are still pending.
+
+### Full device during entry
+
+When an encrypted write fails with a storage quota error, the open entry stays on screen. Free space outside Factory, keep site data intact and retry the form. The warning applies only to a failed local save. If the entry is already pending, sync it instead of entering it again. In the synthetic browser drill the first write fails before commit and the retry must leave exactly one pending sale after restart.
+
+### Full device during renewal
+
+A failed local renewal can follow a successful server write. Keep the encrypted copy, free space elsewhere and retry **Sync and renew** under the same account and branch. Do not enter the same expense again. The original operation IDs remain in the copy until the new local snapshot commits.
+
+## Native staging builds
+
+Use Node 24 and run `npm ci` at the root. Native dependencies are isolated from the web build. Only use the dedicated Factory staging project and synthetic records. Provide the public Firebase web settings VITE_FIREBASE_API_KEY, VITE_FIREBASE_APP_ID and VITE_FIREBASE_PROJECT_ID (netvibefactory-staging) and the exact HTTPS staging Worker origin VITE_FACTORY_API_ORIGIN without a trailing slash. Do not supply server secrets. Rebuild for each configuration change.
+
+```sh
+node native/prepare.cjs
+npm ci --prefix native
+node native/android.cjs
+npm ci --prefix native/windows
+```
+
+The dedicated build copies the compiled interface into both clients. It skips web service worker registration. Before offline preparation it checks the local JS and CSS files against the bundled SHA-256 manifest. The API allows preflights from the two Factory client origins. Every private request still requires server authorization. The updated Worker must be separately approved and staged before testing real sign-in.
+
+### Android
+
+Capacitor generates the Android project under native/android, syncs the bundle, disables Android application backup and applies the NetVibe icons. Generated files are disposable. On a configured Android build host with JDK 21, SDK 36 and accepted SDK licenses, run `./gradlew :app:assembleDebug` inside native/android. Use app/build/outputs/apk/debug/app-debug.apk only for testing. Keep the same test signing identity across upgrades.
+
+### Windows x64
+
+On a Windows build host run `npm run installer --prefix native/windows`. For a local cross-build with NSIS available, run `npm exec --prefix native/windows -- electron-builder --projectDir native/windows --win --x64 --dir --publish never` from the root, then `node native/windows/setup.cjs`. Set MAKENSIS to the compiler path if needed. The latter produces native/windows/dist/Factory-Staging-Setup.exe. Use a fresh output directory and close the app before installing. The per-user installer leaves the Electron profile outside the installation directory. Keep the same installer method for upgrades.
+
+### Verification boundaries
+
+With both local bundles prepared and a compatible Chromium executable in CHROME_BIN, run `node checks/native.cjs`. This compares the compiled files and tests local startup without external requests and rejection of a missing asset. It cannot certify WebView, Electron, native downloads, OS persistence, signing or installation. Test each platform separately using the checklist above. Synthetic build settings cannot authenticate to staging. Do not distribute test binaries.
+
+### Android package verification
+
+Run `node checks/android.cjs` after generating the Android project. It compares the configured staging identity, local startup files and JS/CSS hashes, verifies the launcher icon against the Factory image and checks the manifest's app backup setting.
+
+After assembling the debug package, run `node checks/android.cjs native/android/app/build/outputs/apk/debug/app-debug.apk` from the repository root with unzip available. Run the Android SDK's apksigner verify on that same file. These checks cover packaged assets and signature validity. A debug signature does not establish release identity. A generated project, test ZIP or successful compilation alone cannot confirm Android device behavior.
+
+### Packaged session drill
+
+After building with the synthetic settings from the Android check, run `CHROME_BIN="$(command -v google-chrome)" node --import tsx checks/native.cjs --session` from the repository root. The drill serves compiled assets at the Android origin in Chromium. It intercepts identity requests, runs the Factory API in memory and blocks other destinations. Use only the synthetic configuration.
+
+The drill checks English and Amharic setup errors at 320 pixels, prepares an encrypted copy, blocks remote requests through two page reloads and submits a local expense after signing back in. When files are missing during renewal, the app still sends pending work and warns the user to update before the next offline shift. Retrying after the files return must produce no duplicate write. Do not uninstall or clear app data to repair a damaged package.
+
+The Android debug assembly and signature check passed in [run 52070239981](https://github.com/abdmoh10/netvibe-factory/actions/runs/52070239981). No artifact was uploaded. Real Firebase, WebView, Electron and physical device behavior require separate verification.
+
+### Desktop process restart drill
+
+After preparing the synthetic native bundle and installing the desktop dependencies, run `node --import tsx checks/desktop.cjs` at the repository root. If the Electron executable is absent, run `node native/windows/node_modules/electron/install.js` first. The drill copies only the app entry, package metadata and web assets into a temporary directory. It uses a disposable profile and simulated sign-in. Never point it at a working profile.
+
+The drill exercises the actual Electron protocol and storage across two full process restarts. It expects a locked screen after restarting, a retained pending expense after unlocking, and exactly one write on reconnection. It temporarily hides a file only in the disposable copy. On Windows it also starts a second process and expects the existing window to handle that launch. The Linux drill cannot verify the Windows profile lock, installer or upgrade path.
+
+For a Windows device check, minimize the app with unsynced work, launch its shortcut a second time and confirm there is still only one window. Unlock again if prompted. Confirm the original pending count before restarting Windows offline or installing an update.
+
+### WebKit mobile check
+
+Install the Playwright WebKit browser matching the locked test dependency on a supported test host. Run `npm run build` and `npm run test:webkit`. The drill uses a 320px touch viewport, simulates denied language storage and standalone display, checks shell repair and rejection of a mismatched build, then closes the local HTTP server. The API must be unreachable while the cached app opens, handles a failed write and retains a sale across page closure and reopening with unlock required.
+
+The first drill keeps one browser context. The second (`--webkit-profile`) restarts WebKit with the same disk profile after enrollment and again after a sale. The local server continues serving public assets but drops API connections. Unlock must recover one pending sale and six remaining pieces. This isolates encrypted record persistence from offline startup.
+
+Neither drill simulates an OS restart. A separate Linux persistent-profile probe could open a cache but did not return a test entry after writing it. This limitation remains unresolved. Chromium independently tests process restart and cache upgrades. For iOS, still test actual Safari installation, Home Screen launch, storage pressure, full shutdown, airplane mode and reconnect on a physical device.
+
+### Staging asset verification
+
+After building, run `npm run test:worker`. The local staging router must serve the generated service worker and every listed public file without redirects or changed bytes. This covers installation icons and the lazy offline entry. Physical installation, full shutdown and reconnect checks remain separate.

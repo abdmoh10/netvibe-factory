@@ -27,6 +27,7 @@ export function BillingPanel({
 }) {
 	const [data, show] = useState<Data>();
 	const [busy, wait] = useState(false);
+	const [unconfirmed, track] = useState<string>();
 	const [error, say] = useState(false);
 	useEffect(() => {
 		let active = true;
@@ -40,6 +41,10 @@ export function BillingPanel({
 		};
 	}, [user]);
 	async function send(body?: object, form?: HTMLFormElement) {
+		const id =
+			body && "action" in body && body.action === "review" && "id" in body
+				? String(body.id)
+				: unconfirmed;
 		wait(true);
 		say(false);
 		try {
@@ -47,14 +52,29 @@ export function BillingPanel({
 				await request(user, "/api/billing", body);
 				form?.reset();
 			}
-			show(await request<Data>(user, "/api/billing"));
+			const next = await request<Data>(
+				user,
+				id ? "/api/billing?review=" + encodeURIComponent(id) : "/api/billing",
+			);
+			show(next);
+			track(undefined);
+			if (id && !next.transfers.some((v) => v.id === id)) say(true);
 		} catch {
+			if (id) {
+				track(id);
+				show(undefined);
+			}
 			say(true);
 		} finally {
 			wait(false);
 		}
 	}
-	if (!data?.admin && (!site?.company || site.role !== "owner") && !error)
+	if (
+		!data?.admin &&
+		(!site?.company || site.role !== "owner") &&
+		!error &&
+		!unconfirmed
+	)
 		return null;
 	function price(o: Offer) {
 		return [
@@ -67,14 +87,21 @@ export function BillingPanel({
 		<details>
 			<summary>{t("Subscriptions", "የደንበኝነት ክፍያ")}</summary>
 			<button type="button" disabled={busy} onClick={() => send()}>
-				{t("Refresh", "ያድሱ")}
+				{unconfirmed
+					? t("Check payment status", "የክፍያ ሁኔታ ያረጋግጡ")
+					: t("Refresh", "ያድሱ")}
 			</button>
 			{error && (
 				<p role="alert">
-					{t(
-						"Check your access, pending payments and transfer reference.",
-						"መዳረሻዎን፣ ያልጸደቁ ክፍያዎችን እና የዝውውር መለያውን ያረጋግጡ።",
-					)}
+					{unconfirmed
+						? t(
+								"Decision unconfirmed. Reconnect and check before retrying.",
+								"ውሳኔው አልተረጋገጠም። ከመድገምዎ በፊት እንደገና ይገናኙና ያረጋግጡ።",
+							)
+						: t(
+								"Check your access, pending payments and transfer reference.",
+								"መዳረሻዎን፣ ያልጸደቁ ክፍያዎችን እና የዝውውር መለያውን ያረጋግጡ።",
+							)}
 				</p>
 			)}
 			{data?.admin && (

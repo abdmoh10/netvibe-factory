@@ -1,0 +1,11 @@
+{
+ "name":"netvibe-factory-desktop-staging",
+ "productName":"NetVibeFactory Staging",
+ "version":"0.1.0","private":true,
+ "description":"NetVibeFactory isolated staging client",
+ "author":"NetVibe Digital Solutions",
+ "main":"main.cjs",
+ "scripts":{"installer":"electron-builder --win nsis --x64 --publish never"},
+ "devDependencies":{"electron":"45.8.2","electron-builder":"26.18.0"},
+ "build":{"appId":"com.netvibe.factory.staging","files":["main.cjs","web/**/*"],"win":{"icon":"web/factory-512.png","signAndEditExecutable":false},"nsis":{"oneClick":true,"perMachine":false,"deleteAppDataOnUninstall":false}}
+}

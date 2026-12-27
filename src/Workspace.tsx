@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { grants, type Scope } from "./access";
+import { readAttachment } from "./attachment";
 import { BackupPanel } from "./BackupPanel";
 import { ActionIcon } from "./Brand";
 import { DeviceForm } from "./DeviceForm";
@@ -23,6 +24,7 @@ import { queue } from "./queue";
 import { ReviewItem, ReviewPanel } from "./ReviewPanel";
 import { reservedLots } from "./reservations";
 import type { Session } from "./session";
+
 import { words } from "./words";
 import "./style.css";
 
@@ -33,6 +35,7 @@ type View = Scope & {
 	presets?: Recipe[];
 	packOptions?: Pack[];
 	events?: State["events"];
+	reportTypes?: Record<string, string>;
 	totals?: ReturnType<typeof summary>;
 };
 type T = (en: string, am: string) => string;
@@ -87,6 +90,7 @@ export function Workspace({
 			.sort((a, b) => a.expiry.localeCompare(b.expiry));
 	const shortage = plan.some((i) => !available(i).length);
 	const syncing = useRef(false);
+	const resumeOnLoad = useRef(false);
 	const [locked, lock] = useState(false);
 	const [busy, wait] = useState(false);
 	const [pending, update] = useState<Awaited<ReturnType<typeof q.list>>>([]);
@@ -98,6 +102,7 @@ export function Workspace({
 		])
 			.then(([v, p]) => {
 				if (live) {
+					resumeOnLoad.current = p.length > 0;
 					show(v);
 					update(p);
 				}
@@ -114,7 +119,15 @@ export function Workspace({
 	}, [q, device]);
 	useEffect(() => {
 		const reconnect = async () => {
-			if (device || syncing.current || !pending.length) return;
+			if (
+				device ||
+				locked ||
+				syncing.current ||
+				!pending.length ||
+				document.hidden ||
+				!navigator.onLine
+			)
+				return;
 			syncing.current = true;
 			wait(true);
 			try {
@@ -128,10 +141,19 @@ export function Workspace({
 				wait(false);
 			}
 		};
+		if (resumeOnLoad.current) {
+			resumeOnLoad.current = false;
+			void reconnect();
+		}
 		window.addEventListener("online", reconnect);
-		return () => window.removeEventListener("online", reconnect);
-	}, [pending, q, device]);
+		document.addEventListener("visibilitychange", reconnect);
+		return () => {
+			window.removeEventListener("online", reconnect);
+			document.removeEventListener("visibilitychange", reconnect);
+		};
+	}, [pending, q, device, locked]);
 	async function save(data?: FormData) {
+		let savingLocally = false;
 		if (syncing.current) return;
 		syncing.current = true;
 		wait(true);
@@ -141,6 +163,11 @@ export function Workspace({
 				const obj: Record<string, unknown> = { action };
 				const extras = [];
 				for (const [k, v] of data.entries()) {
+					if (k === "attachment") {
+						if (v instanceof File && v.name)
+							obj.attachment = await readAttachment(v);
+						continue;
+					}
 					if (k === "cents" && v === "") continue;
 					if (k.startsWith("pick:")) continue;
 					if (k === "loaves" || k === "packs") {
@@ -181,23 +208,28 @@ export function Workspace({
 				if (extras.length) obj.extras = extras;
 				const result = schema.safeParse(obj);
 				if (!result.success) return say("fields");
+				savingLocally = true;
 				if (device) {
 					await device.add(result.data);
+					savingLocally = false;
 					show(await device.read());
 					choose("");
 					say("deviceSaved");
 					return;
 				}
 				await q.add(result.data);
+				savingLocally = false;
 				choose("");
 			}
 			show(await q.sync());
 			say(data || pending.length ? "saved" : "");
 		} catch (e) {
 			say(
-				e instanceof Error && Object.keys(words).includes(e.message)
-					? e.message
-					: "retry",
+				savingLocally && e instanceof Error && e.name === "QuotaExceededError"
+					? "storageFull"
+					: e instanceof Error && Object.keys(words).includes(e.message)
+						? e.message
+						: "retry",
 			);
 		} finally {
 			syncing.current = false;
@@ -804,6 +836,17 @@ export function Workspace({
 												/>
 											</label>
 											<label>
+												{t(
+													"Optional original · PDF, JPG or PNG up to 64 KB",
+													"ዋና ፋይል (አማራጭ) · PDF፣ JPG ወይም PNG እስከ 64 KB",
+												)}
+												<input
+													type="file"
+													name="attachment"
+													accept=".pdf,.jpg,.jpeg,.png"
+												/>
+											</label>
+											<label>
 												{w("details")}
 												<textarea
 													ref={reportRef}
@@ -934,6 +977,7 @@ export function Workspace({
 						<>
 							{" "}
 							<HistoryTools
+								hasFiles={Boolean(Object.keys(view.reportTypes ?? {}).length)}
 								site={site}
 								user={user}
 								t={t}
@@ -941,9 +985,14 @@ export function Workspace({
 								events={view.events}
 								today={view.today}
 								blocked={busy || pending.length > 0}
-								refresh={async () => show(await q.read())}
+								refresh={async () => {
+									const next = await q.read();
+									show(next);
+									return next.events;
+								}}
 							/>
 							<BackupPanel
+								reportTypes={view.reportTypes}
 								site={site}
 								user={user}
 								events={view.events}
@@ -979,7 +1028,7 @@ export function Workspace({
 											/>
 										) : (
 											Object.entries(e.command)
-												.filter(([k]) => k !== "action")
+												.filter(([k]) => k !== "action" && k !== "attachment")
 												.map(([k, v]) => (
 													<div key={k}>
 														{w(

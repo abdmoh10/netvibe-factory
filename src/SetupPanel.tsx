@@ -146,9 +146,18 @@ export function SetupPanel({ user, site, t, w, refresh }: Props) {
 								{i.email} · {w(i.role)} ·{" "}
 								{i.accepted
 									? t("Active", "ንቁ")
-									: i.expires < Date.now()
+									: i.expires <= Date.now()
 										? t("Expired", "ጊዜው አልፏል")
 										: t("Pending", "በመጠባበቅ ላይ")}
+								{!i.accepted && i.expires <= Date.now() && (
+									<button
+										disabled={busy}
+										type="button"
+										onClick={() => void send("renew", { id: i.id })}
+									>
+										{t("Renew for 7 days", "ግብዣውን ለ7 ቀናት ያድሱ")}
+									</button>
+								)}
 								<button
 									disabled={busy}
 									type="button"

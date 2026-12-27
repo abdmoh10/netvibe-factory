@@ -1,7 +1,10 @@
 const assert = require("node:assert/strict");
 const http = require("node:http");
 const { readFileSync, existsSync } = require("node:fs");
-const { chromium } = require("playwright-core");
+const persistent = process.argv.includes("--webkit-profile");
+let disconnectApi = false;
+const useWebKit = persistent || process.argv.includes("--webkit");
+const { chromium, webkit } = require("playwright-core");
 const types = {
 	html: "text/html",
 	js: "text/javascript",
@@ -9,8 +12,10 @@ const types = {
 	png: "image/png",
 	webmanifest: "application/manifest+json",
 };
+let upgrade = "";
 let mismatch = false;
 const server = http.createServer((req, res) => {
+	if (disconnectApi && req.url.startsWith("/api/")) return req.socket.destroy();
 	if (req.url === "/api/synthetic/bakery")
 		return res
 			.writeHead(200, {
@@ -54,39 +59,86 @@ const server = http.createServer((req, res) => {
 		"Content-Type": types[path.split(".").pop()],
 		"Cache-Control": "no-store",
 	});
+	if (upgrade && path === "/sw.js")
+		return res.end(
+			readFileSync("dist/sw.js", "utf8").replace(
+				/netvibe-factory-shell-[a-f0-9]+/,
+				upgrade,
+			),
+		);
 	if (mismatch && path === "/index.html") return res.end("other version");
 	res.end(readFileSync(`dist${path}`));
 });
 async function run() {
 	await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 	const url = `http://127.0.0.1:${server.address().port}/`;
-	const browser = await chromium.launch({
-		executablePath: process.env.CHROME_BIN,
-		headless: true,
-		args: process.env.CHROME_ARGS ? JSON.parse(process.env.CHROME_ARGS) : [],
-	});
+	const { mkdtempSync, rmSync } = require("node:fs");
+	const profile = mkdtempSync(
+		require("node:path").join(require("node:os").tmpdir(), "factory-drill-"),
+	);
+	const engine = useWebKit && !persistent ? await webkit.launch() : null;
+	const launch = (offline) =>
+		persistent
+			? webkit.launchPersistentContext(profile, {
+					viewport: { width: 320, height: 640 },
+					isMobile: true,
+					hasTouch: true,
+				})
+			: useWebKit
+				? engine.newContext({
+						offline,
+						viewport: { width: 320, height: 640 },
+						isMobile: true,
+						hasTouch: true,
+					})
+				: chromium.launchPersistentContext(profile, {
+						offline,
+						viewport: { width: 320, height: 640 },
+						executablePath: process.env.CHROME_BIN,
+						headless: true,
+						args: process.env.CHROME_ARGS
+							? JSON.parse(process.env.CHROME_ARGS)
+							: [],
+					});
+	let context;
 	try {
-		const context = await browser.newContext({
-			viewport: { width: 320, height: 640 },
+		context = await launch(false);
+		const restricted = await context.newPage();
+		await restricted.addInitScript(() => {
+			Object.defineProperty(window, "localStorage", {
+				get() {
+					throw new DOMException("Storage blocked", "SecurityError");
+				},
+			});
+			Object.defineProperty(navigator, "standalone", { value: true });
 		});
+		await restricted.goto(url);
+		await restricted
+			.getByRole("button", { name: "አማርኛ" })
+			.click({ timeout: 10000 });
+		await restricted.getByRole("button", { name: "English" }).waitFor();
+		assert.equal(await restricted.getByText(/iPhone/).count(), 0);
+		await restricted.close();
 		const page = await context.newPage();
 		await page.goto(url);
-		await page.waitForFunction(
-			() => !!navigator.serviceWorker.controller,
-			null,
-			{ timeout: 10000 },
-		);
-		const cached = await page.evaluate(async () => {
-			await fetch("/api/probe", {
-				headers: { Authorization: "Bearer synthetic" },
+		if (!persistent) {
+			await page.waitForFunction(
+				() => !!navigator.serviceWorker.controller,
+				null,
+				{ timeout: 10000 },
+			);
+			const cached = await page.evaluate(async () => {
+				await fetch("/api/probe", {
+					headers: { Authorization: "Bearer synthetic" },
+				});
+				const keys = await caches.keys();
+				const entries = await (await caches.open(keys[0])).keys();
+				return entries.map((req) => new URL(req.url).pathname);
 			});
-			const keys = await caches.keys();
-			const entries = await (await caches.open(keys[0])).keys();
-			return entries.map((req) => new URL(req.url).pathname);
-		});
-		assert(cached.includes("/"));
-		assert(cached.some((p) => p.includes("Workspace-")));
-		assert(!cached.some((p) => p.startsWith("/api")));
+			assert(cached.includes("/"));
+			assert(cached.some((p) => p.includes("Workspace-")));
+			assert(!cached.some((p) => p.startsWith("/api")));
+		}
 		// Seed only the encrypted device slot via the real enrollment module.
 		const fixture = require("esbuild").buildSync({
 			entryPoints: ["src/device.ts"],
@@ -97,17 +149,31 @@ async function run() {
 			define: { "import.meta.env": "{}" },
 		});
 		await page.addScriptTag({ content: fixture.outputFiles[0].text });
-		const verify = () => page.evaluate(() => window.fixture.checkShell());
-		assert.equal(await verify(), true);
-		await page.evaluate(async () => {
-			const cache = await caches.open((await caches.keys())[0]);
-			await cache.delete("/");
-		});
-		mismatch = true;
-		assert.equal(await verify(), false);
-		mismatch = false;
-		assert.equal(await verify(), true);
-		console.log("Offline file repair and mixed-version rejection passed");
+		if (!persistent) {
+			const verify = () => page.evaluate(() => window.fixture.checkShell());
+			assert.equal(await verify(), true);
+			await page.evaluate(async () => {
+				const cache = await caches.open((await caches.keys())[0]);
+				await cache.delete("/");
+			});
+			mismatch = true;
+			assert.equal(await verify(), false);
+			await page.evaluate(async () => {
+				const cache = await caches.open((await caches.keys())[0]);
+				await cache.put("/", new Response("damaged"));
+			});
+			assert.equal(await verify(), false);
+			mismatch = false;
+			assert.equal(await verify(), true);
+			assert.equal(
+				await page.evaluate(async () => {
+					const cache = await caches.open((await caches.keys())[0]);
+					return (await (await cache.match("/")).text()).includes("<html");
+				}),
+				true,
+			);
+			console.log("Offline file repair and mixed-version rejection passed");
+		}
 		await page.evaluate(() =>
 			window.fixture.enroll(
 				{ uid: "clerk", token: async () => "test" },
@@ -121,17 +187,39 @@ async function run() {
 			),
 		);
 		await page.getByRole("button", { name: "አማርኛ" }).click();
+		await page.getByText("በiPhone ወይም iPad ላይ ይጫኑ").click();
+		await page.getByText(/በSafari/).waitFor();
+		assert(
+			await page.evaluate(
+				() => document.documentElement.scrollWidth <= innerWidth,
+			),
+		);
 		await page.close();
-		await context.setOffline(true);
-		server.close();
-		server.closeAllConnections();
-		const second = await context.newPage();
+		// WebKit automation can block navigation before service worker dispatch.
+		// Stop the server for both engines and additionally simulate airplane mode in Chromium.
+		if (!useWebKit) await context.setOffline(true);
+		if (persistent) {
+			disconnectApi = true;
+			await context.close();
+			context = await launch(false);
+		} else {
+			server.close();
+			server.closeAllConnections();
+		}
+		let second = await context.newPage();
 		second.setDefaultTimeout(7000);
 		const response = await second.goto(url);
-		assert(response.fromServiceWorker());
+		if (!useWebKit) assert(response.fromServiceWorker());
+		if (!persistent)
+			assert(await second.evaluate(() => !!navigator.serviceWorker.controller));
 		await second.getByRole("button", { name: "English" }).click();
-		await second.getByText(/Reconnect to sign in/).waitFor();
-		assert(await second.getByRole("button", { name: "Sign in" }).isDisabled());
+		await second.getByText("Install on iPhone or iPad").click();
+		await second.getByText(/In Safari/).waitFor();
+		if (!useWebKit) await second.getByText(/Reconnect to sign in/).waitFor();
+		if (!useWebKit)
+			assert(
+				await second.getByRole("button", { name: "Sign in" }).isDisabled(),
+			);
 		assert(
 			await second.evaluate(() =>
 				fetch("/api/probe").then(
@@ -163,23 +251,119 @@ async function run() {
 		await fill("customer", "Market");
 		await fill("qty", "4");
 		await fill("cents", "50");
+		// Simulate a full disk at the encrypted write, after stock validation.
+		await require("./storage.cjs")(second);
+		await click("Save");
+		await second.getByText(/Not saved. Free space/).waitFor();
+		await second.getByText(/Pending sync · 0/).waitFor();
+		assert.equal(
+			await second.locator('input[name="customer"]').inputValue(),
+			"Market",
+		);
 		await click("Save");
 		await second.getByText(/Pending sync · 1/).waitFor();
-		await second.reload();
+		if (useWebKit && !persistent) {
+			await second.close();
+		} else {
+			await context.close();
+			context = await launch(true);
+		}
+		second = await context.newPage();
+		second.setDefaultTimeout(7000);
+		const reopened = await second.goto(url);
+		if (!useWebKit) assert(reopened.fromServiceWorker());
+		if (!useWebKit) await second.getByText(/Reconnect to sign in/).waitFor();
 		assert.equal(await second.getByText(/Private-rolls/).count(), 0);
 		await openCopy();
 		await second
 			.getByText(/6 pieces/)
 			.first()
 			.waitFor();
+		await second.getByText(/Pending sync · 1/).waitFor();
+		await second.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+		const password = second.locator('input[name="unlock"]');
+		await password.waitFor();
+		assert.equal(await second.getByText(/Private-rolls/).count(), 0);
+		await fill("unlock", "test only password");
+		// Leave during password derivation, before the asynchronous unlock can resolve.
+		await password.evaluate((input) => {
+			input.form.requestSubmit();
+			window.dispatchEvent(new Event("pagehide"));
+		});
+		await second
+			.getByRole("button", { name: "Unlock branch", disabled: false })
+			.waitFor();
+		assert.equal(await password.inputValue(), "");
+		assert.equal(await second.getByText(/Private-rolls/).count(), 0);
+		await fill("unlock", "test only password");
+		await click("Unlock branch");
+		await second.getByText(/Pending sync · 1/).waitFor();
 		await click("Lock and return to sign-in");
 		assert.equal(await second.getByText(/Private-rolls/).count(), 0);
+		if (useWebKit) {
+			console.log(
+				persistent
+					? "WebKit encrypted sale survived process restart with static files online and API disconnected"
+					: "WebKit offline page reopen, encrypted sale and lock passed in one context",
+			);
+			return;
+		}
 		console.log("Private offline unlock, sale, restart and lock passed");
 		await context.setOffline(false);
 		await second.locator("button[type=submit]:enabled").first().waitFor();
+
+		await new Promise((resolve) =>
+			server.listen(Number(new URL(url).port), "127.0.0.1", resolve),
+		);
+		const update = () =>
+			second.evaluate(async () => {
+				const reg = await navigator.serviceWorker.ready;
+				await reg.update();
+				const worker = reg.installing || reg.waiting;
+				if (!worker) throw Error("Expected updated worker");
+				return new Promise((resolve) => {
+					const check = () => {
+						if (["installed", "redundant"].includes(worker.state))
+							resolve(worker.state);
+					};
+					worker.addEventListener("statechange", check);
+					check();
+				});
+			});
+		upgrade = "netvibe-factory-shell-broken";
+		mismatch = true;
+		assert.equal(await update(), "redundant");
+		assert(!(await second.evaluate(() => caches.keys())).includes(upgrade));
+		mismatch = false;
+		upgrade = "netvibe-factory-shell-upgraded";
+		assert.equal(await update(), "installed");
+		await second.goto("about:blank");
+		await context.setOffline(true);
+		server.close();
+		server.closeAllConnections();
+		assert((await second.goto(url)).fromServiceWorker());
+		await second.waitForFunction(async (name) => {
+			const keys = (await caches.keys()).filter((k) =>
+				k.startsWith("netvibe-factory-shell-"),
+			);
+			return keys.length === 1 && keys[0] === name;
+		}, upgrade);
+		if (!useWebKit) await second.getByText(/Reconnect to sign in/).waitFor();
+		assert.equal(await second.getByText(/Private-rolls/).count(), 0);
+		await openCopy();
+		await second.getByText(/Pending sync · 1/).waitFor();
+		await second
+			.getByText(/6 pieces/)
+			.first()
+			.waitFor();
+		console.log(
+			"Rejected mixed install and retained queued sale across shell upgrade",
+		);
 		console.log("Offline reopen, language, API isolation and reconnect passed");
 	} finally {
-		await browser.close();
+		await context?.close();
+		await engine?.close();
+		rmSync(profile, { recursive: true, force: true });
 	}
 }
 run().finally(() => {

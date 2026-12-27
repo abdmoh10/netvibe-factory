@@ -1,3 +1,4 @@
+import { bundled } from "./native";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { grants, type Scope } from "./access";
@@ -26,9 +27,16 @@ const Offline = lazy(async () => {
 		};
 	}
 });
+function preferredLanguage() {
+	try {
+		return localStorage.getItem("lang") === "am";
+	} catch {
+		return false;
+	}
+}
 function App() {
 	const [local, openLocal] = useState(false);
-	const [am, set] = useState(localStorage.lang === "am");
+	const [am, set] = useState(preferredLanguage);
 	const t: T = (en, et) => (am ? et : en);
 	const w = (name: string) => words[name]?.[am ? 1 : 0] ?? name;
 	const [offline, setOffline] = useState(false);
@@ -39,6 +47,7 @@ function App() {
 		const status = () => {
 			setOffline(!navigator.onLine);
 			if (!navigator.onLine) return;
+			if (bundled) return;
 			if (!("serviceWorker" in navigator)) {
 				setCacheError(true);
 				return;
@@ -135,7 +144,11 @@ function App() {
 				<button
 					type="button"
 					onClick={() => {
-						localStorage.lang = t("am", "en");
+						try {
+							localStorage.setItem("lang", t("am", "en"));
+						} catch {
+							// The language can still change for this session with storage disabled.
+						}
 						set(!am);
 					}}
 				>
@@ -285,6 +298,35 @@ function App() {
 						>
 							{t("Open offline", "ያለ ኢንተርኔት ይክፈቱ")}
 						</button>
+						{!bundled &&
+							!(navigator as Navigator & { standalone?: boolean }).standalone &&
+							!window.matchMedia?.("(display-mode: standalone)").matches && (
+								<details>
+									<summary>
+										{t("Install on iPhone or iPad", "በiPhone ወይም iPad ላይ ይጫኑ")}
+									</summary>
+									<ol>
+										<li>
+											{t(
+												"Sync pending work before switching. Keep your browser data.",
+												"ከመቀየርዎ በፊት በመጠባበቅ ላይ ያሉ መዝገቦችን ያመሳስሉ። የአሳሹን ውሂብ አያጥፉ።",
+											)}
+										</li>
+										<li>
+											{t(
+												"In Safari, tap Share → Add to Home Screen. Turn on Open as Web App if shown, then tap Add.",
+												"በSafari ውስጥ Share → Add to Home Screen ይጫኑ። Open as Web App ከታየ ያብሩትና Add ይጫኑ።",
+											)}
+										</li>
+										<li>
+											{t(
+												"While online, open Factory from the Home Screen, sign in and set up Offline access there.",
+												"ኢንተርኔት እያለ ከመነሻ ገጹ Factory ይክፈቱ፣ ይግቡና ያለ ኢንተርኔት መግቢያን ያዘጋጁ።",
+											)}
+										</li>
+									</ol>
+								</details>
+							)}
 						<span role="alert">{w(error)}</span>
 					</form>
 				</div>

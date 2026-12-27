@@ -171,3 +171,108 @@ test("added columns block incompatible snapshots even when a table is empty", as
 	await assert.rejects(runSnapshot(batch, archive, source, secret), /columns/);
 	assert.equal(bucket.size, 0);
 });
+
+test("corrupt replica fails the job without losing the verified primary", async () => {
+	const { batch, archive, secret, source, bucket, db } = fixture();
+	try {
+		const writes: string[] = [];
+		await assert.rejects(
+			runSnapshot(batch, archive, source, secret, {
+				async write(name) {
+					writes.push(name);
+				},
+				async read() {
+					return new Uint8Array([1, 2, 3]);
+				},
+			}),
+		);
+		assert.equal(writes.length, 1);
+		assert(writes[0].endsWith(".nvfs"));
+		assert(bucket.has(`${writes[0]}.verified`));
+	} finally {
+		db.close();
+	}
+});
+
+test("damaged primary falls back only to the requested recovery point", async (t) => {
+	const { batch, archive, secret, source, db } = fixture();
+	const dir = mkdtempSync(join(tmpdir(), "factory-copies-"));
+	t.after(() => {
+		db.close();
+		rmSync(dir, { recursive: true, force: true });
+	});
+	const { recoverCopies } = await import("../checks/serverRecovery");
+	const marker = await runSnapshot(batch, archive, source, secret);
+	const clean = await archive.read(marker.path);
+	const broken = clean.slice();
+	broken[broken.length - 1] ^= 1;
+	const path = join(dir, "copy.sqlite");
+	const restore = (time: string) =>
+		recoverCopies(
+			source,
+			secret,
+			time,
+			path,
+			() => broken,
+			() => clean,
+		);
+	await assert.rejects(restore("2000-01-01T00:00:00.000Z"), /Neither copy/);
+	assert(!existsSync(path));
+	const result = await restore(marker.created);
+	assert.equal(result.copy, "replica");
+	assert.equal(result.events, 1);
+	let retried = false;
+	await assert.rejects(
+		recoverCopies(
+			source,
+			secret,
+			marker.created,
+			path,
+			() => clean,
+			() => {
+				retried = true;
+				return clean;
+			},
+		),
+		/EEXIST/,
+	);
+	assert.equal(retried, false);
+});
+
+test("full server restore preserves the original report bytes", async (t) => {
+	const { db, batch, archive, secret, source } = fixture();
+	const dir = mkdtempSync(join(tmpdir(), "factory-reports-"));
+	t.after(() => {
+		db.close();
+		rmSync(dir, { recursive: true, force: true });
+	});
+	const attachment = {
+		type: "jpg",
+		data: btoa("\xff\xd8\xffsynthetic\xff\xd9"),
+	};
+	const payload = JSON.stringify({
+		action: "archive",
+		kind: "pastReport",
+		documentRef: "sample",
+		recordDate: "2025-01-01",
+		details: "Sample",
+		attachment,
+	});
+	db.prepare(
+		"INSERT INTO journal VALUES('a','main',2,?,'alice','2026-01-01T00:00:00.000Z',?)",
+	).run(crypto.randomUUID(), payload);
+	const marker = await runSnapshot(batch, archive, source, secret);
+	const path = join(dir, "report.sqlite");
+	await recoverServer(await archive.read(marker.path), secret, source, path);
+	const copy = new DatabaseSync(path, { readOnly: true });
+	try {
+		assert.equal(
+			copy
+				.prepare("SELECT payload FROM journal WHERE tenant='a' AND seq=2")
+				.get()?.payload,
+			payload,
+		);
+	} finally {
+		copy.close();
+	}
+});

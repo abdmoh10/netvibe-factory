@@ -1,0 +1,7 @@
+{
+  "appId":"com.netvibe.factory.staging",
+  "appName":"NetVibeFactory Staging",
+  "webDir":"web",
+  "server":{"hostname":"netvibefactory.localhost","androidScheme":"https","cleartext":false},
+  "android":{"allowMixedContent":false,"webContentsDebuggingEnabled":false}
+}

@@ -31,7 +31,19 @@ export default {
 					audience: project,
 					requiredClaims: ["exp", "iat", "sub", "auth_time"],
 				});
+				const signedIn = payload.auth_time;
+				if (
+					typeof signedIn !== "number" ||
+					!Number.isSafeInteger(signedIn) ||
+					signedIn <= 0 ||
+					typeof payload.iat !== "number" ||
+					!Number.isSafeInteger(payload.iat) ||
+					signedIn > payload.iat ||
+					payload.iat > Math.floor(Date.now() / 1000)
+				)
+					return "";
 				return payload.email_verified === true &&
+					typeof payload.sub === "string" &&
 					payload.sub &&
 					payload.sub.length <= 128
 					? {

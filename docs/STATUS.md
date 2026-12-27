@@ -1,6 +1,31 @@
-# Development status · 26 December 2026
+# Development status · 27 December 2026
 
 Staging infrastructure partially provisioned. No production deployment.
+To conserve usage, start from the last verified commit and review changes relevant to the next task. Batch related edits and run the full required checks once per batch. Repeat only for changed code or a failed check.
+The Worker validates sign-in and issuance times. The isolated staging drill checks every public shell file against the build digest. Next, verify live sign-in and installed clients after staging deployment is authorized.
+
+
+Interrupted payment reviews now offer a read-only status check in English and Amharic. The synthetic UI test loses the approval response and verifies a single submission. The selected ID stays in memory only. Real billing policy and device checks remain pending.
+
+Owners can renew expired pending invitations with a new ID for seven days. A synthetic boundary test covers stale links, repeated requests, active staff and other branches. The billing query now checks reviewer access when reading pending transfers, including when access changes during loading. Next, verify the bilingual staff flow on physical devices.
+
+CSV imports now check for an exact match after lost confirmation. Owners can repeat the read after reconnecting without sending a second import. This check is available while the preview stays open.
+
+The bilingual owner CSV preview groups counts and known amounts by record type. The simulated owner workflow confirms two sales and blocks a duplicate upload. Next, check readability on an older phone with an Amharic spreadsheet.
+
+The backup watchdog checks the exact success value and upload time. The local storage drill covers empty, incorrect and oversized values followed by a successful monitor run. External alert delivery still needs verification.
+
+Backup monitoring now rejects duplicate object versions across the primary and replica. The isolated storage drill checks that two bindings to one bucket leave the previous success heartbeat unchanged. Independent retention and alert delivery still require staging verification.
+
+The service backup monitor, download reader and decryptor share the same size limits. Synthetic checks cover empty payloads, oversize files and the maximum allowed size. Next, verify alert routing and retention in an authorized isolated environment. External notifications remain unconfigured.
+
+Offline reads now recheck shift time after storage access. Writes recheck it inside the transaction after encryption. The synthetic expiry test verifies that a late expense is rejected and the two earlier entries survive reopening.
+
+Offline access now cancels an unfinished unlock and clears the password when the page is hidden. The browser drill checks that private stock stays hidden and a fresh unlock recovers the pending sale.
+
+Offline readiness now detects damaged cached files and unconfirmed repair writes. This checks public app files only. It does not change encrypted branch records. The persistent WebKit test timed out once waiting for unlock during concurrent checks and passed on a separate rerun. The cause remains unconfirmed.
+
+Linux WebKit recovered a pending synthetic sale and the correct stock after a browser restart with the API disconnected and static files available. Full offline cold startup remains unverified in persistent WebKit. Next, verify the installed Home Screen app after an offline device restart on iOS.
 
 | Phase | Implemented | Evidence |
 | --- | --- | --- |
@@ -90,3 +115,101 @@ The dedicated NetVibeFactory Cloudflare account has a new netvibefactory-staging
 Wrangler dry run confirmed the staging bindings. The local Wrangler server could not enumerate host interfaces in the sandbox. Miniflare instead verified static assets, missing files and API authentication. Chromium passed offline reopening with a redirect on /index.html after the cache was changed to request / directly.
 
 Next verify the live Worker and test synthetic sign-in. Validate installed iOS and older hardware before pilot. Native APK and Windows .exe builds remain pending.
+
+### 27 December 2026 · Secondary archive drill
+
+Optional encrypted replica support verified locally with synthetic D1 and two simulated R2 buckets. The isolated recovery drill restored the replica. A corrupt secondary copy failed the job while retaining the verified primary. Lint, typecheck, 39 tests, build and local Worker drills passed. No remote configuration changed. Next add stale-marker and missing-copy detection. Independent retention policies and alert delivery remain unconfigured.
+
+### 27 December 2026 · Backup monitoring
+
+Added a separate read-only monitor for missing or overdue snapshot copies and invalid verification markers. Lint, typecheck, 42 tests, build, local Worker checks and the isolated replica restore passed. The synthetic monitor drill detected a missing replica after restoration. No live schedule, alert destination, retention rule or infrastructure change. Next verify monitoring of missed check runs and recovery from damaged copies.
+
+### 27 December 2026 · Missed checks and damaged primary recovery
+
+The local recovery tool can select a matching replica when primary authentication fails. A separate watchdog checks the storage timestamp of successful monitor runs. Synthetic drills covered missing and overdue status, unchanged status after replica loss, refusal of mismatched recovery dates and overwrite protection. Lint, typecheck, 43 tests, build and local Worker drills passed. External monitoring, retention and notifications remain unconfigured. Next address private historical report attachments and their backup coverage. Device sign-off and native installers remain pending.
+
+### 27 December 2026 · Private historical originals
+
+Owners can attach one PDF, JPEG or PNG up to 64 KiB to a manual historical record. The normal workspace omits file contents. On-demand downloads recheck branch ownership. Encrypted branch exports and full server restores preserve the original bytes. The monitor logs a warning at 75% of the 8 MiB plaintext snapshot ceiling. Large archives still require separate storage and coordinated recovery.
+
+46 automated tests, lint, typecheck and builds passed. Mobile Chromium downloaded a synthetic PNG byte for byte, verified a branch export and reopened offline. Tests covered restricted roles, cross-branch access, invalid formats, size limits, retry and isolated full recovery. No real files or remote data were used. Next verify device-specific offline installation and upgrade paths. Native packages, physical devices, independent retention and external alert delivery remain pending.
+
+### Offline app updates
+
+The bilingual sign-in screen now explains Home Screen setup. New service workers validate each cached file before activation. Local 320px Chromium checks rejected a mismatched update and rotated the shell version with unchanged app assets. With the server stopped, reopening required unlock and retained one pending sale and six remaining units. Lint, typecheck, 46 tests, build, snapshot drill and mobile browser checks passed locally.
+
+Next verify actual Home Screen installation, device restart, update and sync on iOS. Android APK and Windows installer packaging and device verification remain open. Independent backup retention and external alert delivery still need verification.
+
+### Resuming interrupted sales
+
+The signed-in retry queue now resumes on workspace load and return to the foreground as well as reconnect. A mobile Chromium test queued two synthetic sales of three units each, interrupted writes on reconnect and simulated foreground return, checked the same operation ID and signed in again. The queue cleared and four of ten units remained. This covers browser retries only. Physical iOS suspension, installed app upgrades, Android and Windows remain unverified. Next check device-specific startup and the authenticated offline copy renewal flow.
+
+### Offline renewal on weak connections
+
+The bilingual renewal screen now explains when sync is in progress and how to retry an unconfirmed request. The mobile Chromium drill dropped a response after the synthetic server accepted an expense. After reload and sign-in, retry sent an identical payload and activity showed one expense. Empty renewals now use one authorized snapshot request, covered by a request-count assertion.
+
+Lint, typecheck, all 46 tests, build, snapshot recovery, mobile browser and offline checks passed locally. Next verify installed app lifecycle and storage persistence. Physical iOS, Android APK and Windows installer checks remain pending.
+
+### 27 December 2026 · Browser restart and backup monitoring
+
+Added optional persistent storage with English and Amharic guidance. A synthetic sale survived a complete Linux Chromium process restart with the server stopped. Unlock showed one pending sale and six remaining units. Mobile checks simulated denial and approval. The monitor now scans both archives. A test verified that an older healthy pair cannot mask a missing newest primary when the replica survives.
+
+Lint, typecheck, 47 tests, build, isolated snapshot restore, Worker and both browser drills passed locally. Next verify physical iOS installation and storage pressure. Android APK and Windows installer work remains open. Independent retention and external alert delivery are unverified. No live configuration changed.
+
+### 27 December 2026 · Storage exhaustion and backup replacement
+
+The bilingual workspace distinguishes a failed local write from an unconfirmed sync. A simulated IndexedDB quota failure left the customer field intact and the queue empty. Retrying once and restarting Chromium offline showed one pending sale and the expected six units. New R2 snapshot markers include the destination object version. The local recovery drill restored a synthetic replica, then detected a same-size replacement and a missing copy.
+
+Lint, typecheck, 47 tests, build, snapshot and Worker drills, mobile browser and offline checks passed. Next test storage pressure during device renewal. Physical devices, iOS installation, Android APK and Windows installer remain unverified. Independent retention and external alert delivery remain unconfigured.
+
+### 27 December 2026 · Interrupted renewal
+
+Added bilingual recovery guidance for a full device during preparation or renewal. The mobile drill lost an accepted expense response, reloaded, simulated a quota failure while persisting the renewed copy, then reloaded and retried. All three payloads matched and the journal showed one expense. Lint, typecheck, 47 tests, build, recovery, Worker and browser checks passed locally. Next verify installed app lifecycle and physical storage behavior separately.
+
+### 27 December 2026 · Secondary archive history
+
+The optional REPLICA_DAYS monitor checks the most recent evidence for each requested completed UTC day. Synthetic tests covered older replica history without a matching primary, invalid markers, a missing day and invalid settings. The local storage drill verified a missing day prevents heartbeat renewal even with a healthy recent pair. Lint, typecheck, 48 tests, build, isolated recovery, Worker and Chromium checks passed locally.
+
+No retention period was selected. Live retention enforcement and external notification delivery remain unconfigured. Next verify recovery of a historical secondary snapshot after primary expiry. Installed device checks and native packaging remain open.
+
+### 27 December 2026 · Historical service recovery
+
+Added an optional --at UTC check for restoring a single encrypted service snapshot. The isolated Worker drill simulated primary expiry, rejected a newer file, restored the older location from the retained replica and refused to overwrite the restored SQLite file. The synthetic source retained its newer location. Lint, typecheck, 48 tests, build, Worker, recovery and Chromium checks passed locally.
+
+Next test recovery when a retained file is truncated or unavailable. Live retention enforcement, alert delivery and device verification remain open. No remote database or storage operations were performed.
+
+### 27 December 2026 · Recovery file checks
+
+The local service recovery command now limits file reads before allocation. The isolated drill rejected a missing file and a truncated file without creating an output database, then completed the valid historical recovery. All 48 tests, lint, typecheck, build, Worker, recovery and browser checks passed locally. Next verify installed device workflows and plan independent retention enforcement separately from monitoring.
+
+### 27 December 2026 · Native staging clients
+
+Added an isolated native build, Capacitor Android generation, a sandboxed Electron desktop client, staging-only API routing and restricted preflight handling. Synthetic builds passed the local file comparison, Chromium startup with no external requests and missing-file rejection. The web entry measured 94,603 compressed bytes. Lint, typecheck, 50 tests, build, recovery, Worker and browser drills passed locally.
+
+- Windows x64: the standard NSIS workflow stopped on missing Wine. Direct NSIS compilation produced an unsigned staging installer using synthetic settings. Verified the packaged application archive against the built assets. Installation, real sign-in, offline restart and upgrade remain untested on Windows.
+- Android: generated and synced the branded project. Gradle could not download its distribution and this host lacks an Android SDK and full JDK. No APK was produced. Device checks remain open.
+- iOS: Home Screen installation and physical offline verification remain pending.
+
+Next compile on an Android build host and validate the three installed clients separately. Rebuild with the approved Factory staging public settings before authenticated testing. No live deployment, signing, release or remote migration was performed.
+
+### 27 December 2026 · Android package integrity
+
+The generated staging project passed identity, icon, offline asset and backup exclusion checks. An archive fixture exercised the ZIP reader. Negative tests rejected damaged, missing and unlisted interface files. Lint, typecheck, 51 tests, builds, isolated restore, Worker and Chromium drills passed locally. The local host still lacks Android build tools. Verify debug assembly and signature separately before hardware testing. No release or deployment.
+
+### 27 December 2026 · Packaged session checks
+
+The previous Android CI step assembled and verified a synthetic debug APK without uploading it. Added a Chromium session drill for the shared native bundle. It tests sign-in with intercepted identity responses, encrypted enrollment, two disconnected reloads, one expense write and renewal with a missing asset. The packaged client now gives app-specific instructions in English and Amharic. The 320px check passed in both languages. Local lint, typecheck, 51 tests, builds, recovery, Worker and browser checks passed.
+
+Next verify authenticated sessions with the separately approved staging configuration. Real Android, Windows and iOS installation, restart and upgrade checks remain open. No production resources or credentials were used.
+
+### 27 December 2026 · Desktop restarts
+
+The Windows entry now requests one process per profile and restores the current window on repeated launches. A simulated Windows test checked the duplicate exit and window behavior. This environment blocks the local socket used by Electron's Linux single-instance lock. The lock is Windows-specific and remains unverified on a real Windows host.
+
+The Linux Electron drill ran the actual desktop entry with a temporary profile, intercepted sign-in and local API. Two process restarts preserved the encrypted pending expense, required unlock and produced one server write. Lint, typecheck, 52 tests, build, isolated recovery, Worker, Chromium and native bundle checks passed. Next rebuild and verify the installer on Windows, including second launch, restart and upgrade. No live services were used.
+
+### 27 December 2026 · Mobile WebKit
+
+Blocked language preference storage no longer prevents startup or switching languages. Standalone sessions hide installation help. The Linux WebKit mobile drill reopened offline with the local server stopped, required unlock and retained a pending sale across page reopen. A separate persistent WebKit profile failed a basic cache readback. Full WebKit restart and physical iOS checks remain open.
+
+Lint, typecheck, 52 tests, builds, recovery, Chromium, packaged session and Linux Electron drills passed locally. Initial compressed web entry was 94,679 bytes. Next validate Home Screen persistence and hardware-specific upgrades separately.

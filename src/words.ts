@@ -1,4 +1,8 @@
 export const words: Record<string, [string, string]> = {
+	invalidReport: [
+		"Choose a PDF, JPG or PNG up to 64 KB.",
+		"እስከ 64 KB የሆነ PDF፣ JPG ወይም PNG ይምረጡ።",
+	],
 	review: ["Offline entry for review", "ለግምገማ የቀረበ መረጃ"],
 	resolve: ["Review closed", "ግምገማው ተዘግቷል"],
 	recordedAt: ["Device time", "የመሣሪያው ሰዓት"],
@@ -6,6 +10,10 @@ export const words: Record<string, [string, string]> = {
 	devicePassword: [
 		"Offline password (12+ characters)",
 		"የመስመር ውጭ ይለፍ ቃል (12 ፊደላት ወይም በላይ)",
+	],
+	storageFull: [
+		"Not saved. Free space on this device without clearing app or browser data, then try again.",
+		"አልተቀመጠም። የመተግበሪያውን ወይም የአሳሹን ውሂብ ሳያጠፉ በመሣሪያው ላይ ቦታ ያስለቅቁ፣ ከዚያ እንደገና ይሞክሩ።",
 	],
 	deviceError: [
 		"Check your offline password, account, branch and connection.",

@@ -77,6 +77,28 @@ test("offline restart, authorization, stale tabs, expiry and retry after lost ac
 	);
 	await assert.rejects(reconcile(user, s, pass, true), /pendingFirst/);
 	const clock = Date.now;
+	// Begin a valid expense, then expire the shift while encrypting it.
+	const encrypt = crypto.subtle.encrypt.bind(crypto.subtle);
+	const delayed = t.mock.method(
+		crypto.subtle,
+		"encrypt",
+		async (...args: Parameters<typeof encrypt>) => {
+			const cipher = await encrypt(...args);
+			Date.now = () => second.expires;
+			return cipher;
+		},
+	);
+	try {
+		await assert.rejects(
+			second.add({ action: "expense", note: "late", cents: 100 }),
+			/expiredDevice/,
+		);
+	} finally {
+		delayed.mock.restore();
+		Date.now = clock;
+	}
+	assert.equal(second.count(), 2);
+	assert.equal((await localShift(pass)).count(), 2);
 	try {
 		Date.now = () => second.created + shift;
 		await assert.rejects(localShift(pass), /expiredDevice/);
@@ -195,7 +217,15 @@ test("offline mill balances, holds and revoked sync retain pending records", asy
 	assert.deepEqual(synced?.lots, sheet.lots);
 	await checkEnrollment(user.uid, [{ ...site, role: "store" }]);
 	await assert.rejects(localShift(password), /denied/);
+	const serve = globalThis.fetch;
+	let reads = 0;
+	globalThis.fetch = async (url, init) => {
+		assert.equal(init?.method ?? "GET", "GET");
+		reads++;
+		return serve(url, init);
+	};
 	await reconcile(user, site, password);
+	assert.equal(reads, 1, "empty renewal needs one authorized snapshot");
 	assert.equal((await localShift(password)).count(), 0);
 	await reconcile(user, site, password, true);
 });

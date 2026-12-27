@@ -35,16 +35,25 @@ export function renew(start: string, months: number) {
 const reviewer = "SELECT 1 FROM reviewers WHERE uid=?";
 const business =
 	"SELECT tenant,company,owner FROM workplaces WHERE branch='main'";
-export async function billing(db: Store, uid: string, body: unknown) {
+export async function billing(
+	db: Store,
+	uid: string,
+	body: unknown,
+	review?: string,
+) {
 	const admin = (await db.query(reviewer, uid)).length === 1;
 	if (body === undefined) {
+		if (review !== undefined && !z.uuid().safeParse(review).success)
+			return null;
 		const offers = await db.query(
 			"SELECT * FROM offers WHERE active=1 ORDER BY months",
 		);
 		const transfers = await db.query(
-			`SELECT t.*,b.company FROM transfers t JOIN (${business}) b USING(tenant) WHERE t.owner=? OR (?=1 AND t.status='pending') ORDER BY submitted DESC`,
+			`SELECT t.*,b.company FROM transfers t JOIN (${business}) b USING(tenant) WHERE t.owner=? OR (EXISTS(${reviewer}) AND (t.status='pending' OR (t.id=? AND t.reviewer=?))) ORDER BY submitted DESC`,
 			uid,
-			Number(admin),
+			uid,
+			review ?? "",
+			uid,
 		);
 		return { admin, offers, transfers };
 	}

@@ -1,3 +1,4 @@
+const assert = require("node:assert/strict");
 const { spawn } = require("node:child_process");
 
 const { chromium: engine } = require("playwright-core");
@@ -128,7 +129,42 @@ const { chromium: engine } = require("playwright-core");
 					await p.getByText(customer, { exact: false }).first().waitFor();
 				}
 				await p.getByText("4 pieces", { exact: false }).first().waitFor();
-				await p.context().setOffline(false);
+				// Simulate a reachable network with an unavailable write endpoint.
+				const attempts = [];
+				const blockWrites = async (route) => {
+					const req = route.request();
+					if (req.method() !== "POST") return route.continue();
+					attempts.push(req.postDataJSON().id);
+					await route.abort();
+				};
+				await p.route("**/api/**", blockWrites);
+				const waitForRetry = async (trigger) => {
+					const failed = p.waitForEvent(
+						"requestfailed",
+						(req) => req.method() === "POST",
+					);
+					await trigger();
+					await failed;
+					await p
+						.locator("button:enabled")
+						.filter({ hasText: "Retry sync" })
+						.waitFor();
+				};
+				await waitForRetry(() => p.context().setOffline(false));
+				await waitForRetry(() =>
+					p.evaluate(() =>
+						document.dispatchEvent(new Event("visibilitychange")),
+					),
+				);
+				assert.equal(attempts.length, 2);
+				assert(attempts[0] && attempts[0] === attempts[1]);
+				await p.unroute("**/api/**", blockWrites);
+				await p.reload();
+				await login("owner");
+				await p
+					.getByRole("button", { name: "Refresh", exact: true })
+					.first()
+					.waitFor();
 				await p.getByText("Retry sync").waitFor({ state: "detached" });
 				await p.getByText("4 pieces", { exact: false }).first().waitFor();
 				await check("two disconnected sales reconciled");
@@ -147,6 +183,26 @@ const { chromium: engine } = require("playwright-core");
 				await details("Previous records and reports");
 				await p.getByText("APR-24", { exact: true }).first().waitFor();
 				await check("CSV preview and save");
+				await click("Add past record");
+				await p.locator("select[name=kind]").selectOption("pastReport");
+				await input("recordDate", "2024-05-01");
+				await input("documentRef", "MAY-24");
+				await p.locator("textarea[name=details]").fill("May sample");
+				const image = require("node:fs").readFileSync("dist/factory-180.png");
+				await p.locator("input[name=attachment]").setInputFiles({
+					name: "sample.png",
+					mimeType: "image/png",
+					buffer: image,
+				});
+				await click("Save");
+				const originalDownload = p.waitForEvent("download");
+				await p.getByRole("button", { name: /Download original/ }).click();
+				const original = await originalDownload;
+				if (
+					!image.equals(require("node:fs").readFileSync(await original.path()))
+				)
+					throw Error("Wrong report bytes");
+				await check("private original round trip");
 				await details("Back up this branch");
 				const password = "synthetic mobile test only";
 				await input("password", password);
@@ -165,8 +221,22 @@ const { chromium: engine } = require("playwright-core");
 				await details("Offline access");
 				await input("deviceSecret", password);
 				await input("deviceRepeat", password);
+				await p.evaluate(() => {
+					navigator.storage.persisted = async () => false;
+				});
 				await click("Prepare this device");
 				await p.getByText(/Encrypted branch saved/).waitFor();
+				// Exercise both browser decisions without requesting a real permission.
+				await p.evaluate(() => {
+					navigator.storage.persist = async () => false;
+				});
+				await click("Request persistent storage");
+				await p.getByText(/storage was not confirmed/).waitFor();
+				await p.evaluate(() => {
+					navigator.storage.persist = async () => true;
+				});
+				await click("Request persistent storage");
+				await p.getByText(/Persistent storage enabled/).waitFor();
 				await click("Sign out");
 				await click("Open offline");
 				await input("unlock", password);
@@ -180,6 +250,31 @@ const { chromium: engine } = require("playwright-core");
 				await login("owner");
 				await details("Offline access");
 				await input("deviceSecret", password);
+				// Commit the expense on the synthetic server, then lose only its response.
+				const sent = [];
+				const interrupt = async (route) => {
+					const req = route.request();
+					if (req.method() !== "POST") return route.continue();
+					sent.push(req.postDataJSON());
+					if (sent.length !== 1) return route.continue();
+					const accepted = await route.fetch();
+					assert(accepted.ok());
+					await route.abort();
+				};
+				await p.route("**/api/**", interrupt);
+				await click("Sync and renew");
+				await p.getByText(/Sync not confirmed/).waitFor();
+				await p.reload();
+				await login("owner");
+				await details("Offline access");
+				await input("deviceSecret", password);
+				await require("./storage.cjs")(p);
+				await click("Sync and renew");
+				await p.getByText(/Offline copy not renewed/).waitFor();
+				await p.reload();
+				await login("owner");
+				await details("Offline access");
+				await input("deviceSecret", password);
 				await click("Sync and renew");
 				await p.getByText(/Encrypted branch saved/).waitFor();
 				await details("Activity and traceability");
@@ -187,7 +282,15 @@ const { chromium: engine } = require("playwright-core");
 					.getByText(/Offline transport/)
 					.first()
 					.waitFor();
-				await check("device enrollment, local expense and authenticated sync");
+				await p.unroute("**/api/**", interrupt);
+				assert.equal(sent.length, 3);
+				assert.deepEqual(sent[1], sent[2]);
+				assert(sent[0].id);
+				assert.deepEqual(sent[0], sent[1]);
+				assert.equal(await p.getByText(/Offline transport/).count(), 1);
+				await check(
+					"lost expense acknowledgement, restart and authenticated retry",
+				);
 				await click("Sign out");
 				await click("Open offline");
 				await input("unlock", password);

@@ -1,23 +1,31 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { Scope } from "./access";
 import { recover } from "./backup";
 import { historicalTypes, type State } from "./domain";
-import { preview, template, types } from "./history";
+import {
+	historyMatches,
+	preview,
+	summarizeHistory,
+	template,
+	types,
+} from "./history";
 import { request, type Session } from "./session";
 
 type Props = {
+	hasFiles: boolean;
 	site: Scope;
 	user: Session;
 	events: State["events"];
 	today: string;
 	t: (en: string, am: string) => string;
 	w: (s: string) => string;
-	refresh: () => Promise<void>;
+	refresh: () => Promise<State["events"] | undefined>;
 	blocked: boolean;
 };
 export function HistoryTools({
 	site,
 	user,
+	hasFiles,
 	events,
 	today,
 	t,
@@ -29,9 +37,10 @@ export function HistoryTools({
 	const [msg, say] = useState("");
 	const [busy, wait] = useState(false);
 	const [check, result] = useState("");
-	const { records, issues } = csv
-		? preview(csv, today, events)
-		: { records: [], issues: [] };
+	const { records, issues } = useMemo(
+		() => (csv ? preview(csv, today, events) : { records: [], issues: [] }),
+		[csv, today, events],
+	);
 	const path = `/api/${encodeURIComponent(site.tenant)}/${encodeURIComponent(site.branch)}`;
 	const errors: Record<string, string> = {
 		format: t(
@@ -47,6 +56,35 @@ export function HistoryTools({
 			"የብር መጠን እስከ ሁለት አስርዮሽ ቦታ ያስገቡ።",
 		),
 	};
+	const [uncertain, pending] = useState<typeof records>();
+	async function verify(batch: typeof records) {
+		wait(true);
+		try {
+			const latest = await refresh();
+			if (!latest) throw Error("Unavailable");
+			pending(undefined);
+			if (historyMatches(batch, latest)) {
+				setCsv("");
+				say(t("All rows are already saved.", "ሁሉም መዝገቦች ተቀምጠዋል።"));
+			} else
+				say(
+					t(
+						"Check the updated preview before retrying.",
+						"ከመድገምዎ በፊት የተዘመነውን ቅድመ እይታ ያረጋግጡ።",
+					),
+				);
+		} catch {
+			pending(batch);
+			say(
+				t(
+					"Save unconfirmed. Reconnect and check before retrying.",
+					"መቀመጡ አልተረጋገጠም። እንደገና ይገናኙና ከመድገምዎ በፊት ያረጋግጡ።",
+				),
+			);
+		} finally {
+			wait(false);
+		}
+	}
 	async function save() {
 		if (blocked || busy || issues.length || !records.length) return;
 		wait(true);
@@ -64,12 +102,7 @@ export function HistoryTools({
 				say(t("Saved. Refresh to see records.", "ተቀምጧል። ለማየት ያድሱ።"));
 			}
 		} catch {
-			say(
-				t(
-					"Refresh to check for duplicates before retrying.",
-					"ከመድገምዎ በፊት ያድሱና ድግግሞሽ ያረጋግጡ።",
-				),
-			);
+			await verify(records);
 		} finally {
 			wait(false);
 		}
@@ -102,7 +135,7 @@ export function HistoryTools({
 					)}
 					<input
 						type="file"
-						disabled={busy}
+						disabled={busy || !!uncertain}
 						accept=".csv,text/csv"
 						onChange={async (e) => {
 							const file = e.currentTarget.files?.[0];
@@ -137,28 +170,68 @@ export function HistoryTools({
 							{t("Review before saving", "ከማስቀመጥዎ በፊት ያረጋግጡ")} ·{" "}
 							{site.location ?? site.branch} · {records.length}
 						</p>
+						{issues.length ? (
+							<p role="status">
+								{t(
+									"Fix all errors and select the file again. This preview cannot be saved.",
+									"ሁሉንም ስህተቶች ያርሙና ፋይሉን እንደገና ይምረጡ። ይህን ቅድመ እይታ ማስቀመጥ አይቻልም።",
+								)}
+							</p>
+						) : (
+							<ul>
+								{summarizeHistory(records).map(
+									({ kind, count, missing, cents }) => (
+										<li key={kind}>
+											{w(kind)} · {count}
+											{missing < count && (
+												<>
+													{" "}
+													· {t("Known total", "የታወቀ ድምር")}{" "}
+													{(cents / 100).toFixed(2)} ETB
+												</>
+											)}
+											{missing > 0 && (
+												<>
+													{" "}
+													· {t("Amount unknown", "መጠኑ ያልታወቀ")} {missing}
+												</>
+											)}
+										</li>
+									),
+								)}
+							</ul>
+						)}
 						<div style={{ maxHeight: 300, overflow: "auto" }}>
 							{records.map((c) => (
 								<article key={JSON.stringify([c.kind, c.documentRef])}>
 									{c.recordDate} · {w(c.kind)} · {c.documentRef}
 									<br />
 									{c.details}{" "}
-									{c.cents !== undefined && `${(c.cents / 100).toFixed(2)} ETB`}
+									{c.cents === undefined
+										? t("Amount unknown", "መጠኑ ያልታወቀ")
+										: `${(c.cents / 100).toFixed(2)} ETB`}
 								</article>
 							))}
 						</div>
 						<button
 							type="button"
-							disabled={blocked || busy || !!issues.length || !records.length}
-							onClick={save}
+							disabled={
+								blocked ||
+								busy ||
+								(!uncertain && (!!issues.length || !records.length))
+							}
+							onClick={uncertain ? () => verify(uncertain) : save}
 						>
-							{t("Confirm import", "ማስገባት ያረጋግጡ")}
+							{uncertain
+								? t("Check saved records", "የተቀመጡ መዝገቦችን ያረጋግጡ")
+								: t("Confirm import", "ማስገባት ያረጋግጡ")}
 						</button>
 						<button
 							type="button"
 							disabled={busy}
 							onClick={() => {
 								setCsv("");
+								pending(undefined);
 								say("");
 							}}
 						>
@@ -170,6 +243,14 @@ export function HistoryTools({
 			</details>
 			<details>
 				<summary>{t("Check a backup", "መጠባበቂያ ቅጂ ይፈትሹ")}</summary>
+				{hasFiles && (
+					<p>
+						{t(
+							"Comparing originals downloads the branch files again. Your backup stays on this device.",
+							"ለማነጻጸር የቅርንጫፉ ዋና ፋይሎች እንደገና ይወርዳሉ። ቅጂዎ በዚህ መሣሪያ ይቆያል።",
+						)}
+					</p>
+				)}
 				<p>
 					{t(
 						"Checks this branch’s file on this device. No data will be replaced.",
@@ -197,15 +278,25 @@ export function HistoryTools({
 								doc.industry !== site.industry
 							)
 								throw Error();
+							const original = hasFiles
+								? (
+										await request<State>(
+											user,
+											`${path}?attachments=full`,
+											undefined,
+											"owner",
+										)
+									).events
+								: events;
 							const matches =
-								doc.events.length === events.length &&
+								doc.events.length === original.length &&
 								doc.events.every(
 									(e, i) =>
-										e.id === events[i].id &&
-										e.time === events[i].time &&
-										e.actor === events[i].actor &&
+										e.id === original[i].id &&
+										e.time === original[i].time &&
+										e.actor === original[i].actor &&
 										JSON.stringify(e.command) ===
-											JSON.stringify(events[i].command),
+											JSON.stringify(original[i].command),
 								);
 							form.reset();
 							result(

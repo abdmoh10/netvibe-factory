@@ -3,6 +3,7 @@ import type { Store } from "./api";
 
 const name = z.string().trim().min(1).max(70);
 const scope = { tenant: name, branch: name };
+const invitationLifetime = 7 * 86400000;
 const input = z.discriminatedUnion("action", [
 	z.strictObject({
 		action: z.literal("start"),
@@ -17,6 +18,7 @@ const input = z.discriminatedUnion("action", [
 		email: z.email().max(254).toLowerCase(),
 		role: z.enum(["store", "operator", "quality", "sales"]),
 	}),
+	z.strictObject({ action: z.literal("renew"), ...scope, id: z.uuid() }),
 	z.strictObject({ action: z.literal("revoke"), ...scope, id: z.uuid() }),
 	z.strictObject({ action: z.literal("accept"), id: z.uuid() }),
 ]);
@@ -91,6 +93,17 @@ export async function setup(
 				c.tenant,
 				c.location,
 			);
+		} else if (c.action === "renew") {
+			rows = await db.query(
+				`UPDATE invitations SET id=?, expires=? WHERE id=? AND tenant=? AND branch=? AND accepted IS NULL AND expires<=? AND EXISTS(${owner}) RETURNING id`,
+				id,
+				now + invitationLifetime,
+				c.id,
+				c.tenant,
+				c.branch,
+				now,
+				...args,
+			);
 		} else if (c.action === "invite") {
 			if (email === c.email) return null;
 			rows = await db.query(
@@ -98,7 +111,7 @@ export async function setup(
 				id,
 				c.email,
 				c.role,
-				now + 7 * 86400000,
+				now + invitationLifetime,
 				...args,
 				...args,
 				c.tenant,

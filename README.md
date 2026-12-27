@@ -40,17 +40,18 @@ In **Record sale**, choose the batch, then select a pack or the base unit. Enter
 
 ### Register a practice factory
 
-Choose New owner, create a business and open Staff and branches. Invite newstaff@example.org to one branch, sign out and choose New staff to accept. Invitations appear in the app for seven days. They send no external messages. Remove a pending or accepted invitation to withdraw access. Reinvite to change roles. New branches inherit the industry and start with empty stock. The demo identities are local only.
+Choose New owner, create a business and open Staff and branches. Invite newstaff@example.org to one branch, sign out and choose New staff to accept. Invitations appear in the app for seven days. They send no external messages. Choose **Renew for 7 days** on an expired invitation to keep the same branch, email and role. The old invitation stops working. Remove a pending or accepted invitation to withdraw access. Reinvite to change roles. New branches inherit the industry and start with empty stock. The demo identities are local only.
 
 The production client includes Firebase account creation and verification. A verified session is required to accept an invitation. No real account or email is needed for tests. Apply local schema files in numerical order on a fresh test database.
 
 ### Practice manual billing
 
 Use a newly registered practice factory. Under Subscriptions select the sample plan and report a fictional bank or Telebirr reference. Sign in as Payment reviewer to approve or reject it. Reviewers are provisioned separately in the database, never by a browser role selector outside development. Submitted months and total price are preserved when a plan is retired. An approval extends the recorded end date by calendar months. No funds move and access enforcement is disabled. No real plans or reviewers are seeded by migrations.
+If the connection drops during review, stay on the page and choose **Check payment status** after reconnecting. This reads the decision without submitting it again. Completed decisions are available through this check only to the original reviewer while authorized. Owners still see their own payment history.
 
 ### Interrupted sales and mobile checks
 
-After online sign-in the open sales screen accepts multiple disconnected sales. Queued deductions appear immediately. Financial totals are confirmed by the server. Reconnection retries entries in order with stable IDs. Resolve a rejected entry before later ones can sync. Do not clear site storage while records are pending. Use a dedicated device profile for synthetic data. Use the separate device setup below for offline restarts.
+After online sign-in the open sales screen accepts multiple disconnected sales. Queued deductions appear immediately. Financial totals are confirmed by the server. The signed-in workspace retries entries in order with stable IDs when you reconnect, return to the app or reopen the same workspace online. Resolve a rejected entry before later ones can sync. Do not clear site storage while records are pending. Use a dedicated device profile for synthetic data. Use the separate device setup below for offline restarts.
 
 With a compatible local Chromium executable set CHROME_BIN to its path, then run `npm run test:browser`. The optional mobile test starts an isolated local server on port 5187 and stops it on exit. The regular CI checks run without a browser.
 
@@ -66,11 +67,15 @@ The [offline delivery plan](docs/OFFLINE.md) covers Windows desktop (.exe), Andr
 
 ### Previous records and backups
 
-As Owner, select Add past record. Choose an original Gregorian date, type and unique reference. Enter details or load a short UTF-8 .txt summary, review it and save. Optionally record the amount in ETB. Find records by month under Previous records and reports. These entries leave live inventory and financial totals unchanged.
+As Owner, select Add past record. Choose an original Gregorian date, type and unique reference. Enter details or load a short UTF-8 .txt summary, review it and save. Optionally record the amount in ETB and attach one trusted PDF, JPG or PNG up to 64 KiB. Choose Download original under Previous records and reports to save a private copy on your device. Keep downloads on a protected device. Find records by month under Previous records and reports. These entries leave live inventory and financial totals unchanged.
 
 After syncing, open Back up this branch and download an encrypted .nvf file. Store it separately from the device and keep the password somewhere safe. Repeat for each branch. See [backup coverage and recovery](docs/RECOVERY.md) before relying on it.
 
 ### Import records from a spreadsheet
+
+If confirmation is lost, keep the preview open. Reconnect and choose **Check saved records**. This reads the branch without resending the file.
+
+Before confirming a CSV import, compare the counts and known ETB totals for each record type. Blank amounts appear separately. Correct any errors in the spreadsheet and select the file again.
 
 In the owner's branch, open **Import previous records (CSV)** and download the blank template. Save the spreadsheet as a comma-separated UTF-8 CSV file. Use the exact five columns below.
 
@@ -94,9 +99,13 @@ After building, use the same Chromium configuration as the mobile checks and run
 ### Prepare a branch for offline work
 
 1. Sign in online on a personal device, select a branch and finish any pending sync. Open **Offline access**. Set a separate password of at least 12 characters and choose **Prepare this device**. Keep that password safe. There is no recovery for a lost password.
+   If available, choose **Request persistent storage**. Keep syncing frequently even if granted.
+   If a sale shows **Not saved** because the device is full, free space elsewhere and retry the open form. Keep browser and app data intact.
 2. Sign out. Choose **Open offline** and unlock the branch. One user and branch are supported per browser profile. The provisional window is 12 hours from preparation or renewal. Hiding the page or 10 minutes of inactivity relocks it.
 3. Record permitted receipts, production, sales and expenses. New batches stay on hold until online inspection. Check the pending count. This is a local copy and another device can change stock meanwhile.
 4. Lock the copy, sign in online as the same user, select the same branch and choose **Offline access → Sync and renew** with the offline password. Do this before resuming normal online work. Only remove access after syncing. Do not uninstall or clear browser storage with pending work.
+   If sync is unconfirmed, reconnect and retry **Sync and renew**. Keep the original copy and avoid entering the records again.
+   If renewal fails because storage is full, keep the old copy and free space elsewhere before retrying **Sync and renew**. The server may already have accepted the records.
 
 5. If sync reports an entry sent for review, do not enter it again. The branch owner opens **Offline entries to review**, checks the actual stock and payment, handles any necessary correction separately and records the outcome with **Close review**. Closing only saves a note.
 
@@ -117,3 +126,31 @@ Use the NetVibeFactory account and the netvibefactory-staging Worker only. The s
 Set the Workers Builds source branch to `feat/factory-web`, disable other branch builds and use Node 24. Set the three VITE_FIREBASE variables described above using the registered staging Web app. Keep credentials out of Git. Use `node checks/staging.cjs && npm run build` as the build command and `node checks/staging.cjs && npx wrangler@4.177.0 deploy --config wrangler.staging.json` as the deploy command. This configuration does not publish backups, attach custom domains or configure production.
 
 After deployment check that the root, service worker and manifest return 200 without redirects. An unauthenticated /api must return 401. Verify sign-in using only approved synthetic accounts before testing offline installation.
+
+The full-service snapshot drill now restores the encrypted secondary copy. See [secondary archive recovery](docs/RECOVERY.md#optional-secondary-archive) for verification, limits and failure handling. Manual branch exports remain separate.
+
+The build includes a [read-only backup monitor](docs/RECOVERY.md#read-only-backup-monitor). The local snapshot drill checks freshness, same-size object replacement and loss of the secondary archive after recovery. It rejects encrypted archive sizes outside the recovery tool’s limits before recording success. It also rejects a single stored object presented as both copies. The watchdog rejects malformed success signals even when fresh. No notification is sent.
+The optional REPLICA_DAYS check detects missing days in secondary backup history. See [retention checks](docs/RECOVERY.md#check-retained-daily-copies).
+
+The [recovery guide](docs/RECOVERY.md#recovering-with-a-damaged-primary) covers optional second-copy recovery and a separate check for missed backup monitoring. Both are tested locally with synthetic data.
+
+For iPhone and iPad, expand **Install on iPhone or iPad** at sign-in. Complete online setup from the Home Screen icon. See [offline upgrade checks](docs/OFFLINE.md) before changing devices.
+
+For an expired primary backup, use [single-copy recovery with an exact creation time](docs/RECOVERY.md#recover-a-retained-copy-after-primary-expiry) to verify the historical service snapshot.
+
+See [native staging builds](docs/OFFLINE.md#native-staging-builds) for the shared local bundle, Android project generation, Windows packaging and device checks. Native dependencies are separate from the web installation.
+
+The [Android package checks](docs/OFFLINE.md#android-package-verification) compare the generated project and APK against the local offline bundle. Device verification is tracked separately.
+
+The [packaged session drill](docs/OFFLINE.md#packaged-session-drill) exercises the compiled interface against simulated identity responses and the in-memory Factory API without using a live account.
+
+The [desktop restart drill](docs/OFFLINE.md#desktop-process-restart-drill) tests a local Electron profile with synthetic sign-in, encrypted offline work and reconnect sync.
+
+If you leave during offline unlock, enter your password again when you return. Pending entries stay on the device.
+If offline access expires while saving, sync and renew online. Check the synced records before entering the transaction again.
+
+Offline setup checks cached app files locally and re-downloads only missing or damaged files from the same build. Keep site data intact if repair fails.
+
+Run `npm run test:webkit` after installing the matching WebKit test browser and building. This runs both the server-off page reopening test and the browser restart test with static files available and API access cut off. See [mobile coverage and limits](docs/OFFLINE.md#webkit-mobile-check).
+
+The local Worker drill verifies routed offline files and rejects signed test identities with future issuance, invalid authentication times or authentication after issuance. A refreshed token may have an earlier sign-in time.

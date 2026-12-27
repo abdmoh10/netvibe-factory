@@ -1,11 +1,13 @@
 // No account, network storage, or production configuration is used by this drill.
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { Miniflare } from "miniflare";
+import monitor, { checkArchives } from "../src/snapshots/monitor";
 import { migrate, recoverServer } from "./serverRecovery";
 
 const key = randomBytes(32).toString("hex");
@@ -15,7 +17,7 @@ const mf = new Miniflare({
 	scriptPath: "dist-worker/snapshot.js",
 	compatibilityDate: "2025-06-01",
 	d1Databases: ["DB"],
-	r2Buckets: ["ARCHIVE"],
+	r2Buckets: ["ARCHIVE", "REPLICA", "HEARTBEATS"],
 	bindings: { FACTORY_SOURCE: source, SNAPSHOT_KEY: key },
 });
 const dir = mkdtempSync(join(tmpdir(), "factory-worker-"));
@@ -45,7 +47,9 @@ try {
 	const marker = await bucket.get(`${file.key}.verified`);
 	assert(marker);
 	assert.equal(JSON.parse(await marker.text()).path, file.key);
-	const stored = await bucket.get(file.key);
+	const replica = await mf.getR2Bucket("REPLICA");
+	assert(await replica.get(`${file.key}.verified`));
+	const stored = await replica.get(file.key);
 	assert(stored);
 	const restored = await recoverServer(
 		new Uint8Array(await stored.arrayBuffer()),
@@ -54,6 +58,156 @@ try {
 		join(dir, "drill.sqlite"),
 	);
 	assert.equal(restored.sites, 1);
+	const env = {
+		ARCHIVE: bucket,
+		REPLICA: replica,
+		FACTORY_SOURCE: source,
+		MAX_AGE_HOURS: "24",
+	};
+	const { checkHeartbeat } = await import("../src/snapshots/watchdog");
+	const HEARTBEATS = await mf.getR2Bucket("HEARTBEATS");
+	const watch = { HEARTBEATS, FACTORY_SOURCE: source, MAX_CHECK_MINUTES: "15" };
+	await assert.rejects(checkHeartbeat(watch), /Missing/);
+	const heartbeatKey = `${source}/monitor-ok`;
+	for (const invalid of ["no", "failed", ""]) {
+		await HEARTBEATS.put(heartbeatKey, invalid);
+		await assert.rejects(checkHeartbeat(watch), /Invalid backup heartbeat/);
+	}
+	await monitor.scheduled({} as ScheduledController, { ...env, HEARTBEATS });
+	await checkHeartbeat(watch);
+
+	const beforeGap = await HEARTBEATS.head(heartbeatKey);
+	assert(beforeGap);
+	// Read the primary twice through separate bindings. A single copy cannot prove redundancy.
+	const alias = await mf.getR2Bucket("ARCHIVE");
+	await assert.rejects(
+		monitor.scheduled({} as ScheduledController, {
+			...env,
+			REPLICA: alias,
+			HEARTBEATS,
+		}),
+		{ message: "Factory backup alert replica-duplicate" },
+	);
+	assert.equal(
+		(await HEARTBEATS.head(heartbeatKey))?.version,
+		beforeGap.version,
+	);
+	// A fresh pair must not mask missing historical recovery points.
+	await assert.rejects(
+		monitor.scheduled({} as ScheduledController, {
+			...env,
+			HEARTBEATS,
+			REPLICA_DAYS: "2",
+		}),
+		/retention-gap/,
+	);
+	assert.equal(
+		(await HEARTBEATS.head(heartbeatKey))?.version,
+		beforeGap.version,
+	);
+	await assert.rejects(
+		checkHeartbeat(watch, Date.now() + 16 * 60000),
+		/Overdue/,
+	);
+	const current = await checkArchives(env);
+	assert.equal(current.bytes, stored.size);
+	await assert.rejects(
+		checkArchives(env, Date.now() + 25 * 3600000),
+		/overdue/,
+	);
+	// Replace only a synthetic replica with equal-length bytes, preserving its marker.
+	const altered = new Uint8Array(stored.size);
+	await replica.put(file.key, altered);
+	await assert.rejects(checkArchives(env), /replica-invalid/);
+	console.log(
+		"Replacement of a verified replica detected without downloading it",
+	);
+	await replica.delete(file.key);
+	const stamp = () => HEARTBEATS.head(`${source}/monitor-ok`);
+	const previous = await stamp();
+	assert(previous);
+	await assert.rejects(
+		monitor.scheduled({} as ScheduledController, { ...env, HEARTBEATS }),
+		/replica-missing/,
+	);
+	assert.equal((await stamp())?.version, previous.version);
+	await assert.rejects(checkArchives(env), /replica-missing/);
+	console.log("Backup freshness and missing replica detection passed");
+	// Produce two distinct recovery points in the isolated simulated buckets.
+	async function capture(location: string) {
+		const previous = new Set((await replica.list()).objects.map((o) => o.key));
+		await db
+			.prepare("UPDATE workplaces SET location=? WHERE tenant='demo'")
+			.bind(location)
+			.run();
+		await worker.scheduled();
+		const path = (await replica.list()).objects.find(
+			(o) => !previous.has(o.key) && o.key.endsWith(".nvfs"),
+		)?.key;
+		assert(path);
+		const proof = await replica.get(path + ".verified");
+		assert(proof);
+		const { created } = await proof.json<{ created: string }>();
+		return { path, created };
+	}
+	const older = await capture("East");
+	const newer = await capture("West");
+	assert.notEqual(older.created, newer.created);
+	await bucket.delete([older.path, older.path + ".verified"]);
+	assert.equal(await bucket.head(older.path), null);
+	const output = join(dir, "historical.sqlite");
+	const input = join(dir, "retained.nvfs");
+	async function replay(path?: string) {
+		if (path) {
+			const copy = await replica.get(path);
+			assert(copy);
+
+			writeFileSync(input, new Uint8Array(await copy.arrayBuffer()), {
+				mode: 0o600,
+			});
+		}
+		return spawnSync(
+			process.execPath,
+			[
+				"--import",
+				"tsx",
+				"checks/recoverServer.ts",
+				source,
+				input,
+				output,
+				"--at",
+				older.created,
+			],
+			{ input: key, encoding: "utf8" },
+		);
+	}
+	assert.match((await replay()).stderr, /ENOENT/);
+	assert(!existsSync(output));
+	writeFileSync(input, new Uint8Array(20), { mode: 0o600 });
+	assert.match((await replay()).stderr, /Invalid snapshot length/);
+	assert(!existsSync(output));
+	const wrong = await replay(newer.path);
+	assert.match(wrong.stderr, /Wrong recovery point/);
+	assert(!existsSync(output));
+	const right = await replay(older.path);
+	assert.equal(right.status, 0, right.stderr);
+	assert.match((await replay(older.path)).stderr, /EEXIST/);
+	const historical = new DatabaseSync(output, { readOnly: true });
+	try {
+		assert.equal(
+			historical.prepare("SELECT location FROM workplaces").get()?.location,
+			"East",
+		);
+	} finally {
+		historical.close();
+	}
+	assert.equal(
+		await db.prepare("SELECT location FROM workplaces").first("location"),
+		"West",
+	);
+	console.log(
+		"Historical replica restored after simulated primary expiry without changing source",
+	);
 	console.log("Local scheduled Worker, D1, R2 and isolated restore passed");
 } finally {
 	await mf.dispose();

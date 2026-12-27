@@ -16,8 +16,54 @@ export async function recoverServer(
 	secret: string,
 	source: string,
 	destination: string,
+	expected?: string,
 ) {
 	const snapshot = await openSnapshot(file, await loadKey(secret), source);
+	if (
+		expected !== undefined &&
+		(snapshot.created !== expected ||
+			new Date(expected).toISOString() !== expected)
+	)
+		throw Error("Wrong recovery point");
+	return restore(snapshot, destination);
+}
+
+export async function recoverCopies(
+	source: string,
+	secret: string,
+	expected: string,
+	destination: string,
+	primary: () => Uint8Array<ArrayBuffer>,
+	replica: () => Uint8Array<ArrayBuffer>,
+) {
+	const key = await loadKey(secret);
+	if (new Date(expected).toISOString() !== expected)
+		throw Error("Expected UTC snapshot creation time");
+	const read = async (load: typeof primary) => {
+		const snapshot = await openSnapshot(load(), key, source);
+		if (snapshot.created !== expected) throw Error("Wrong recovery point");
+		return snapshot;
+	};
+	let snapshot: Awaited<ReturnType<typeof read>>;
+	let copy = "primary";
+	try {
+		snapshot = await read(primary);
+	} catch {
+		copy = "replica";
+		try {
+			snapshot = await read(replica);
+		} catch {
+			throw Error("Neither copy matches the authenticated recovery point");
+		}
+	}
+	// Never retry a local write or replay error against a second copy.
+	return { ...restore(snapshot, destination), copy };
+}
+function restore(
+	snapshot: Awaited<ReturnType<typeof openSnapshot>>,
+	destination: string,
+) {
+	const source = snapshot.source;
 	closeSync(openSync(destination, "wx", 0o600));
 	let complete = false;
 	try {

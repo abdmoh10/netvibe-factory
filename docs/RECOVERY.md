@@ -2,7 +2,7 @@
 
 ## Available in development
 
-An owner can record historical sales, purchases, production, stock counts, expenses and report summaries. The branch journal retains original date, server entry time and actor. References must be unique within a type and branch, ignoring case. Text files supply up to 1,000 characters of editable summary. Original files are not retained. Use unique references for each period. Do not re-enter historical sales as current sales.
+An owner can record historical sales, purchases, production, stock counts, expenses and report summaries. The branch journal retains original date, server entry time and actor. References must be unique within a type and branch, ignoring case. Text files supply up to 1,000 characters of editable summary. The text importer retains the summary only. Owners can separately attach one original PDF, PNG or JPEG of up to 65,536 bytes per manual record. Use unique references for each period. Do not re-enter historical sales as current sales.
 
 ## Manual backup
 
@@ -22,13 +22,17 @@ The utility authenticates and decrypts the file, checks its schema and replays e
 
 ## Remaining before pilot
 
-- Add private original report attachments and native workbook support. CSV preview and duplicate checks are available. Keep opening balances distinct from historical summaries.
+- Scale private attachments beyond the small-file limit and add native workbook support. CSV preview and duplicate checks are available. Keep opening balances distinct from historical summaries.
 - Validate the scheduled Worker against a separate staging destination, define retention, surface last success and configure missed-run and failure alerts. Decide retention and cost before provisioning anything.
 - Test device replacement, partial loss, corruption and branch-specific restore without exposing another tenant. Add authorized recovery after read-only verification and reconcile outstanding offline queues.
 
 ## Verification and bulk history
 
 The owner can decrypt a branch file locally and replay its journal without uploading the file or overwriting anything. A match compares ordered IDs, actors, timestamps and commands against the loaded journal. Refresh and finish syncing before comparing. The check covers neither unsynced devices nor independent server backups.
+
+If import confirmation fails, the app requests current owner records. It checks type, reference, date, details and amount for every previewed row. A blank amount differs from zero. If the read fails, reconnect and choose Check saved records. This only reads the branch. If records differ, review the updated preview and resolve any duplicates before confirming again. The preview is held in memory. After closing the app, reload the branch and select the original file to check for duplicates.
+
+Check the preview against the original spreadsheet. Each type has its own count and subtotal for known amounts. A blank amount is unknown and a zero is included. A group with no amounts shows no subtotal. Errors hide the summary and disable confirmation until the corrected file is selected. These historical figures do not change current stock or cash.
 
 CSV history preview accepts up to 100 rows and 65,536 input bytes. The server independently parses and validates the entire batch, checks branch ownership again at insertion and rejects stale journal positions. Each imported record is a normal archive event and survives encrypted export. A retry with duplicate references is rejected. Check history before trying again after a lost response.
 
@@ -56,3 +60,65 @@ unset snapshot_key
 ```
 
 The tool restores a new, private plaintext database from the repository's migrations. It uses fixed table names and bound values, restores triggers, replays each journal and checks integrity. It refuses existing destinations. Verify the source, time, membership, inventory and finance totals against expected figures. Never connect this drill copy to live services. A live recovery requires explicit authorization, identity reconciliation and a separate cutover plan.
+
+### Optional secondary archive
+
+The scheduled full-service snapshot Worker accepts an optional REPLICA bucket. When configured, it stores the same encrypted file under the same path after primary verification. It reads each copy back, verifies the decoded data and only then publishes that destination's marker. A failed secondary write or verification fails the job. The valid primary remains available. A primary failure prevents replication for that run.
+
+Monitor both destinations separately. Compare paths and timestamps, and treat a missing or stale secondary marker as an incomplete backup. Both copies need the same recovery key. Store that key separately. Independent permissions, retention and failure notifications require separate setup and approval. An extra bucket alone cannot protect against loss of the entire account. The local drill restores from the replica. No bucket or timer is provisioned by these tests.
+
+### Read-only backup monitor
+
+The build emits dist-worker/monitor.js separately from the snapshot writer. It needs read access to ARCHIVE and REPLICA, the same FACTORY_SOURCE and an explicit MAX_AGE_HOURS from 1 to 168. No database or decryption key is required. Set the allowed age above the approved backup interval plus normal completion time. Run the check independently after the expected completion window. An in-progress copy can trigger an unverified result.
+
+The monitor checks the size of each selected primary, replica and historical copy against the service recovery limits. Files must exceed 28 bytes of encryption overhead and contain at most 8 MiB of encrypted payload. Even if the marker agrees with an invalid size, the check fails without refreshing the success heartbeat. Passing this check alone cannot confirm recovery. Use an isolated restore to verify the contents.
+
+A replica-duplicate alert means both bindings returned the same object version for the selected backup. Check the bucket assignments before trusting redundancy. A missing object version also fails the check. The monitor compares storage versions even for legacy markers. Distinct versions alone cannot establish independent retention or separate administrative access. Verify those policies separately and keep testing isolated restores.
+
+The monitor lists recent UTC prefixes in both buckets and checks the most recently uploaded snapshot or verification marker against both copies. Both archive bindings need list access. If only the secondary retains the latest snapshot, the missing primary triggers a failure even when an older pair remains healthy. If all evidence disappears from both buckets, the age check can still pass until the surviving pair expires. It checks marker paths, sizes and timestamps. It fails the scheduled invocation on missing, overdue or inconsistent evidence. A storage outage yields a generic error without provider details. New R2 verification markers record the individual object version returned by each write. A changed version fails the check even when the size matches. Earlier markers without versions still use the original checks. A matching version cannot prove the contents are readable. Keep running authenticated isolated restores. Independent monitoring of missed checks and external alert delivery remain unconfigured.
+
+### Recovering with a damaged primary
+
+For a local drill, obtain both encrypted files from the same archive path and independently confirm the expected snapshot creation time in UTC. Supply the key via stdin as above. Append the replica filename and the exact creation timestamp to the normal recovery command. This example uses fictional data.
+
+```sh
+printf '%s' "$snapshot_key" | npm run recover:server -- netvibe-factory-staging primary.nvfs drill.sqlite replica.nvfs 2026-12-27T00:00:00.000Z
+```
+
+The tool reports which copy it restored. If the primary is missing, damaged or has a different source or creation time, it tries the secondary. Both must pass the same checks to qualify. An existing destination or a replay failure stops the drill. Keep the recovered plaintext file private.
+
+### Detect a stopped monitor
+
+Optionally bind HEARTBEATS to a separate private status bucket. Only a successful check of both archives updates the source-specific monitor-ok object. The watchdog reads only the two-byte success value `ok` and uses the storage upload time for freshness. Empty, oversized or incorrect values fail even when recently uploaded. Restrict writes to the monitor. The value itself does not authenticate the writer. The independently built dist-worker/watchdog.js needs only read access to HEARTBEATS, the same FACTORY_SOURCE and MAX_CHECK_MINUTES (1 to 10080). Use a threshold longer than the intended monitoring interval plus expected delays. The watchdog fails on absent, future, unreadable or overdue storage timestamps. Schedule it separately and monitor its own execution externally. No live schedule or notification channel is enabled.
+
+### Historical report originals
+
+The API checks the owner and branch for uploads, downloads and full exports. Normal branch responses include only file types keyed by record ID. Original bytes are stored as base64 in the private archive event. No public media URLs or uploaded filenames are retained. Format signatures and sizes are checked, but the application does not scan for malware. Only attach trusted documents. CSV imports do not carry attachments.
+
+Use the updated client for backup and verification. The encrypted branch export requests the full journal. The encrypted server snapshot covers the same bytes through the journal table. The downloaded original and restored SQLite file are plaintext. Do not share either file on an unprotected device.
+
+This design is for small synthetic datasets. Every record is still replayed on the server. Base64 adds about a third to file size. Attachments count toward the 8 MiB full snapshot ceiling across all branches. The monitor logs a capacity warning at 6 MiB of plaintext (75% of this limit) without invalidating the successful check. Before larger imports or a pilot, add separate private storage with coordinated restore tests. No storage services were provisioned.
+
+### Check retained daily copies
+
+The monitor can check daily recovery points independently of primary retention. Leave REPLICA_DAYS unset until the secondary archive has accumulated the intended history. For daily schedules, set it to the approved number of completed UTC days from 1 through 31. The current partial day is excluded. Monitoring adds list requests for older replica prefixes and metadata and marker reads for up to one candidate per day.
+
+For each day the latest uploaded replica file or verification marker identifies the snapshot to check. A missing day raises retention-gap. Missing, replaced or inconsistent evidence fails the check even if an older snapshot exists that day. The monitor withholds its success heartbeat on failure. Investigate the archive and run an isolated authenticated restore before relying on it.
+
+This setting only audits evidence. It never expires files, locks storage, configures lifecycle rules or sends notifications. Independent access controls, retention enforcement and alert routing still require separate setup.
+
+### Recover a retained copy after primary expiry
+
+When only one encrypted service snapshot remains, confirm its source and exact creation timestamp against a trusted record from the backup run. Use the UTC creation time including milliseconds, distinct from the upload or verification time. The following local example uses a fictional recovery point.
+
+```sh
+read -r -s -p 'Snapshot key ' snapshot_key
+printf '%s' "$snapshot_key" | npm run recover:server -- netvibe-factory-staging retained.nvfs historical.sqlite --at 2026-12-27T00:00:00.000Z
+unset snapshot_key
+```
+
+The tool authenticates the encrypted snapshot and checks its creation time before creating a new private SQLite file. A different timestamp or existing destination stops the drill. Keep the resulting plaintext offline in a protected location. Check expected historical records there. This command never writes to D1. Manual branch exports use the separate branch recovery command.
+
+The synthetic Worker drill changes a sample location between two backups and removes only the older simulated primary and its marker. It rejects the newer file for the historical request, restores the earlier location from the replica and checks that the source still has the newer location.
+
+Use a completed local download. The service recovery command checks the opened file type and size before allocating memory. It rejects incomplete reads and size changes. A missing or truncated single copy leaves no output database. Obtain another verified copy for that same recovery point.

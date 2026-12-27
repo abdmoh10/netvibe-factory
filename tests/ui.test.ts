@@ -176,5 +176,129 @@ test("storekeeper retries a delivery, owner makes bread and sells packs", async 
 	await click("Save");
 	await click("Add past record");
 	assert.match(document.body.textContent, /March production summary/);
+	await click("Cancel");
+	await pause();
+	const input = document.querySelector('input[accept=".csv,text/csv"]');
+	assert(input);
+	const csv =
+		"date,type,reference,details,etb\n2024-03-01,sale,Old1,Old shop,12.50\n2024-03-02,sale,Old2,Other shop,";
+	Object.defineProperty(input, "files", {
+		configurable: true,
+		value: [new File([csv], "records.csv")],
+	});
+	const selectCsv = async () => {
+		input.dispatchEvent(new window.Event("change", { bubbles: true }));
+		await pause();
+	};
+	await selectCsv();
+	assert.match(document.body.textContent, /Known total 12.50 ETB/);
+	assert.match(document.body.textContent, /Amount unknown 1/);
+	await click("Confirm import");
+	for (
+		let i = 0;
+		i < 100 && !document.body.textContent.includes("Records saved");
+		i++
+	)
+		await pause();
+	assert.match(document.body.textContent, /Records saved · 2/);
+	await pause();
+	await selectCsv();
+	assert.match(document.body.textContent, /Fix all errors/);
+	assert.equal(
+		Array.from(document.querySelectorAll("button")).find(
+			(b) => b.textContent === "Confirm import",
+		)?.disabled,
+		true,
+	);
+	await click("Cancel import");
+	await pause();
+	const originalFetch = globalThis.fetch;
+	let posts = 0;
+	let disconnected = false;
+	globalThis.fetch = async (url, init) => {
+		if (disconnected) throw Error("offline");
+		const response = await originalFetch(url, init);
+		if (String(url).includes("import=history") && init?.method === "POST") {
+			posts++;
+			disconnected = true;
+			throw Error("offline");
+		}
+		return response;
+	};
+	Object.defineProperty(input, "files", {
+		value: [new File([csv.replaceAll("Old", "New")], "new.csv")],
+	});
+	await selectCsv();
+	await click("Confirm import");
+	for (
+		let i = 0;
+		i < 100 && !document.body.textContent.includes("Save unconfirmed");
+		i++
+	)
+		await pause();
+	assert.match(document.body.textContent, /Save unconfirmed/);
+	disconnected = false;
+	await click("Check saved records");
+	for (
+		let i = 0;
+		i < 100 &&
+		!document.body.textContent.includes("All rows are already saved");
+		i++
+	)
+		await pause();
+	assert.match(document.body.textContent, /All rows are already saved/);
+	assert.equal(posts, 1);
+	globalThis.fetch = originalFetch;
+	await click("Sign out");
+	const post = async (path: string, body: object) =>
+		app.request(path, {
+			headers: { Authorization: "sampleowner" },
+			method: "POST",
+			body: JSON.stringify(body),
+		});
+	const { tenant } = (await (
+		await post("/api/setup", {
+			action: "start",
+			company: "Practice",
+			industry: "mill",
+			location: "East",
+		})
+	).json()) as { tenant: string };
+	assert(
+		(
+			await post("/api/billing", {
+				action: "submit",
+				tenant,
+				offer: "sample",
+				method: "bank",
+				reference: "DEMO987",
+			})
+		).ok,
+	);
+	const selector = document.querySelector("select");
+	assert(selector);
+	selector.value = "reviewer";
+	Object.assign(globalThis, { confirm: () => true });
+	let decisions = 0;
+	globalThis.fetch = async (url, init) => {
+		const response = await originalFetch(url, init);
+		if (String(url) === "/api/billing" && init?.method === "POST") {
+			decisions++;
+			throw Error("offline");
+		}
+		return response;
+	};
+	await click("Sign in");
+	await click("Approve");
+	await click("Check payment status");
+	for (
+		let i = 0;
+		i < 100 && !document.body.textContent.includes("Practice · Approved");
+		i++
+	)
+		await pause();
+	assert.match(document.body.textContent, /Practice · Approved/);
+	assert.equal(decisions, 1);
+	globalThis.fetch = originalFetch;
 	dom.window.close();
 });

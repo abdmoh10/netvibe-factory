@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { allowed, type Scope } from "./access";
+import { attachment } from "./attachment";
 import { bakery } from "./industries/bakery";
 import { dairy } from "./industries/dairy";
 import { mill } from "./industries/mill";
@@ -90,6 +91,7 @@ export const schema = z.discriminatedUnion("action", [
 	}),
 	z.strictObject({
 		action: z.literal("archive"),
+		attachment: attachment.optional(),
 		kind: z.enum(historicalTypes),
 		recordDate: z.iso.date(),
 		documentRef: label,

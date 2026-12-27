@@ -1,3 +1,11 @@
+async function verifyFile(path, result) {
+	const digest = await crypto.subtle.digest(
+		"SHA-256",
+		await result.arrayBuffer(),
+	);
+	if (btoa(String.fromCharCode(...new Uint8Array(digest))) !== digests[path])
+		throw Error("Different build");
+}
 // The build prepends version and files. Only these same-origin public assets are cached.
 self.addEventListener("install", (event) => {
 	event.waitUntil(
@@ -22,6 +30,7 @@ self.addEventListener("install", (event) => {
 							response.headers.get("content-type")?.includes("text/html"))
 					)
 						throw Error("Missing app file");
+					await verifyFile(path, response);
 				}
 			} catch (error) {
 				await caches.delete(version);
@@ -69,6 +78,17 @@ self.addEventListener("fetch", (event) => {
 	);
 });
 
+async function intact(cache, path) {
+	const saved = await cache.match(path);
+	if (!saved || saved.status !== 200) return false;
+	try {
+		await verifyFile(path, saved);
+		return true;
+	} catch {
+		return false;
+	}
+}
+
 // Only repair files from this build. Never mix a newer index with an older bundle.
 self.addEventListener("message", (event) => {
 	const port = event.ports[0];
@@ -78,23 +98,17 @@ self.addEventListener("message", (event) => {
 			try {
 				const cache = await caches.open(version);
 				for (const path of files) {
-					if (await cache.match(path)) continue;
+					if (await intact(cache, path)) continue;
 					const result = await fetch(new URL(path, self.location.origin), {
 						credentials: "omit",
 						redirect: "error",
 						cache: "reload",
 					});
-					if (!result.ok) throw Error("Unavailable");
-					const digest = await crypto.subtle.digest(
-						"SHA-256",
-						await result.clone().arrayBuffer(),
-					);
-					if (
-						btoa(String.fromCharCode(...new Uint8Array(digest))) !==
-						digests[path]
-					)
-						throw Error("Different build");
+					if (result.status !== 200) throw Error("Unavailable");
+					await verifyFile(path, result.clone());
 					await cache.put(path, result);
+					// A resolved write alone does not confirm readable storage.
+					if (!(await intact(cache, path))) throw Error("Repair unavailable");
 				}
 				port.postMessage(true);
 			} catch {

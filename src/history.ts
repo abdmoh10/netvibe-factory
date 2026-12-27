@@ -97,3 +97,30 @@ export function preview(
 	}
 	return { records, issues };
 }
+
+// The preview caps batches at 100 records and amounts at 10^13 cents.
+export function summarizeHistory(records: Archive[]) {
+	const groups = new Map<
+		Archive["kind"],
+		{ count: number; missing: number; cents: number }
+	>();
+	for (const item of records) {
+		const group = groups.get(item.kind) ?? { count: 0, missing: 0, cents: 0 };
+		group.count++;
+		if (item.cents === undefined) group.missing++;
+		else group.cents += item.cents;
+		groups.set(item.kind, group);
+	}
+	return Array.from(groups, ([kind, group]) => ({ kind, ...group }));
+}
+
+// Compare the previewed fields only. No attachment download is needed.
+export function historyMatches(records: Archive[], events: State["events"]) {
+	const key = (c: Archive) =>
+		JSON.stringify([c.kind, c.documentRef, c.recordDate, c.details, c.cents]);
+	const missing = new Set(records.map(key));
+	for (const { command } of events) {
+		if (command.action === "archive") missing.delete(key(command));
+	}
+	return records.length > 0 && !missing.size;
+}
