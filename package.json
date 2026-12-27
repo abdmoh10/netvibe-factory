@@ -13,7 +13,8 @@
     "recover:server": "node --import tsx checks/recoverServer.ts",
     "test:worker": "node --import tsx checks/workerDrill.ts",
     "test:snapshot": "node --import tsx checks/snapshotDrill.ts && npm run test:worker",
-    "test:offline": "node checks/offline.cjs"
+    "test:offline": "node checks/offline.cjs",
+    "test:webkit": "node checks/offline.cjs --webkit"
   },
   "keywords": [],
   "author": "",
@@ -40,7 +41,7 @@
     "fake-indexeddb": "^6.2.9",
     "jsdom": "^31.3.0",
     "miniflare": "^4.20260730.0",
-    "playwright-core": "^1.51.1",
+    "playwright-core": "^1.58.2",
     "sharp": "^0.35.2",
     "tsx": "^4.23.16",
     "typescript": "^5.9.3",

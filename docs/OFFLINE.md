@@ -124,3 +124,9 @@ After preparing the synthetic native bundle and installing the desktop dependenc
 The drill exercises the actual Electron protocol and storage across two full process restarts. It expects a locked screen after restarting, a retained pending expense after unlocking, and exactly one write on reconnection. It temporarily hides a file only in the disposable copy. On Windows it also starts a second process and expects the existing window to handle that launch. The Linux drill cannot verify the Windows profile lock, installer or upgrade path.
 
 For a Windows device check, minimize the app with unsynced work, launch its shortcut a second time and confirm there is still only one window. Unlock again if prompted. Confirm the original pending count before restarting Windows offline or installing an update.
+
+### WebKit mobile check
+
+Install the Playwright WebKit browser matching the locked test dependency on a supported test host. Run `npm run build` and `npm run test:webkit`. The drill uses a 320px touch viewport, simulates denied language storage and standalone display, checks shell repair and rejection of a mismatched build, then closes the local HTTP server. The API must be unreachable while the cached app opens, handles a failed write and retains a sale across page closure and reopening with unlock required.
+
+The WebKit drill keeps one browser context. It does not simulate an OS restart. A separate Linux persistent-profile probe could open a cache but did not return a test entry after writing it. This limitation remains unresolved. Chromium independently tests process restart and cache upgrades. For iOS, still test actual Safari installation, Home Screen launch, storage pressure, full shutdown, airplane mode and reconnect on a physical device.

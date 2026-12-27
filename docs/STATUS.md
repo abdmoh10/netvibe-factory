@@ -182,3 +182,9 @@ Next verify authenticated sessions with the separately approved staging configur
 The Windows entry now requests one process per profile and restores the current window on repeated launches. A simulated Windows test checked the duplicate exit and window behavior. This environment blocks the local socket used by Electron's Linux single-instance lock. The lock is Windows-specific and remains unverified on a real Windows host.
 
 The Linux Electron drill ran the actual desktop entry with a temporary profile, intercepted sign-in and local API. Two process restarts preserved the encrypted pending expense, required unlock and produced one server write. Lint, typecheck, 52 tests, build, isolated recovery, Worker, Chromium and native bundle checks passed. Next rebuild and verify the installer on Windows, including second launch, restart and upgrade. No live services were used.
+
+### 27 December 2026 · Mobile WebKit
+
+Blocked language preference storage no longer prevents startup or switching languages. Standalone sessions hide installation help. The Linux WebKit mobile drill reopened offline with the local server stopped, required unlock and retained a pending sale across page reopen. A separate persistent WebKit profile failed a basic cache readback. Full WebKit restart and physical iOS checks remain open.
+
+Lint, typecheck, 52 tests, builds, recovery, Chromium, packaged session and Linux Electron drills passed locally. Initial compressed web entry was 94,679 bytes. Next validate Home Screen persistence and hardware-specific upgrades separately.

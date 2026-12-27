@@ -140,3 +140,5 @@ The [Android package checks](docs/OFFLINE.md#android-package-verification) compa
 The [packaged session drill](docs/OFFLINE.md#packaged-session-drill) exercises the compiled interface against simulated identity responses and the in-memory Factory API without using a live account.
 
 The [desktop restart drill](docs/OFFLINE.md#desktop-process-restart-drill) tests a local Electron profile with synthetic sign-in, encrypted offline work and reconnect sync.
+
+Run `npm run test:webkit` after installing the matching WebKit test browser and building. See [mobile coverage and limits](docs/OFFLINE.md#webkit-mobile-check).

@@ -1,7 +1,8 @@
 const assert = require("node:assert/strict");
 const http = require("node:http");
 const { readFileSync, existsSync } = require("node:fs");
-const { chromium } = require("playwright-core");
+const useWebKit = process.argv.includes("--webkit");
+const { chromium, webkit } = require("playwright-core");
 const types = {
 	html: "text/html",
 	js: "text/javascript",
@@ -72,17 +73,43 @@ async function run() {
 	const profile = mkdtempSync(
 		require("node:path").join(require("node:os").tmpdir(), "factory-drill-"),
 	);
+	const engine = useWebKit ? await webkit.launch() : null;
 	const launch = (offline) =>
-		chromium.launchPersistentContext(profile, {
-			offline,
-			viewport: { width: 320, height: 640 },
-			executablePath: process.env.CHROME_BIN,
-			headless: true,
-			args: process.env.CHROME_ARGS ? JSON.parse(process.env.CHROME_ARGS) : [],
-		});
+		useWebKit
+			? engine.newContext({
+					offline,
+					viewport: { width: 320, height: 640 },
+					isMobile: true,
+					hasTouch: true,
+				})
+			: chromium.launchPersistentContext(profile, {
+					offline,
+					viewport: { width: 320, height: 640 },
+					executablePath: process.env.CHROME_BIN,
+					headless: true,
+					args: process.env.CHROME_ARGS
+						? JSON.parse(process.env.CHROME_ARGS)
+						: [],
+				});
 	let context;
 	try {
 		context = await launch(false);
+		const restricted = await context.newPage();
+		await restricted.addInitScript(() => {
+			Object.defineProperty(window, "localStorage", {
+				get() {
+					throw new DOMException("Storage blocked", "SecurityError");
+				},
+			});
+			Object.defineProperty(navigator, "standalone", { value: true });
+		});
+		await restricted.goto(url);
+		await restricted
+			.getByRole("button", { name: "አማርኛ" })
+			.click({ timeout: 10000 });
+		await restricted.getByRole("button", { name: "English" }).waitFor();
+		assert.equal(await restricted.getByText(/iPhone/).count(), 0);
+		await restricted.close();
 		const page = await context.newPage();
 		await page.goto(url);
 		await page.waitForFunction(
@@ -143,18 +170,24 @@ async function run() {
 			),
 		);
 		await page.close();
-		await context.setOffline(true);
+		// WebKit automation can block navigation before service worker dispatch.
+		// Stop the server for both engines and additionally simulate airplane mode in Chromium.
+		if (!useWebKit) await context.setOffline(true);
 		server.close();
 		server.closeAllConnections();
 		let second = await context.newPage();
 		second.setDefaultTimeout(7000);
 		const response = await second.goto(url);
-		assert(response.fromServiceWorker());
+		if (!useWebKit) assert(response.fromServiceWorker());
+		assert(await second.evaluate(() => !!navigator.serviceWorker.controller));
 		await second.getByRole("button", { name: "English" }).click();
 		await second.getByText("Install on iPhone or iPad").click();
 		await second.getByText(/In Safari/).waitFor();
-		await second.getByText(/Reconnect to sign in/).waitFor();
-		assert(await second.getByRole("button", { name: "Sign in" }).isDisabled());
+		if (!useWebKit) await second.getByText(/Reconnect to sign in/).waitFor();
+		if (!useWebKit)
+			assert(
+				await second.getByRole("button", { name: "Sign in" }).isDisabled(),
+			);
 		assert(
 			await second.evaluate(() =>
 				fetch("/api/probe").then(
@@ -197,12 +230,17 @@ async function run() {
 		);
 		await click("Save");
 		await second.getByText(/Pending sync · 1/).waitFor();
-		await context.close();
-		context = await launch(true);
+		if (useWebKit) {
+			await second.close();
+		} else {
+			await context.close();
+			context = await launch(true);
+		}
 		second = await context.newPage();
 		second.setDefaultTimeout(7000);
-		assert((await second.goto(url)).fromServiceWorker());
-		await second.getByText(/Reconnect to sign in/).waitFor();
+		const reopened = await second.goto(url);
+		if (!useWebKit) assert(reopened.fromServiceWorker());
+		if (!useWebKit) await second.getByText(/Reconnect to sign in/).waitFor();
 		assert.equal(await second.getByText(/Private-rolls/).count(), 0);
 		await openCopy();
 		await second
@@ -211,9 +249,16 @@ async function run() {
 			.waitFor();
 		await click("Lock and return to sign-in");
 		assert.equal(await second.getByText(/Private-rolls/).count(), 0);
+		if (useWebKit) {
+			console.log(
+				"WebKit offline page reopen, encrypted sale and lock passed in one context",
+			);
+			return;
+		}
 		console.log("Private offline unlock, sale, restart and lock passed");
 		await context.setOffline(false);
 		await second.locator("button[type=submit]:enabled").first().waitFor();
+
 		await new Promise((resolve) =>
 			server.listen(Number(new URL(url).port), "127.0.0.1", resolve),
 		);
@@ -250,7 +295,7 @@ async function run() {
 			);
 			return keys.length === 1 && keys[0] === name;
 		}, upgrade);
-		await second.getByText(/Reconnect to sign in/).waitFor();
+		if (!useWebKit) await second.getByText(/Reconnect to sign in/).waitFor();
 		assert.equal(await second.getByText(/Private-rolls/).count(), 0);
 		await openCopy();
 		await second.getByText(/Pending sync · 1/).waitFor();
@@ -264,6 +309,7 @@ async function run() {
 		console.log("Offline reopen, language, API isolation and reconnect passed");
 	} finally {
 		await context?.close();
+		await engine?.close();
 		rmSync(profile, { recursive: true, force: true });
 	}
 }
