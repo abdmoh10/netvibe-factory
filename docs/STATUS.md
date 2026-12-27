@@ -2,6 +2,8 @@
 
 Staging infrastructure partially provisioned. No production deployment.
 
+CSV imports now check for an exact match after lost confirmation. Owners can repeat the read after reconnecting without sending a second import. This check is available while the preview stays open.
+
 The bilingual owner CSV preview groups counts and known amounts by record type. The simulated owner workflow confirms two sales and blocks a duplicate upload. Next, check readability on an older phone with an Amharic spreadsheet.
 
 The backup watchdog checks the exact success value and upload time. The local storage drill covers empty, incorrect and oversized values followed by a successful monitor run. External alert delivery still needs verification.

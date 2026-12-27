@@ -985,7 +985,11 @@ export function Workspace({
 								events={view.events}
 								today={view.today}
 								blocked={busy || pending.length > 0}
-								refresh={async () => show(await q.read())}
+								refresh={async () => {
+									const next = await q.read();
+									show(next);
+									return next.events;
+								}}
 							/>
 							<BackupPanel
 								reportTypes={view.reportTypes}

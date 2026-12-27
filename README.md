@@ -72,6 +72,8 @@ After syncing, open Back up this branch and download an encrypted .nvf file. Sto
 
 ### Import records from a spreadsheet
 
+If confirmation is lost, keep the preview open. Reconnect and choose **Check saved records**. This reads the branch without resending the file.
+
 Before confirming a CSV import, compare the counts and known ETB totals for each record type. Blank amounts appear separately. Correct any errors in the spreadsheet and select the file again.
 
 In the owner's branch, open **Import previous records (CSV)** and download the blank template. Save the spreadsheet as a comma-separated UTF-8 CSV file. Use the exact five columns below.

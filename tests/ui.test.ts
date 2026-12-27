@@ -183,6 +183,7 @@ test("storekeeper retries a delivery, owner makes bread and sells packs", async 
 	const csv =
 		"date,type,reference,details,etb\n2024-03-01,sale,Old1,Old shop,12.50\n2024-03-02,sale,Old2,Other shop,";
 	Object.defineProperty(input, "files", {
+		configurable: true,
 		value: [new File([csv], "records.csv")],
 	});
 	const selectCsv = async () => {
@@ -209,5 +210,44 @@ test("storekeeper retries a delivery, owner makes bread and sells packs", async 
 		)?.disabled,
 		true,
 	);
+	await click("Cancel import");
+	await pause();
+	const originalFetch = globalThis.fetch;
+	let posts = 0;
+	let disconnected = false;
+	globalThis.fetch = async (url, init) => {
+		if (disconnected) throw Error("offline");
+		const response = await originalFetch(url, init);
+		if (String(url).includes("import=history") && init?.method === "POST") {
+			posts++;
+			disconnected = true;
+			throw Error("offline");
+		}
+		return response;
+	};
+	Object.defineProperty(input, "files", {
+		value: [new File([csv.replaceAll("Old", "New")], "new.csv")],
+	});
+	await selectCsv();
+	await click("Confirm import");
+	for (
+		let i = 0;
+		i < 100 && !document.body.textContent.includes("Save unconfirmed");
+		i++
+	)
+		await pause();
+	assert.match(document.body.textContent, /Save unconfirmed/);
+	disconnected = false;
+	await click("Check saved records");
+	for (
+		let i = 0;
+		i < 100 &&
+		!document.body.textContent.includes("All rows are already saved");
+		i++
+	)
+		await pause();
+	assert.match(document.body.textContent, /All rows are already saved/);
+	assert.equal(posts, 1);
+	globalThis.fetch = originalFetch;
 	dom.window.close();
 });

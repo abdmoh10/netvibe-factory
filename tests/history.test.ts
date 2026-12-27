@@ -2,7 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { backup, recover } from "../src/backup";
 import type { State } from "../src/domain";
-import { preview, summarizeHistory, template } from "../src/history";
+import {
+	historyMatches,
+	preview,
+	summarizeHistory,
+	template,
+} from "../src/history";
 import { local } from "./local";
 
 const csv = [
@@ -85,4 +90,18 @@ test("history preview separates types and distinguishes zero from missing amount
 		{ kind: "pastReport", count: 1, missing: 1, cents: 0 },
 		{ kind: "pastExpense", count: 1, missing: 0, cents: 0 },
 	]);
+});
+test("lost import acknowledgement requires every matching field", () => {
+	const { records } = preview(csv, "2025-01-01", []);
+	const events = records.map((command, i) => ({
+		command,
+		id: String(i),
+		time: "2025-01-01",
+		actor: "owner",
+	}));
+	assert(historyMatches(records, events));
+	assert(!historyMatches(records, events.slice(1)));
+	assert(!historyMatches(records, []));
+	assert(!historyMatches([{ ...records[1], cents: 0 }], events));
+	assert(!historyMatches([{ ...records[0], details: "changed" }], events));
 });

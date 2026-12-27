@@ -113,3 +113,14 @@ export function summarizeHistory(records: Archive[]) {
 	}
 	return Array.from(groups, ([kind, group]) => ({ kind, ...group }));
 }
+
+// Compare the previewed fields only. No attachment download is needed.
+export function historyMatches(records: Archive[], events: State["events"]) {
+	const key = (c: Archive) =>
+		JSON.stringify([c.kind, c.documentRef, c.recordDate, c.details, c.cents]);
+	const missing = new Set(records.map(key));
+	for (const { command } of events) {
+		if (command.action === "archive") missing.delete(key(command));
+	}
+	return records.length > 0 && !missing.size;
+}
