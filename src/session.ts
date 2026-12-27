@@ -1,3 +1,4 @@
+import { bundled, stagingURL } from "./native";
 export type Session = {
 	uid: string;
 	token: () => Promise<string>;
@@ -57,7 +58,11 @@ export async function request<T>(
 	expectedRole?: string,
 ) {
 	const token = await session.token();
-	const r = await fetch(path, {
+	const url = bundled
+		? stagingURL(import.meta.env.VITE_FACTORY_API_ORIGIN, path)
+		: path;
+	const r = await fetch(url, {
+		redirect: "error",
 		headers: {
 			...(expectedRole ? { "X-Factory-Role": expectedRole } : {}),
 			Authorization: `Bearer ${token}`,

@@ -156,3 +156,13 @@ Next test recovery when a retained file is truncated or unavailable. Live retent
 ### 27 December 2026 · Recovery file checks
 
 The local service recovery command now limits file reads before allocation. The isolated drill rejected a missing file and a truncated file without creating an output database, then completed the valid historical recovery. All 48 tests, lint, typecheck, build, Worker, recovery and browser checks passed locally. Next verify installed device workflows and plan independent retention enforcement separately from monitoring.
+
+### 27 December 2026 · Native staging clients
+
+Added an isolated native build, Capacitor Android generation, a sandboxed Electron desktop client, staging-only API routing and restricted preflight handling. Synthetic builds passed the local file comparison, Chromium startup with no external requests and missing-file rejection. The web entry measured 94,603 compressed bytes. Lint, typecheck, 50 tests, build, recovery, Worker and browser drills passed locally.
+
+- Windows x64: the standard NSIS workflow stopped on missing Wine. Direct NSIS compilation produced an unsigned staging installer using synthetic settings. Verified the packaged application archive against the built assets. Installation, real sign-in, offline restart and upgrade remain untested on Windows.
+- Android: generated and synced the branded project. Gradle could not download its distribution and this host lacks an Android SDK and full JDK. No APK was produced. Device checks remain open.
+- iOS: Home Screen installation and physical offline verification remain pending.
+
+Next compile on an Android build host and validate the three installed clients separately. Rebuild with the approved Factory staging public settings before authenticated testing. No live deployment, signing, release or remote migration was performed.

@@ -132,3 +132,5 @@ The [recovery guide](docs/RECOVERY.md#recovering-with-a-damaged-primary) covers 
 For iPhone and iPad, expand **Install on iPhone or iPad** at sign-in. Complete online setup from the Home Screen icon. See [offline upgrade checks](docs/OFFLINE.md) before changing devices.
 
 For an expired primary backup, use [single-copy recovery with an exact creation time](docs/RECOVERY.md#recover-a-retained-copy-after-primary-expiry) to verify the historical service snapshot.
+
+See [native staging builds](docs/OFFLINE.md#native-staging-builds) for the shared local bundle, Android project generation, Windows packaging and device checks. Native dependencies are separate from the web installation.

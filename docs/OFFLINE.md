@@ -77,3 +77,28 @@ When an encrypted write fails with a storage quota error, the open entry stays o
 ### Full device during renewal
 
 A failed local renewal can follow a successful server write. Keep the encrypted copy, free space elsewhere and retry **Sync and renew** under the same account and branch. Do not enter the same expense again. The original operation IDs remain in the copy until the new local snapshot commits.
+
+## Native staging builds
+
+Use Node 24 and run `npm ci` at the root. Native dependencies are isolated from the web build. Only use the dedicated Factory staging project and synthetic records. Provide the public Firebase web settings VITE_FIREBASE_API_KEY, VITE_FIREBASE_APP_ID and VITE_FIREBASE_PROJECT_ID (netvibefactory-staging) and the exact HTTPS staging Worker origin VITE_FACTORY_API_ORIGIN without a trailing slash. Do not supply server secrets. Rebuild for each configuration change.
+
+```sh
+node native/prepare.cjs
+npm ci --prefix native
+node native/android.cjs
+npm ci --prefix native/windows
+```
+
+The dedicated build copies the compiled interface into both clients. It skips web service worker registration. Before offline preparation it checks the local JS and CSS files against the bundled SHA-256 manifest. The API allows preflights from the two Factory client origins. Every private request still requires server authorization. The updated Worker must be separately approved and staged before testing real sign-in.
+
+### Android
+
+Capacitor generates the Android project under native/android, syncs the bundle, disables Android application backup and applies the NetVibe icons. Generated files are disposable. On a configured Android build host with JDK 21, SDK 36 and accepted SDK licenses, run `./gradlew :app:assembleDebug` inside native/android. Use app/build/outputs/apk/debug/app-debug.apk only for testing. Keep the same test signing identity across upgrades.
+
+### Windows x64
+
+On a Windows build host run `npm run installer --prefix native/windows`. For a local cross-build with NSIS available, run `npm exec --prefix native/windows -- electron-builder --projectDir native/windows --win --x64 --dir --publish never` from the root, then `node native/windows/setup.cjs`. Set MAKENSIS to the compiler path if needed. The latter produces native/windows/dist/Factory-Staging-Setup.exe. Use a fresh output directory and close the app before installing. The per-user installer leaves the Electron profile outside the installation directory. Keep the same installer method for upgrades.
+
+### Verification boundaries
+
+With both local bundles prepared and a compatible Chromium executable in CHROME_BIN, run `node checks/native.cjs`. This compares the compiled files and tests local startup without external requests and rejection of a missing asset. It cannot certify WebView, Electron, native downloads, OS persistence, signing or installation. Test each platform separately using the checklist above. Synthetic build settings cannot authenticate to staging. Do not distribute test binaries.

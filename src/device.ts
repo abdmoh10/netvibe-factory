@@ -1,3 +1,4 @@
+import { bundled, checkBundle } from "./native";
 import Dexie, { type Table } from "dexie";
 import type { Scope } from "./access";
 import { derive } from "./backup";
@@ -251,6 +252,7 @@ export async function reconcile(
 }
 
 export function checkShell(): Promise<boolean> {
+	if (bundled) return checkBundle();
 	const worker = navigator.serviceWorker?.controller;
 	if (!worker || typeof MessageChannel === "undefined")
 		return Promise.resolve(false);

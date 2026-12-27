@@ -1,3 +1,4 @@
+import { cors } from "hono/cors";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
@@ -29,6 +30,15 @@ export function api(
 	) => Promise<string | { uid: string; email: string }>,
 ) {
 	const app = new Hono();
+	app.use(
+		"/api/*",
+		cors({
+			origin: ["https://netvibefactory.localhost", "factory://desktop"],
+			allowMethods: ["GET", "POST"],
+			allowHeaders: ["Authorization", "Content-Type", "X-Factory-Role"],
+			maxAge: 600,
+		}),
+	);
 	app.use("*", (c, next) =>
 		bodyLimit({
 			maxSize:
