@@ -102,3 +102,9 @@ On a Windows build host run `npm run installer --prefix native/windows`. For a l
 ### Verification boundaries
 
 With both local bundles prepared and a compatible Chromium executable in CHROME_BIN, run `node checks/native.cjs`. This compares the compiled files and tests local startup without external requests and rejection of a missing asset. It cannot certify WebView, Electron, native downloads, OS persistence, signing or installation. Test each platform separately using the checklist above. Synthetic build settings cannot authenticate to staging. Do not distribute test binaries.
+
+### Android package verification
+
+Run `node checks/android.cjs` after generating the Android project. It compares the configured staging identity, local startup files and JS/CSS hashes, verifies the launcher icon against the Factory image and checks the manifest's app backup setting.
+
+After assembling the debug package, run `node checks/android.cjs native/android/app/build/outputs/apk/debug/app-debug.apk` from the repository root with unzip available. Run the Android SDK's apksigner verify on that same file. These checks cover packaged assets and signature validity. A debug signature does not establish release identity. A generated project, test ZIP or successful compilation alone cannot confirm Android device behavior.

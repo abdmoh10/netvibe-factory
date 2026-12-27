@@ -134,3 +134,5 @@ For iPhone and iPad, expand **Install on iPhone or iPad** at sign-in. Complete o
 For an expired primary backup, use [single-copy recovery with an exact creation time](docs/RECOVERY.md#recover-a-retained-copy-after-primary-expiry) to verify the historical service snapshot.
 
 See [native staging builds](docs/OFFLINE.md#native-staging-builds) for the shared local bundle, Android project generation, Windows packaging and device checks. Native dependencies are separate from the web installation.
+
+The [Android package checks](docs/OFFLINE.md#android-package-verification) compare the generated project and APK against the local offline bundle. Device verification is tracked separately.

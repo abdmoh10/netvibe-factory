@@ -166,3 +166,7 @@ Added an isolated native build, Capacitor Android generation, a sandboxed Electr
 - iOS: Home Screen installation and physical offline verification remain pending.
 
 Next compile on an Android build host and validate the three installed clients separately. Rebuild with the approved Factory staging public settings before authenticated testing. No live deployment, signing, release or remote migration was performed.
+
+### 27 December 2026 · Android package integrity
+
+The generated staging project passed identity, icon, offline asset and backup exclusion checks. An archive fixture exercised the ZIP reader. Negative tests rejected damaged, missing and unlisted interface files. Lint, typecheck, 51 tests, builds, isolated restore, Worker and Chromium drills passed locally. The local host still lacks Android build tools. Verify debug assembly and signature separately before hardware testing. No release or deployment.

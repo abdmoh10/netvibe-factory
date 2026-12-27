@@ -13,3 +13,23 @@ jobs:
       - run: npm ci
       - run: npm run lint && npm run typecheck && npm test && npm run build
       - run: npm run test:snapshot
+      - name: Check Factory Android debug package without publishing
+        if: github.event_name == 'pull_request' && github.head_ref == 'feat/factory-backup-replica'
+        timeout-minutes: 12
+        env:
+          VITE_FACTORY_API_ORIGIN: https://netvibefactory-staging.synthetic.workers.dev
+          VITE_FIREBASE_PROJECT_ID: netvibefactory-staging
+          VITE_FIREBASE_API_KEY: synthetic
+          VITE_FIREBASE_APP_ID: '1:123:web:abc'
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          npm ci --prefix native --no-audit --no-fund
+          node native/prepare.cjs
+          node native/android.cjs
+          node checks/android.cjs
+          (cd native/android && ./gradlew --no-daemon :app:assembleDebug)
+          apk=native/android/app/build/outputs/apk/debug/app-debug.apk
+          node checks/android.cjs "$apk"
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$signer" verify "$apk"
