@@ -130,3 +130,9 @@ Lint, typecheck, all 46 tests, build, snapshot recovery, mobile browser and offl
 Added optional persistent storage with English and Amharic guidance. A synthetic sale survived a complete Linux Chromium process restart with the server stopped. Unlock showed one pending sale and six remaining units. Mobile checks simulated denial and approval. The monitor now scans both archives. A test verified that an older healthy pair cannot mask a missing newest primary when the replica survives.
 
 Lint, typecheck, 47 tests, build, isolated snapshot restore, Worker and both browser drills passed locally. Next verify physical iOS installation and storage pressure. Android APK and Windows installer work remains open. Independent retention and external alert delivery are unverified. No live configuration changed.
+
+### 27 December 2026 · Storage exhaustion and backup replacement
+
+The bilingual workspace distinguishes a failed local write from an unconfirmed sync. A simulated IndexedDB quota failure left the customer field intact and the queue empty. Retrying once and restarting Chromium offline showed one pending sale and the expected six units. New R2 snapshot markers include the destination object version. The local recovery drill restored a synthetic replica, then detected a same-size replacement and a missing copy.
+
+Lint, typecheck, 47 tests, build, snapshot and Worker drills, mobile browser and offline checks passed. Next test storage pressure during device renewal. Physical devices, iOS installation, Android APK and Windows installer remain unverified. Independent retention and external alert delivery remain unconfigured.

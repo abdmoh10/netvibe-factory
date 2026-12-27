@@ -7,7 +7,10 @@ import {
 	tables,
 } from "./format";
 export type Destination = {
-	write: (name: string, data: Uint8Array<ArrayBuffer>) => Promise<void>;
+	write: (
+		name: string,
+		data: Uint8Array<ArrayBuffer>,
+	) => Promise<void | string>;
 	read: (name: string) => Promise<Uint8Array<ArrayBuffer>>;
 };
 const columns = {
@@ -68,7 +71,7 @@ export async function runSnapshot(
 	const file = await seal(data, key);
 	const path = `${source}/${data.created.slice(0, 10)}/${crypto.randomUUID()}.nvfs`;
 	const publish = async (target: Destination) => {
-		await target.write(path, file);
+		const objectVersion = await target.write(path, file);
 		const restored = await openSnapshot(await target.read(path), key, source);
 		if (JSON.stringify(restored) !== JSON.stringify(data))
 			throw Error("Snapshot verification failed");
@@ -78,6 +81,7 @@ export async function runSnapshot(
 			created: data.created,
 			verified: new Date().toISOString(),
 			bytes: file.length,
+			objectVersion,
 		};
 		await target.write(
 			`${path}.verified`,
@@ -95,6 +99,7 @@ const destination = (bucket: R2Bucket): Destination => ({
 			onlyIf: { etagDoesNotMatch: "*" },
 		});
 		if (!stored) throw Error("Archive write failed");
+		return stored.version;
 	},
 	async read(path) {
 		const object = await bucket.get(path);

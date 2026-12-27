@@ -95,6 +95,7 @@ After building, use the same Chromium configuration as the mobile checks and run
 
 1. Sign in online on a personal device, select a branch and finish any pending sync. Open **Offline access**. Set a separate password of at least 12 characters and choose **Prepare this device**. Keep that password safe. There is no recovery for a lost password.
    If available, choose **Request persistent storage**. Keep syncing frequently even if granted.
+   If a sale shows **Not saved** because the device is full, free space elsewhere and retry the open form. Keep browser and app data intact.
 2. Sign out. Choose **Open offline** and unlock the branch. One user and branch are supported per browser profile. The provisional window is 12 hours from preparation or renewal. Hiding the page or 10 minutes of inactivity relocks it.
 3. Record permitted receipts, production, sales and expenses. New batches stay on hold until online inspection. Check the pending count. This is a local copy and another device can change stock meanwhile.
 4. Lock the copy, sign in online as the same user, select the same branch and choose **Offline access → Sync and renew** with the offline password. Do this before resuming normal online work. Only remove access after syncing. Do not uninstall or clear browser storage with pending work.
@@ -122,7 +123,7 @@ After deployment check that the root, service worker and manifest return 200 wit
 
 The full-service snapshot drill now restores the encrypted secondary copy. See [secondary archive recovery](docs/RECOVERY.md#optional-secondary-archive) for verification, limits and failure handling. Manual branch exports remain separate.
 
-The build includes a [read-only backup monitor](docs/RECOVERY.md#read-only-backup-monitor). The local snapshot drill checks freshness and simulates losing the secondary archive after recovery. No notification is sent.
+The build includes a [read-only backup monitor](docs/RECOVERY.md#read-only-backup-monitor). The local snapshot drill checks freshness, same-size object replacement and loss of the secondary archive after recovery. No notification is sent.
 
 The [recovery guide](docs/RECOVERY.md#recovering-with-a-damaged-primary) covers optional second-copy recovery and a separate check for missed backup monitoring. Both are tested locally with synthetic data.
 

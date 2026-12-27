@@ -69,3 +69,7 @@ Renewal checks access with a fresh branch snapshot. When no entries are pending,
 After preparation, **Request persistent storage** asks the browser to retain local data under storage pressure when supported. Declining leaves the offline copy usable. Even if granted, clearing site data or removing the app can destroy unsent records. Sync frequently. Service backups only cover accepted server records.
 
 The local offline drill closes the Chromium process after saving an encrypted sale. It reuses the temporary browser profile with the test server stopped, checks the locked screen, unlocks and checks pending count and stock. The profile is deleted after the drill. The separate mobile workflow simulates storage permission decisions. Physical storage pressure, operating system restart and installed app testing are still pending.
+
+### Full device during entry
+
+When an encrypted write fails with a storage quota error, the open entry stays on screen. Free space outside Factory, keep site data intact and retry the form. The warning applies only to a failed local save. If the entry is already pending, sync it instead of entering it again. In the synthetic browser drill the first write fails before commit and the retry must leave exactly one pending sale after restart.

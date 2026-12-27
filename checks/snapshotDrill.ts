@@ -79,6 +79,13 @@ try {
 		checkArchives(env, Date.now() + 25 * 3600000),
 		/overdue/,
 	);
+	// Replace only a synthetic replica with equal-length bytes, preserving its marker.
+	const altered = new Uint8Array(stored.size);
+	await replica.put(file.key, altered);
+	await assert.rejects(checkArchives(env), /replica-invalid/);
+	console.log(
+		"Replacement of a verified replica detected without downloading it",
+	);
 	await replica.delete(file.key);
 	const stamp = () => HEARTBEATS.head(source + "/monitor-ok");
 	const previous = await stamp();

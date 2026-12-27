@@ -58,12 +58,15 @@ export async function checkArchives(env: Env, now = Date.now()) {
 			created: string;
 			verified: string;
 			bytes: number;
+			objectVersion?: string;
 		}>();
 		const start = Date.parse(marker.created),
 			end = Date.parse(marker.verified);
 		if (
 			marker.path !== path ||
 			marker.bytes !== file.size ||
+			(marker.objectVersion !== undefined &&
+				marker.objectVersion !== file.version) ||
 			file.size <= 0 ||
 			!Number.isFinite(start) ||
 			!Number.isFinite(end) ||

@@ -153,6 +153,7 @@ export function Workspace({
 		};
 	}, [pending, q, device, locked]);
 	async function save(data?: FormData) {
+		let savingLocally = false;
 		if (syncing.current) return;
 		syncing.current = true;
 		wait(true);
@@ -207,23 +208,28 @@ export function Workspace({
 				if (extras.length) obj.extras = extras;
 				const result = schema.safeParse(obj);
 				if (!result.success) return say("fields");
+				savingLocally = true;
 				if (device) {
 					await device.add(result.data);
+					savingLocally = false;
 					show(await device.read());
 					choose("");
 					say("deviceSaved");
 					return;
 				}
 				await q.add(result.data);
+				savingLocally = false;
 				choose("");
 			}
 			show(await q.sync());
 			say(data || pending.length ? "saved" : "");
 		} catch (e) {
 			say(
-				e instanceof Error && Object.keys(words).includes(e.message)
-					? e.message
-					: "retry",
+				savingLocally && e instanceof Error && e.name === "QuotaExceededError"
+					? "storageFull"
+					: e instanceof Error && Object.keys(words).includes(e.message)
+						? e.message
+						: "retry",
 			);
 		} finally {
 			syncing.current = false;
