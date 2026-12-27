@@ -280,6 +280,24 @@ async function run() {
 			.first()
 			.waitFor();
 		await second.getByText(/Pending sync · 1/).waitFor();
+		await second.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+		const password = second.locator('input[name="unlock"]');
+		await password.waitFor();
+		assert.equal(await second.getByText(/Private-rolls/).count(), 0);
+		await fill("unlock", "test only password");
+		// Leave during password derivation, before the asynchronous unlock can resolve.
+		await password.evaluate((input) => {
+			input.form.requestSubmit();
+			window.dispatchEvent(new Event("pagehide"));
+		});
+		await second
+			.getByRole("button", { name: "Unlock branch", disabled: false })
+			.waitFor();
+		assert.equal(await password.inputValue(), "");
+		assert.equal(await second.getByText(/Private-rolls/).count(), 0);
+		await fill("unlock", "test only password");
+		await click("Unlock branch");
+		await second.getByText(/Pending sync · 1/).waitFor();
 		await click("Lock and return to sign-in");
 		assert.equal(await second.getByText(/Private-rolls/).count(), 0);
 		if (useWebKit) {

@@ -2,6 +2,8 @@
 
 Staging infrastructure partially provisioned. No production deployment.
 
+Offline access now cancels an unfinished unlock and clears the password when the page is hidden. The browser drill checks that private stock stays hidden and a fresh unlock recovers the pending sale.
+
 Offline readiness now detects damaged cached files and unconfirmed repair writes. This checks public app files only. It does not change encrypted branch records. The persistent WebKit test timed out once waiting for unlock during concurrent checks and passed on a separate rerun. The cause remains unconfirmed.
 
 Linux WebKit recovered a pending synthetic sale and the correct stock after a browser restart with the API disconnected and static files available. Full offline cold startup remains unverified in persistent WebKit. Next, verify the installed Home Screen app after an offline device restart on iOS.
