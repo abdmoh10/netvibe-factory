@@ -1,5 +1,34 @@
-import { readFileSync } from "node:fs";
+import {
+	openSync,
+	closeSync,
+	fstatSync,
+	readSync,
+	readFileSync,
+} from "node:fs";
 import { recoverCopies, recoverServer } from "./serverRecovery";
+
+import { maxBytes } from "../src/snapshots/format";
+
+function loadArchive(path: string) {
+	const fd = openSync(path, "r");
+	try {
+		const info = fstatSync(fd);
+		if (!info.isFile() || info.size <= 28 || info.size > maxBytes + 28)
+			throw Error("Invalid snapshot length or file type");
+		const bytes = new Uint8Array(info.size);
+		let offset = 0;
+		while (offset < bytes.length) {
+			const count = readSync(fd, bytes, offset, bytes.length - offset, null);
+			if (!count) throw Error("Incomplete snapshot");
+			offset += count;
+		}
+		if (fstatSync(fd).size !== info.size)
+			throw Error("Snapshot changed while reading");
+		return bytes;
+	} finally {
+		closeSync(fd);
+	}
+}
 
 const [source, file, destination, replica, expected, ...extra] =
 	process.argv.slice(2);
@@ -19,11 +48,11 @@ console.log(
 				key,
 				expected,
 				destination,
-				() => new Uint8Array(readFileSync(file)),
-				() => new Uint8Array(readFileSync(replica)),
+				() => loadArchive(file),
+				() => loadArchive(replica),
 			)
 		: await recoverServer(
-				new Uint8Array(readFileSync(file)),
+				loadArchive(file),
 				key,
 				source,
 				destination,

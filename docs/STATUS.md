@@ -152,3 +152,7 @@ No retention period was selected. Live retention enforcement and external notifi
 Added an optional --at UTC check for restoring a single encrypted service snapshot. The isolated Worker drill simulated primary expiry, rejected a newer file, restored the older location from the retained replica and refused to overwrite the restored SQLite file. The synthetic source retained its newer location. Lint, typecheck, 48 tests, build, Worker, recovery and Chromium checks passed locally.
 
 Next test recovery when a retained file is truncated or unavailable. Live retention enforcement, alert delivery and device verification remain open. No remote database or storage operations were performed.
+
+### 27 December 2026 · Recovery file checks
+
+The local service recovery command now limits file reads before allocation. The isolated drill rejected a missing file and a truncated file without creating an output database, then completed the valid historical recovery. All 48 tests, lint, typecheck, build, Worker, recovery and browser checks passed locally. Next verify installed device workflows and plan independent retention enforcement separately from monitoring.

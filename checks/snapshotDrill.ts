@@ -137,13 +137,16 @@ try {
 	await bucket.delete([older.path, older.path + ".verified"]);
 	assert.equal(await bucket.head(older.path), null);
 	const output = join(dir, "historical.sqlite");
-	async function replay(path: string) {
-		const copy = await replica.get(path);
-		assert(copy);
-		const input = join(dir, "retained.nvfs");
-		writeFileSync(input, new Uint8Array(await copy.arrayBuffer()), {
-			mode: 0o600,
-		});
+	const input = join(dir, "retained.nvfs");
+	async function replay(path?: string) {
+		if (path) {
+			const copy = await replica.get(path);
+			assert(copy);
+
+			writeFileSync(input, new Uint8Array(await copy.arrayBuffer()), {
+				mode: 0o600,
+			});
+		}
 		return spawnSync(
 			process.execPath,
 			[
@@ -159,6 +162,11 @@ try {
 			{ input: key, encoding: "utf8" },
 		);
 	}
+	assert.match((await replay()).stderr, /ENOENT/);
+	assert(!existsSync(output));
+	writeFileSync(input, new Uint8Array(20), { mode: 0o600 });
+	assert.match((await replay()).stderr, /Invalid snapshot length/);
+	assert(!existsSync(output));
 	const wrong = await replay(newer.path);
 	assert.match(wrong.stderr, /Wrong recovery point/);
 	assert(!existsSync(output));
