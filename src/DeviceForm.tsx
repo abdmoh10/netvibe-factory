@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Scope } from "./access";
 import { checkShell, deviceExists, enroll, reconcile } from "./device";
+import { bundled } from "./native";
 import type { Session } from "./session";
 export function DeviceForm({
 	user,
@@ -81,8 +82,18 @@ export function DeviceForm({
 								: "",
 						);
 						try {
-							if (import.meta.env.PROD && !exists && !(await checkShell()))
+							if (import.meta.env.PROD && !exists && !(await checkShell())) {
+								if (bundled) {
+									say(
+										t(
+											"App files are missing or damaged. Stay online and update the app. Do not uninstall or clear app data.",
+											"የመተግበሪያው ፋይሎች ጎድለዋል ወይም ተበላሽተዋል። ኢንተርኔት ሳያቋርጡ መተግበሪያውን ያዘምኑ። መተግበሪያውን አያራግፉ፣ ውሂቡንም አያጥፉ።",
+										),
+									);
+									return;
+								}
 								throw Error("cacheFirst");
+							}
 							let reviews = 0;
 							if (exists)
 								reviews =
@@ -115,10 +126,15 @@ export function DeviceForm({
 									say(
 										(previous) =>
 											(reviews ? previous + " " : "") +
-											t(
-												"Sync complete. Offline files are missing. Stay online, close all app windows and reopen. Keep browser data.",
-												"መረጃው ተመሳስሏል። የመስመር ውጭ ፋይሎች ጎድለዋል። ኢንተርኔት ሳያቋርጡ ሁሉንም የመተግበሪያውን መስኮቶች ዘግተው እንደገና ይክፈቱ። የአሳሹን መረጃ አያጥፉ።",
-											),
+											(bundled
+												? t(
+														"Sync complete. Update the app before working offline. Do not uninstall or clear app data.",
+														"መረጃው ተመሳስሏል። ያለ ኢንተርኔት ከመሥራትዎ በፊት መተግበሪያውን ያዘምኑ። መተግበሪያውን አያራግፉ፣ ውሂቡንም አያጥፉ።",
+													)
+												: t(
+														"Sync complete. Offline files are missing. Stay online, close all app windows and reopen. Keep browser data.",
+														"መረጃው ተመሳስሏል። የመስመር ውጭ ፋይሎች ጎድለዋል። ኢንተርኔት ሳያቋርጡ ሁሉንም የመተግበሪያውን መስኮቶች ዘግተው እንደገና ይክፈቱ። የአሳሹን መረጃ አያጥፉ።",
+													)),
 									);
 								}
 								await refresh().catch(() =>

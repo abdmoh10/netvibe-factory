@@ -170,3 +170,9 @@ Next compile on an Android build host and validate the three installed clients s
 ### 27 December 2026 · Android package integrity
 
 The generated staging project passed identity, icon, offline asset and backup exclusion checks. An archive fixture exercised the ZIP reader. Negative tests rejected damaged, missing and unlisted interface files. Lint, typecheck, 51 tests, builds, isolated restore, Worker and Chromium drills passed locally. The local host still lacks Android build tools. Verify debug assembly and signature separately before hardware testing. No release or deployment.
+
+### 27 December 2026 · Packaged session checks
+
+The previous Android CI step assembled and verified a synthetic debug APK without uploading it. Added a Chromium session drill for the shared native bundle. It tests sign-in with intercepted identity responses, encrypted enrollment, two disconnected reloads, one expense write and renewal with a missing asset. The packaged client now gives app-specific instructions in English and Amharic. The 320px check passed in both languages. Local lint, typecheck, 51 tests, builds, recovery, Worker and browser checks passed.
+
+Next verify authenticated sessions with the separately approved staging configuration. Real Android, Windows and iOS installation, restart and upgrade checks remain open. No production resources or credentials were used.

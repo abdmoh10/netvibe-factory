@@ -28,6 +28,7 @@ jobs:
           node native/prepare.cjs
           node native/android.cjs
           node checks/android.cjs
+          CHROME_BIN="$(command -v google-chrome)" node --import tsx checks/native.cjs --session
           (cd native/android && ./gradlew --no-daemon :app:assembleDebug)
           apk=native/android/app/build/outputs/apk/debug/app-debug.apk
           node checks/android.cjs "$apk"

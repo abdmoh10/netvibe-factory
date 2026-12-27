@@ -136,3 +136,5 @@ For an expired primary backup, use [single-copy recovery with an exact creation 
 See [native staging builds](docs/OFFLINE.md#native-staging-builds) for the shared local bundle, Android project generation, Windows packaging and device checks. Native dependencies are separate from the web installation.
 
 The [Android package checks](docs/OFFLINE.md#android-package-verification) compare the generated project and APK against the local offline bundle. Device verification is tracked separately.
+
+The [packaged session drill](docs/OFFLINE.md#packaged-session-drill) exercises the compiled interface against simulated identity responses and the in-memory Factory API without using a live account.

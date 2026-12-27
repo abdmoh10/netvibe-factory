@@ -108,3 +108,11 @@ With both local bundles prepared and a compatible Chromium executable in CHROME_
 Run `node checks/android.cjs` after generating the Android project. It compares the configured staging identity, local startup files and JS/CSS hashes, verifies the launcher icon against the Factory image and checks the manifest's app backup setting.
 
 After assembling the debug package, run `node checks/android.cjs native/android/app/build/outputs/apk/debug/app-debug.apk` from the repository root with unzip available. Run the Android SDK's apksigner verify on that same file. These checks cover packaged assets and signature validity. A debug signature does not establish release identity. A generated project, test ZIP or successful compilation alone cannot confirm Android device behavior.
+
+### Packaged session drill
+
+After building with the synthetic settings from the Android check, run `CHROME_BIN="$(command -v google-chrome)" node --import tsx checks/native.cjs --session` from the repository root. The drill serves compiled assets at the Android origin in Chromium. It intercepts identity requests, runs the Factory API in memory and blocks other destinations. Use only the synthetic configuration.
+
+The drill checks English and Amharic setup errors at 320 pixels, prepares an encrypted copy, blocks remote requests through two page reloads and submits a local expense after signing back in. When files are missing during renewal, the app still sends pending work and warns the user to update before the next offline shift. Retrying after the files return must produce no duplicate write. Do not uninstall or clear app data to repair a damaged package.
+
+The Android debug assembly and signature check passed in [run 52070239981](https://github.com/abdmoh10/netvibe-factory/actions/runs/52070239981). No artifact was uploaded. Real Firebase, WebView, Electron and physical device behavior require separate verification.

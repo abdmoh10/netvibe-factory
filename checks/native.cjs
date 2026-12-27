@@ -66,6 +66,11 @@ async function drill() {
 			await page.evaluate(() => window.fixture.checkBundle()),
 			false,
 		);
+		missing = false;
+		if (process.argv.includes("--session"))
+			await require("./nativeSession.cjs")(page, origin, (value) => {
+				missing = value;
+			});
 		assert.deepEqual(external, []);
 		console.log(
 			"Packaged Android and Windows assets match. Local start and missing-file rejection passed in Chromium.",
