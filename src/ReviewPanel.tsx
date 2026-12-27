@@ -56,6 +56,12 @@ export function ReviewItem({
 					{c.bran && `${w("bran")} ${c.bran / 1000}`} {c.record}
 				</div>
 			)}
+			{"paidCents" in c && c.paidCents !== undefined && (
+				<div>
+					{t("Paid at entry", "በምዝገባ ጊዜ የተከፈለ")} ·{" "}
+					{(c.paidCents / 100).toFixed(2)} {t("ETB", "ብር")}
+				</div>
+			)}
 			{"cents" in c && (
 				<div>
 					{(c.cents / 100).toFixed(2)} {t("ETB", "ብር")}

@@ -1,3 +1,4 @@
+import { millReport } from "../src/millMetrics";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
@@ -65,6 +66,18 @@ for (const industry of ["bakery", "mill", "dairy"] as const)
 		if (industry === "mill") {
 			run({ action: "release", lot: "b-B", record: "checked" });
 			run({ ...sale, lot: "b-B", qty: 1500, customer: "feed shop" });
+			const report = millReport(state, "2026-11-01", "2026-11-01");
+			assert.deepEqual(report.products, {
+				flour: { made: 7000, sold: 2000, revenue: 800 },
+				bran: { made: 1500, sold: 1500, revenue: 800 },
+			});
+			assert.equal(report.gap, 500);
+			assert.equal(report.used, 9000);
+			assert.equal(report.received, 10000);
+			assert.equal(
+				millReport(state, "2026-11-02", "2026-11-02").runs.length,
+				0,
+			);
 		}
 		assert.deepEqual(recalledSales(state), []);
 		run({ action: "reject", lot: "a", record: "recall" });

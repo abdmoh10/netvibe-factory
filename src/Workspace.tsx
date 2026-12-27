@@ -1,3 +1,6 @@
+import { MillBalances } from "./MillBalances";
+import { millStock } from "./millMetrics";
+import { MillReport } from "./MillReport";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { grants, type Scope } from "./access";
 import { readAttachment } from "./attachment";
@@ -168,6 +171,10 @@ export function Workspace({
 							obj.attachment = await readAttachment(v);
 						continue;
 					}
+					if (k === "paidCents") {
+						if (v !== "") obj.paidCents = Math.round(Number(v) * 100);
+						continue;
+					}
 					if (k === "cents" && v === "") continue;
 					if (k.startsWith("pick:")) continue;
 					if (k === "loaves" || k === "packs") {
@@ -208,6 +215,12 @@ export function Workspace({
 				if (extras.length) obj.extras = extras;
 				const result = schema.safeParse(obj);
 				if (!result.success) return say("fields");
+				if (
+					(result.data.action === "sell" || result.data.action === "receive") &&
+					result.data.paidCents !== undefined &&
+					result.data.paidCents > result.data.cents
+				)
+					return say("overpaid");
 				savingLocally = true;
 				if (device) {
 					await device.add(result.data);
@@ -390,11 +403,39 @@ export function Workspace({
 							refresh={async () => show(await q.read())}
 						/>
 					)}
+					{site.industry === "mill" && site.role === "owner" && view.events && (
+						<MillReport
+							state={{ events: view.events, lots: view.lots }}
+							today={view.today}
+							t={t}
+							w={w}
+							date={date}
+							money={money}
+						/>
+					)}
+					{site.industry === "mill" &&
+						site.role === "owner" &&
+						view.events &&
+						!device && (
+							<MillBalances
+								events={view.events}
+								site={site}
+								user={user}
+								t={t}
+								money={money}
+								date={date}
+								blocked={busy || !!pending.length || !!action}
+								refresh={async () => show(await q.read())}
+							/>
+						)}
 					{view.totals && (
 						<section>
 							{t("Cash in less cash out", "ገቢ ሲቀነስ ወጪ")}
 							<h2>{money(view.totals.net)}</h2>
-							{w("sales")} {money(view.totals.sales)} · {t("Costs", "ወጪ")}{" "}
+							{site.industry === "mill"
+								? t("Cash received", "የገባ ገንዘብ")
+								: w("sales")}{" "}
+							{money(view.totals.sales)} · {t("Costs", "ወጪ")}{" "}
 							{money(view.totals.costs)}
 							{daily && (
 								<details>
@@ -411,7 +452,10 @@ export function Workspace({
 									</label>
 									<strong>{date(reportDate || view.today)}</strong>
 									<p>
-										{w("sales")} · {money(daily.sales)}
+										{site.industry === "mill"
+											? t("Cash received", "የገባ ገንዘብ")
+											: w("sales")}{" "}
+										· {money(daily.sales)}
 									</p>
 									<p>
 										{t("Purchases and expenses", "ግዢና ወጪ")} ·{" "}
@@ -505,7 +549,26 @@ export function Workspace({
 												</select>
 											</label>
 											{field("packName")}
-											{field("size", w("size"), r.output)}
+											{site.industry === "mill" ? (
+												<label>
+													{w("size")} · {w("kg")}
+													<input
+														required
+														name="size"
+														type="number"
+														min="0.001"
+														step="0.001"
+														list="mill-bags"
+													/>
+													<datalist id="mill-bags">
+														{[5, 10, 25, 50, 100].map((n) => (
+															<option key={n} value={n} />
+														))}
+													</datalist>
+												</label>
+											) : (
+												field("size", w("size"), r.output)
+											)}
 											{site.industry === "dairy" && (
 												<p>
 													{t(
@@ -883,6 +946,25 @@ export function Workspace({
 									)}
 									{["payment", "sell", "receive", "expense"].includes(action) &&
 										field("cents")}
+									{site.industry === "mill" &&
+										site.role === "owner" &&
+										(action === "sell" || action === "receive") && (
+											<label>
+												{t("Paid now (ETB)", "አሁን የተከፈለ (ብር)")}
+												<input
+													type="number"
+													name="paidCents"
+													min="0"
+													step="0.01"
+												/>
+												<small>
+													{t(
+														"Blank means fully paid. Enter 0 for full credit.",
+														"ሙሉ ክፍያ ከሆነ ባዶ ይተዉ። ሙሉ ብድር ከሆነ 0 ያስገቡ።",
+													)}
+												</small>
+											</label>
+										)}
 									<button
 										type="submit"
 										disabled={busy || shortage || insufficient}
@@ -923,6 +1005,35 @@ export function Workspace({
 						</aside>
 					)}
 					<h2>{t("Stock", "ክምችት")}</h2>
+					{site.industry === "mill" && lots.length > 0 && (
+						<details>
+							<summary>{t("Stock by product", "ክምችት በምርት ዓይነት")}</summary>
+							{millStock(lots, view.today).map((row) => (
+								<article key={row.item}>
+									<strong>
+										{w(row.item)} · {t("Available", "ዝግጁ")}{" "}
+										{row.available / 1000} {w("kg")} · {row.available / 100000}{" "}
+										{t("quintals", "ኩንታል")}
+									</strong>
+									{row.held > 0 && (
+										<div>
+											{w("hold")} · {row.held / 1000} {w("kg")}
+										</div>
+									)}
+									{row.blocked > 0 && (
+										<div>
+											{w("rejected")} · {row.blocked / 1000} {w("kg")}
+										</div>
+									)}
+									{row.expired > 0 && (
+										<div>
+											{t("Expired", "ጊዜው ያለፈ")} · {row.expired / 1000} {w("kg")}
+										</div>
+									)}
+								</article>
+							))}
+						</details>
+					)}
 					{!lots.length && <p>{t("No deliveries yet.", "ገና ዕቃ አልገባም።")}</p>}
 					{lots
 						.slice()
@@ -941,6 +1052,19 @@ export function Workspace({
 								<b>{w(l.expiry <= view.today ? "expired" : l.status)}</b> ·{" "}
 								{date(l.expiry)}
 								<br />
+								{site.industry === "mill" &&
+									l.qty > 0 &&
+									l.status === "released" &&
+									l.expiry > view.today &&
+									view.packOptions
+										?.filter((p) => p.product === l.item)
+										.map((p) => (
+											<div key={p.packName}>
+												{p.packName} · {Math.floor(l.qty / p.size)}{" "}
+												{t("full bags", "ሙሉ ከረጢት")} + {(l.qty % p.size) / 1000}{" "}
+												{w("kg")}
+											</div>
+										))}
 								{l.source
 									? `${w("source")} ${[l.source, ...(l.additional ?? [])].join(", ")}`
 									: l.supplier}{" "}

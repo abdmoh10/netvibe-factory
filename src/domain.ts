@@ -40,6 +40,7 @@ export const operational = z.discriminatedUnion("action", [
 	z.strictObject({
 		recordedAt: z.iso.datetime().optional(),
 		action: z.literal("receive"),
+		paidCents: z.int().min(0).max(1e9).optional(),
 		...intake,
 		supplier: label,
 		ingredient: z.enum(ingredients).optional(),
@@ -63,6 +64,7 @@ export const operational = z.discriminatedUnion("action", [
 	z.strictObject({
 		recordedAt: z.iso.datetime().optional(),
 		action: z.literal("sell"),
+		paidCents: z.int().min(0).max(1e9).optional(),
 		packName: label.optional(),
 		packs: z.int().positive().max(1e9).optional(),
 		...lot,
@@ -79,6 +81,14 @@ export const operational = z.discriminatedUnion("action", [
 ]);
 export const schema = z.discriminatedUnion("action", [
 	...operational.options,
+	z.strictObject({
+		action: z.literal("settle"),
+		invoice: z.uuid(),
+		direction: z.enum(["in", "out"]),
+		before: qty,
+		reference: label,
+		...amount,
+	}),
 	z.strictObject({
 		action: z.literal("review"),
 		reason: z.enum(["stock", "expiry", "duplicate"]),
@@ -128,9 +138,53 @@ export type State = { lots: Lot[]; events: Entry[] };
 export function day(date: Date) {
 	return new Date(date.getTime() + 10800000).toISOString().slice(0, 10);
 }
+export function balances(events: Entry[]) {
+	const open = new Map<
+		string,
+		{
+			id: string;
+			direction: "in" | "out";
+			party: string;
+			lot: string;
+			date: string;
+			due: number;
+		}
+	>();
+	for (const e of events) {
+		const c = e.command;
+		if (
+			(c.action === "sell" || c.action === "receive") &&
+			c.paidCents !== undefined &&
+			c.paidCents < c.cents
+		) {
+			open.set(e.id, {
+				id: e.id,
+				direction: c.action === "sell" ? "in" : "out",
+				party: c.action === "sell" ? c.customer : c.supplier,
+				lot: c.lot,
+				date: businessDay(e),
+				due: c.cents - c.paidCents,
+			});
+		} else if (c.action === "settle") {
+			const row = open.get(c.invoice);
+			if (row) {
+				row.due -= c.cents;
+				if (!row.due) open.delete(c.invoice);
+			}
+		}
+	}
+	return open;
+}
 export function apply(s: Scope, state: State, e: Entry) {
 	const c = schema.parse(e.command);
 	if (!allowed(s, c.action)) throw Error("denied");
+	if (
+		(c.action === "sell" || c.action === "receive") &&
+		c.paidCents !== undefined
+	) {
+		if (s.industry !== "mill" || s.role !== "owner") throw Error("denied");
+		if (c.paidCents > c.cents) throw Error("fields");
+	}
 	const today = day(new Date(e.time));
 	const r = recipes[s.industry];
 	const get = (id: string) => state.lots.find((l) => l.lot === id);
@@ -147,6 +201,25 @@ export function apply(s: Scope, state: State, e: Entry) {
 		l.qty -= n;
 	}
 	switch (c.action) {
+		case "settle": {
+			const invoice = balances(state.events).get(c.invoice);
+			if (
+				!invoice ||
+				invoice.direction !== c.direction ||
+				invoice.due !== c.before ||
+				c.cents > invoice.due
+			)
+				throw Error("fields");
+			if (
+				state.events.some(
+					({ command: p }) =>
+						p.action === "settle" &&
+						p.reference.toLowerCase() === c.reference.toLowerCase(),
+				)
+			)
+				throw Error("duplicate");
+			break;
+		}
 		case "review":
 			break;
 		case "resolve":
@@ -338,8 +411,13 @@ export function summary(state: Pick<State, "events">, date?: string) {
 	for (const entry of state.events) {
 		if (date && businessDay(entry) !== date) continue;
 		const c = entry.command;
-		if (c.action === "sell") sales += c.cents;
-		if (c.action === "receive" || c.action === "expense") costs += c.cents;
+		if (c.action === "sell") sales += c.paidCents ?? c.cents;
+		if (c.action === "settle") {
+			if (c.direction === "in") sales += c.cents;
+			else costs += c.cents;
+		}
+		if (c.action === "receive") costs += c.paidCents ?? c.cents;
+		if (c.action === "expense") costs += c.cents;
 	}
 	return { sales, costs, net: sales - costs };
 }

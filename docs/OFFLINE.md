@@ -138,3 +138,7 @@ Neither drill simulates an OS restart. A separate Linux persistent-profile probe
 ### Staging asset verification
 
 After building, run `npm run test:worker`. The local staging router must serve the generated service worker and every listed public file without redirects or changed bytes. This covers installation icons and the lazy offline entry. Physical installation, full shutdown and reconnect checks remain separate.
+
+### Mill credit
+
+An owner can record the initial paid amount on a prepared device. Sync before checking balances. Later payments require online access to current balances. Concurrent payments against stale balances are rejected. Check the receipt history before retrying. Sync older clients first, close old sessions and update all clients before enabling credit entries. Older builds cannot replay the new settlement command.

@@ -154,3 +154,24 @@ Offline setup checks cached app files locally and re-downloads only missing or d
 Run `npm run test:webkit` after installing the matching WebKit test browser and building. This runs both the server-off page reopening test and the browser restart test with static files available and API access cut off. See [mobile coverage and limits](docs/OFFLINE.md#webkit-mobile-check).
 
 The local Worker drill verifies routed offline files and rejects signed test identities with future issuance, invalid authentication times or authentication after issuance. A refreshed token may have an earlier sign-in time.
+
+### Flour mill report
+
+Open the mill branch as its owner. Select **Flour mill report** and choose today, the current Gregorian month or an inclusive date range. Switch between kilograms and metric quintals (100 kg). Entries remain in their original units. Flour extraction is total flour produced divided by total wheat milled. The weight difference is wheat used less flour and bran produced. Investigate differences before treating them as losses.
+
+Sales use the business date of the sale, even for earlier batches. Production includes held or subsequently blocked lots. Check stock and inspection status before dispatch. Pending, disputed and archived records are excluded. This report uses the current branch data without an extra download.
+
+### Mill owner workflow
+
+1. Receive wheat in kilograms, enter the supplier, lot, expiry and full purchase total. Enter **Paid now** only for credit. Blank means fully paid, zero means the full amount is outstanding. Credit entry is restricted to the mill owner. Staff transactions are fully paid.
+2. Inspect and release wheat. Record the quantity milled and both outputs in kilograms. Inspect flour and bran separately. The bran lot adds -B to the production code.
+3. Use **Add pack size** to define bags per product. The suggested sizes are editable. Each approved lot shows alternative whole bag counts and loose kilograms for each size. Do not add those alternatives together.
+4. Record a sale by weight or bags. Enter the full sale price and the amount actually received. Cash totals reflect receipts and payments. The mill report shows full sales and purchase values.
+5. Open **Customer and supplier balances** online. Search by name or lot, select the correct dated entry and record a payment already made with a unique branch receipt number. Search filters both totals. The app records payments without moving funds. Check payment history after any interruption. Reuse the original reference for the same receipt.
+6. When both outputs sell out, the report shows their total invoiced sales less allocated wheat cost. It includes credit sales and excludes wages, electricity, packaging, taxes and other operating expenses. It is not net profit.
+
+### Estimated mill operating result
+
+The selected period includes flour and bran invoices on their sale dates, including sales on credit. Each milling run spreads its wheat cost evenly per kilogram of combined output. Only the portion sold counts toward this period's cost. The difference between cumulative allocations before and after a sale preserves the last cent. Enter operating expenses such as wages and electricity separately using **Add expense**. Use consistent notes to group expenses. Do not enter wheat purchases twice.
+
+Collections and supplier payments change cash and balances without counting as new sales or expenses. This management estimate excludes unrecorded costs and inventory write-offs. Confirm the weight-based split with the mill before using it for accounting.
