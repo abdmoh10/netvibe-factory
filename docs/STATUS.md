@@ -146,3 +146,9 @@ Added bilingual recovery guidance for a full device during preparation or renewa
 The optional REPLICA_DAYS monitor checks the most recent evidence for each requested completed UTC day. Synthetic tests covered older replica history without a matching primary, invalid markers, a missing day and invalid settings. The local storage drill verified a missing day prevents heartbeat renewal even with a healthy recent pair. Lint, typecheck, 48 tests, build, isolated recovery, Worker and Chromium checks passed locally.
 
 No retention period was selected. Live retention enforcement and external notification delivery remain unconfigured. Next verify recovery of a historical secondary snapshot after primary expiry. Installed device checks and native packaging remain open.
+
+### 27 December 2026 · Historical service recovery
+
+Added an optional --at UTC check for restoring a single encrypted service snapshot. The isolated Worker drill simulated primary expiry, rejected a newer file, restored the older location from the retained replica and refused to overwrite the restored SQLite file. The synthetic source retained its newer location. Lint, typecheck, 48 tests, build, Worker, recovery and Chromium checks passed locally.
+
+Next test recovery when a retained file is truncated or unavailable. Live retention enforcement, alert delivery and device verification remain open. No remote database or storage operations were performed.

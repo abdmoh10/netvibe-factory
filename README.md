@@ -130,3 +130,5 @@ The optional REPLICA_DAYS check detects missing days in secondary backup history
 The [recovery guide](docs/RECOVERY.md#recovering-with-a-damaged-primary) covers optional second-copy recovery and a separate check for missed backup monitoring. Both are tested locally with synthetic data.
 
 For iPhone and iPad, expand **Install on iPhone or iPad** at sign-in. Complete online setup from the Home Screen icon. See [offline upgrade checks](docs/OFFLINE.md) before changing devices.
+
+For an expired primary backup, use [single-copy recovery with an exact creation time](docs/RECOVERY.md#recover-a-retained-copy-after-primary-expiry) to verify the historical service snapshot.

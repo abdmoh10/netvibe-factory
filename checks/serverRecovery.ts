@@ -16,8 +16,15 @@ export async function recoverServer(
 	secret: string,
 	source: string,
 	destination: string,
+	expected?: string,
 ) {
 	const snapshot = await openSnapshot(file, await loadKey(secret), source);
+	if (
+		expected !== undefined &&
+		(snapshot.created !== expected ||
+			new Date(expected).toISOString() !== expected)
+	)
+		throw Error("Wrong recovery point");
 	return restore(snapshot, destination);
 }
 

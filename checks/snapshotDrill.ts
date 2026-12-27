@@ -1,7 +1,8 @@
 // No account, network storage, or production configuration is used by this drill.
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -113,6 +114,73 @@ try {
 	assert.equal((await stamp())?.version, previous.version);
 	await assert.rejects(checkArchives(env), /replica-missing/);
 	console.log("Backup freshness and missing replica detection passed");
+	// Produce two distinct recovery points in the isolated simulated buckets.
+	async function capture(location: string) {
+		const previous = new Set((await replica.list()).objects.map((o) => o.key));
+		await db
+			.prepare("UPDATE workplaces SET location=? WHERE tenant='demo'")
+			.bind(location)
+			.run();
+		await worker.scheduled();
+		const path = (await replica.list()).objects.find(
+			(o) => !previous.has(o.key) && o.key.endsWith(".nvfs"),
+		)?.key;
+		assert(path);
+		const proof = await replica.get(path + ".verified");
+		assert(proof);
+		const { created } = await proof.json<{ created: string }>();
+		return { path, created };
+	}
+	const older = await capture("East");
+	const newer = await capture("West");
+	assert.notEqual(older.created, newer.created);
+	await bucket.delete([older.path, older.path + ".verified"]);
+	assert.equal(await bucket.head(older.path), null);
+	const output = join(dir, "historical.sqlite");
+	async function replay(path: string) {
+		const copy = await replica.get(path);
+		assert(copy);
+		const input = join(dir, "retained.nvfs");
+		writeFileSync(input, new Uint8Array(await copy.arrayBuffer()), {
+			mode: 0o600,
+		});
+		return spawnSync(
+			process.execPath,
+			[
+				"--import",
+				"tsx",
+				"checks/recoverServer.ts",
+				source,
+				input,
+				output,
+				"--at",
+				older.created,
+			],
+			{ input: key, encoding: "utf8" },
+		);
+	}
+	const wrong = await replay(newer.path);
+	assert.match(wrong.stderr, /Wrong recovery point/);
+	assert(!existsSync(output));
+	const right = await replay(older.path);
+	assert.equal(right.status, 0, right.stderr);
+	assert.match((await replay(older.path)).stderr, /EEXIST/);
+	const historical = new DatabaseSync(output, { readOnly: true });
+	try {
+		assert.equal(
+			historical.prepare("SELECT location FROM workplaces").get()?.location,
+			"East",
+		);
+	} finally {
+		historical.close();
+	}
+	assert.equal(
+		await db.prepare("SELECT location FROM workplaces").first("location"),
+		"West",
+	);
+	console.log(
+		"Historical replica restored after simulated primary expiry without changing source",
+	);
 	console.log("Local scheduled Worker, D1, R2 and isolated restore passed");
 } finally {
 	await mf.dispose();

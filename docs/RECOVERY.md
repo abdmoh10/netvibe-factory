@@ -98,3 +98,17 @@ The monitor can check daily recovery points independently of primary retention. 
 For each day the latest uploaded replica file or verification marker identifies the snapshot to check. A missing day raises retention-gap. Missing, replaced or inconsistent evidence fails the check even if an older snapshot exists that day. The monitor withholds its success heartbeat on failure. Investigate the archive and run an isolated authenticated restore before relying on it.
 
 This setting only audits evidence. It never expires files, locks storage, configures lifecycle rules or sends notifications. Independent access controls, retention enforcement and alert routing still require separate setup.
+
+### Recover a retained copy after primary expiry
+
+When only one encrypted service snapshot remains, confirm its source and exact creation timestamp against a trusted record from the backup run. Use the UTC creation time including milliseconds, distinct from the upload or verification time. The following local example uses a fictional recovery point.
+
+```sh
+read -r -s -p 'Snapshot key ' snapshot_key
+printf '%s' "$snapshot_key" | npm run recover:server -- netvibe-factory-staging retained.nvfs historical.sqlite --at 2026-12-27T00:00:00.000Z
+unset snapshot_key
+```
+
+The tool authenticates the encrypted snapshot and checks its creation time before creating a new private SQLite file. A different timestamp or existing destination stops the drill. Keep the resulting plaintext offline in a protected location. Check expected historical records there. This command never writes to D1. Manual branch exports use the separate branch recovery command.
+
+The synthetic Worker drill changes a sample location between two backups and removes only the older simulated primary and its marker. It rejects the newer file for the historical request, restores the earlier location from the replica and checks that the source still has the newer location.
