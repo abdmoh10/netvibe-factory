@@ -35,10 +35,11 @@ export function recurringCosts(events:State["events"],from:string,to:string){
  const plans=new Map<string,Plan>();
  for(const entry of events){
   const c=entry.command;
-  if(c.action==="expense"){
+  if(c.action==="expense"||c.action==="expensePlan"){
    const date=businessDay(entry);
    if(c.frequency)plans.set(entry.id,{id:entry.id,start:date,cents:c.cents,note:c.note,
     salary:!!c.salary,frequency:c.frequency,skipped:new Set(),paidBefore:0,paidThrough:0,opening:0,period:0});
+   if(c.action==="expensePlan")continue;
    const plan=plans.get(c.schedule??entry.id);
    if(!plan)continue;
    if(date<from)plan.paidBefore+=c.cents;

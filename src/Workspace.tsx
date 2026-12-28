@@ -170,6 +170,8 @@ export function Workspace({
  const parties=useMemo(()=>view?.events?shiftDirectory(view.events):view?.destinations??[],[view]);
  const party=parties.find(d=>d.id===partyId);
  const internal=action==="sell"&&party?.kind==="ownShop";
+ const [repeat,setRepeat]=useState("");
+ const [unpaid,setUnpaid]=useState(false);
  const [kind,setKind]=useState("ownShop");
  const [mode, setMode] = useState("full");
 	const [total, setTotal] = useState(0);
@@ -197,7 +199,7 @@ export function Workspace({
 		element?.scrollIntoView?.({ block: "start" });
 	});
 	function navigate(next: string, target: string, id = "") {
-		setReceipt(id);setParty("");setKind("ownShop");
+		setRepeat("");setUnpaid(false);setReceipt(id);setParty("");setKind("ownShop");
 		setMode("full");
 		setTotal(0);
 		setPaid(0);
@@ -239,7 +241,7 @@ export function Workspace({
 		say("");
 		try {
 			if (data) {
-				const obj: Record<string, unknown> = { action };
+				const obj: Record<string, unknown> = { action: action==="expense"&&unpaid&&repeat?"expensePlan":action };
 				const extras = [];
 				for (const [k, v] of data.entries()) {
 					if (k === "attachment") {
@@ -1192,7 +1194,7 @@ export function Workspace({
 												<>
 													<label>
 														{t("Repeat", "ድግግሞሽ")}
-														<select name="frequency">
+														<select name="frequency" value={repeat} onChange={e=>{setRepeat(e.target.value);setUnpaid(false)}}>
 															<option value="">
 																{t("One time", "አንድ ጊዜ")}
 															</option>
@@ -1202,13 +1204,16 @@ export function Workspace({
 															</option>
 														</select>
 													</label>
-<label><input type="checkbox" name="salary"/>{t("Salary (daily or monthly only)","ደመወዝ (ለዕለታዊ ወይም ወርሃዊ ብቻ)")}</label>
-													<small>
-														{t(
-															"Save records a payment today. Confirm later payments under Fixed expenses.",
-															"ሲያስቀምጡ የዛሬ ክፍያ ይመዘገባል። ቀጣይ ክፍያዎችን በቋሚ ወጪዎች ስር ያረጋግጡ።",
-														)}
-													</small>
+{repeat&&<>
+ <label><input type="checkbox" name="salary"/>{w("salary")}</label>
+ <label>{t("First payment","የመጀመሪያ ክፍያ")}
+ <select value={unpaid?"later":"now"} onChange={e=>setUnpaid(e.target.value==="later")}>
+ <option value="now">{t("Paid today","ዛሬ ተከፍሏል")}</option>
+ <option value="later">{t("Unpaid · record cost only","አልተከፈለም · ወጪውን ብቻ ይመዝግቡ")}</option>
+ </select></label>
+ {unpaid&&<p>{t("No money leaves the account. Mark paid under Fixed expenses after payment.","ገንዘብ አይቀነስም። ከከፈሉ በኋላ በቋሚ ወጪዎች ስር ተከፍሏል ይበሉ።")}</p>}
+ <small>{repeat==="monthly"?t("Covers this full calendar month.","የዚህን ወር ሙሉ ጊዜ ይሸፍናል።"):t("Starts today.","ዛሬ ይጀምራል።")}</small>
+ </>}
 												</>
 											)}
 										</>
@@ -1228,7 +1233,7 @@ export function Workspace({
 									)}
 									{!internal&&["payment", "sell", "receive", "expense"].includes(action) &&
 										field("cents")}
-									{site.industry==="mill"&&!internal&&(action==="expense"||action==="receive"||(action==="sell"&&mode!=="credit"))&&<Funds t={t}/>}
+									{site.industry==="mill"&&!internal&&((action==="expense"&&!unpaid)||action==="receive"||(action==="sell"&&mode!=="credit"))&&<Funds t={t}/>}
  {!internal&&site.industry==="mill"&&action==="sell"&&site.role==="owner"&&!device&&<details key={partyId}><summary>{t("TIN and VAT (optional)","ቲን እና ተ.እ.ታ (አማራጭ)")}</summary>
  <label>{w("sellerTin")}<input name="sellerTin" maxLength={80}/></label>
  <label>{w("buyerTin")}<input name="buyerTin" maxLength={80} defaultValue={directory(view.events??[]).find(d=>d.id===partyId)?.tin??""}/></label>
@@ -1523,7 +1528,7 @@ export function Workspace({
 																		`${i.source} · ${i.used / 1000} ${w("kg")}`,
 																)
 																.join(", ")
-														: k === "ingredient" ||
+														: k==="salary"?t("Yes","አዎ"):k === "ingredient" ||
 																k === "product" ||
 																k === "kind" ||
 																k === "frequency"

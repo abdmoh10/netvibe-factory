@@ -1,3 +1,4 @@
+import {recurringCosts} from "./accruals";
 import {Funds} from "./Funds";
 import { useMemo, useState } from "react";
 import { fixedExpenses, type State, type Command } from "./domain";
@@ -29,7 +30,8 @@ export function FixedExpenses({
 			),
 		[events],
 	);
-	if (!plans.length) return null;
+	const schedules=useMemo(()=>recurringCosts(events,today,today).plans,[events,today]);
+ if (!plans.length) return null;
 	const due = plans.filter((p) => p.dueDate <= today).length;
 	return (
 		<details>
@@ -43,17 +45,20 @@ export function FixedExpenses({
 				)}
 			</p>
 			{plans.map(({ schedule, dueDate, frequency, cents, note }) => {
-				const ref = { schedule, dueDate };
+				const cost=schedules.get(schedule);
+ const balance=cost?cost.opening+cost.period-cost.paidThrough:0;
+ const ref = { schedule, dueDate };
 				const label = note + " · " + money(cents) + " · " + date(dueDate);
 				return (
 					<article key={schedule}>
 						<strong>
-							{note} · {money(cents)}
+							{cost?.salary&&w("salary")+" · "}{note} · {money(cents)}
 						</strong>
 						<p>
 							{w(frequency)} · {w("dueDate")} · {date(dueDate)}
 						</p>
-						{dueDate <= today && (
+						{balance!==0&&<p>{balance>0?t("Accrued and unpaid","የተጠራቀመ ያልተከፈለ ወጪ"):t("Paid ahead","በቅድሚያ የተከፈለ")} · {money(Math.abs(balance))}</p>}
+ {dueDate <= today && (
 							<>
  <Funds t={t} change={v=>choose({...accounts,[schedule]:v})}/>
 								<button

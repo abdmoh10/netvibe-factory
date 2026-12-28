@@ -2,7 +2,7 @@ import {millReport} from "../src/millMetrics";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {ledger} from "../src/ledger";
-import {apply,balances,summary,type State,type Command} from "../src/domain";
+import {fixedExpenses,apply,balances,summary,type State,type Command} from "../src/domain";
 
 test("mill journal reconciles cash, inventory, VAT, open invoices and internal returns",()=>{
  const site={tenant:"demo",branch:"a",role:"owner",industry:"mill"} as const;
@@ -96,4 +96,35 @@ test("salary accrual, overdue daily costs and advances reconcile independently",
  assert.equal(march.trial.wagesDue.closing,0);
  assert.equal(march.trial.salary.debit,0);
  assert.equal(march.netCash,-29000);
+});
+test("first unpaid payroll is a liability until confirmed and cannot be paid twice",()=>{
+ const scope={tenant:"demo",branch:"mill",industry:"mill",role:"owner"} as const;
+ const state:State={lots:[],events:[]};
+ const schedule=crypto.randomUUID();
+ const event={id:schedule,time:"2028-02-10T09:00:00Z",actor:"demo",
+  command:{action:"expensePlan",salary:true,frequency:"monthly",note:"Wages",cents:29000}} as const;
+ assert.throws(()=>apply({...scope,role:"sales"},state,event),/denied/);
+ assert.throws(()=>apply({...scope,industry:"bakery"},state,event),/denied/);
+ assert.throws(()=>apply(scope,state,{...event,command:{...event.command,funds:"bank"} as Command}));
+ apply(scope,state,event);
+ const dueDate="2028-02-10";
+ assert.equal(fixedExpenses(state.events).get(schedule)?.dueDate,dueDate);
+ const read=(to:string)=>ledger(scope,state.events,"2028-02-01",to);
+ const unpaid=read("2028-02-29");
+ assert.equal(unpaid.netCash,0);
+ assert.equal(unpaid.trial.wagesDue.closing,-29000);
+ assert.equal(read(dueDate).result,-10000);
+ assert.equal(summary(state).costs,0);
+ const payment={id:crypto.randomUUID(),actor:"demo",time:"2028-02-29T10:00:00Z",
+  command:{action:"expense",schedule,dueDate,note:"Wages",cents:29000,funds:"bank"}} as const;
+ apply(scope,state,payment);
+ assert.throws(()=>apply(scope,state,{...payment,id:crypto.randomUUID()}),/duplicate/);
+ const paid=read("2028-02-29");
+ assert.equal(paid.result,unpaid.result);
+ assert.equal(paid.result,millReport(state,"2028-02-01","2028-02-29").estimated);
+ assert.equal(paid.trial.wagesDue.closing,0);
+ assert.equal(paid.trial.bank.closing,-29000);
+ assert.equal(paid.debits,paid.credits);
+ assert.equal(fixedExpenses(state.events).get(schedule)?.dueDate,"2028-03-10");
+ assert.deepEqual(read(dueDate),ledger(scope,state.events.slice(0,1),"2028-02-01",dueDate));
 });
