@@ -124,12 +124,28 @@ async function run() {
 			});
 			Object.defineProperty(navigator, "standalone", { value: true });
 		});
+		restricted.on("pageerror", (error) => console.error(error.message));
+		context.on("requestfailed", (req) =>
+			console.log(
+				"Request failed",
+				new URL(req.url()).pathname,
+				req.failure()?.errorText,
+			),
+		);
 		await restricted.goto(url);
 		await restricted
 			.getByRole("button", { name: "አማርኛ" })
 			.click({ timeout: 10000 });
 		await restricted.getByRole("button", { name: "English" }).waitFor();
 		assert.equal(await restricted.getByText(/iPhone/).count(), 0);
+		// Let installation finish before removing the first client. Closing it
+		// mid-install can leave the next navigation outside the worker's scope.
+		if (!persistent)
+			await restricted.waitForFunction(
+				() => !!navigator.serviceWorker.controller,
+				null,
+				{ timeout: 30000 },
+			);
 		await restricted.close();
 		const page = await context.newPage();
 		await page.goto(url);
