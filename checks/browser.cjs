@@ -101,11 +101,11 @@ const { chromium: engine } = require("playwright-core");
 				await input("qty", "5");
 				await input("expiry", "2099-01-01");
 				await input("cents", "20");
-				await click("Save");
+				await click("Save & Return");
 				const approve = async () => {
 					await click("Approve batch");
 					await input("record", "checked");
-					await click("Save");
+					await click("Save & Return");
 				};
 				await approve();
 				await click("Record production");
@@ -113,7 +113,7 @@ const { chromium: engine } = require("playwright-core");
 				await input("qty", "10");
 				await input("lot", "Bread1");
 				await input("expiry", "2099-01-01");
-				await click("Save");
+				await click("Save & Return");
 				await approve();
 				await p
 					.locator("nav button:enabled")
@@ -125,7 +125,7 @@ const { chromium: engine } = require("playwright-core");
 					await input("customer", customer);
 					await input("qty", "3");
 					await input("cents", "10");
-					await click("Save");
+					await click("Save & Return");
 					await p.getByText(customer, { exact: false }).first().waitFor();
 				}
 				await p.getByText("4 pieces", { exact: false }).first().waitFor();
@@ -194,7 +194,7 @@ const { chromium: engine } = require("playwright-core");
 					mimeType: "image/png",
 					buffer: image,
 				});
-				await click("Save");
+				await click("Save & Return");
 				const originalDownload = p.waitForEvent("download");
 				await p.getByRole("button", { name: /Download original/ }).click();
 				const original = await originalDownload;
@@ -244,7 +244,7 @@ const { chromium: engine } = require("playwright-core");
 				await click("Add expense");
 				await input("note", "Offline transport");
 				await input("cents", "10");
-				await click("Save");
+				await click("Save & Return");
 				await p.getByText(/Pending sync · 1/).waitFor();
 				await click("Lock and return to sign-in");
 				await login("owner");
@@ -300,14 +300,14 @@ const { chromium: engine } = require("playwright-core");
 					await input("customer", customer);
 					await input("qty", qty);
 					await input("cents", "10");
-					await click("Save");
+					await click("Save & Return");
 				};
 				await sell("3", "Offline shop");
 				await p.getByText(/Pending sync · 1/).waitFor();
 				await click("Add expense");
 				await input("note", "After conflict");
 				await input("cents", "2");
-				await click("Save");
+				await click("Save & Return");
 				await p.getByText(/Pending sync · 2/).waitFor();
 				await click("Lock and return to sign-in");
 				await login("owner");

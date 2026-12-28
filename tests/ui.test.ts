@@ -68,7 +68,7 @@ test("storekeeper retries a delivery, owner makes bread and sells packs", async 
 		assert(input);
 		input.value = v;
 	}
-	await click("Save");
+	await click("Save & Return");
 	await click("Retry sync");
 	await click("Receive stock");
 	assert.match(document.body.textContent, /20 kg/);
@@ -95,13 +95,13 @@ test("storekeeper retries a delivery, owner makes bread and sells packs", async 
 		input.dispatchEvent(new window.Event("input", { bubbles: true }));
 	}
 	fill("record", "OK");
-	await click("Save");
+	await click("Save & Return");
 	await click("Save a recipe");
 	await pause();
 	fill("name", "Roll");
 	fill("loaves", "10");
 	fill("flour", "1");
-	await click("Save");
+	await click("Save & Return");
 	await click("Record production");
 	await pause();
 	const presets = document.querySelector("form")?.querySelector("select");
@@ -117,19 +117,19 @@ test("storekeeper retries a delivery, owner makes bread and sells packs", async 
 	assert.match(document.body.textContent, /Flour · 0.5 kg/);
 	fill("lot", "R1");
 	fill("expiry", "2099-01-01");
-	await click("Save");
+	await click("Save & Return");
 	await click("Record production");
 	assert.match(document.body.textContent, /19.5 kg/);
-	await click("Cancel");
+	await click("Back");
 	await click("Approve batch");
 	await pause();
 	fill("record", "Pass");
-	await click("Save");
+	await click("Save & Return");
 	await click("Add pack size");
 	await pause();
 	fill("packName", "Pair");
 	fill("size", "2");
-	await click("Save");
+	await click("Save & Return");
 	await click("Record sale");
 	await pause();
 	const unit = document.querySelector("form")?.querySelectorAll("select")[1];
@@ -145,14 +145,34 @@ test("storekeeper retries a delivery, owner makes bread and sells packs", async 
 	fill("cents", "40");
 	await pause();
 	assert.match(document.body.textContent, /Stock to deduct · 4 pieces/);
-	await click("Save");
-	await click("Record sale");
-	await pause();
+	await click("Save & Add Another");
+	for (
+		let n = 0;
+		n < 100 &&
+		document.querySelector<HTMLInputElement>('input[name="customer"]')
+			?.value !== "";
+		n++
+	)
+		await pause();
+	assert.equal(
+		document.querySelector<HTMLInputElement>('input[name="customer"]')?.value,
+		"",
+	);
+	assert.equal(document.querySelector('input[name="packs"]'), null);
 	assert.equal(
 		document.querySelector("form option")?.textContent,
 		"R1 · Bread · 1 piece",
 	);
-	await click("Cancel");
+	fill("customer", "Unsaved");
+	window.confirm = () => false;
+	await click("Home");
+	await pause();
+	assert.equal(
+		document.querySelector<HTMLInputElement>('input[name="customer"]')?.value,
+		"Unsaved",
+	);
+	window.confirm = () => true;
+	await click("Home");
 	await click("Add past record");
 	await pause();
 	fill("recordDate", "2024-03-01");
@@ -173,10 +193,10 @@ test("storekeeper retries a delivery, owner makes bread and sells packs", async 
 		document.querySelector("textarea")?.value,
 		"March production summary",
 	);
-	await click("Save");
+	await click("Save & Return");
 	await click("Add past record");
 	assert.match(document.body.textContent, /March production summary/);
-	await click("Cancel");
+	await click("Back");
 	await pause();
 	const input = document.querySelector('input[accept=".csv,text/csv"]');
 	assert(input);
@@ -307,10 +327,17 @@ test("storekeeper retries a delivery, owner makes bread and sells packs", async 
 	staffRole.value = "newstaff";
 	await click("Sign in");
 	await click("Check invitations and access");
-	assert((await post("/api/setup", {
-		action: "invite", tenant, branch: "main", role: "sales",
-		email: "newstaff@example.org",
-	})).ok);
+	assert(
+		(
+			await post("/api/setup", {
+				action: "invite",
+				tenant,
+				branch: "main",
+				role: "sales",
+				email: "newstaff@example.org",
+			})
+		).ok,
+	);
 	await click("Check invitations and access");
 	let acceptances = 0;
 	globalThis.fetch = async (url, init) => {
@@ -328,7 +355,10 @@ test("storekeeper retries a delivery, owner makes bread and sells packs", async 
 	await click("Check invitations and access");
 	await click("Record sale");
 	assert.equal(acceptances, 1);
-	assert.doesNotMatch(document.body.textContent, /Accept invitation|Change unconfirmed/);
+	assert.doesNotMatch(
+		document.body.textContent,
+		/Accept invitation|Change unconfirmed/,
+	);
 	globalThis.fetch = originalFetch;
 	dom.window.close();
 });

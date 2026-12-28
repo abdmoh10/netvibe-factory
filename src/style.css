@@ -387,3 +387,40 @@ form button[value="register"] {
  }
  .print-sale .sale-slip * { color: black; }
 }
+
+main.inside, main.entry {
+ padding-bottom: calc(100px + env(safe-area-inset-bottom));
+}
+.workspace-bar {
+ position: fixed;
+ bottom: 0;
+ left: 0;
+ right: 0;
+ z-index: 5;
+ display: flex;
+ justify-content: center;
+ padding: 8px;
+ padding-bottom: calc(8px + env(safe-area-inset-bottom));
+ background: #fff;
+ border-top: 1px solid #cedced;
+ box-shadow: 0 -3px 14px #10254712;
+}
+.workspace-bar > button[type="button"] {
+ display: flex;
+ align-items: center;
+ justify-content: center;
+ flex: 1;
+ max-width: 245px;
+ margin: 0 4px;
+}
+.workspace-bar button[type="button"] svg {margin-right: 6px}
+.workspace-bar button:first-child {background:#07234c;color:white}
+.entry-target {scroll-margin-top: 12px}
+main :focus {scroll-margin-bottom: 100px}
+form button.another[type=submit] {
+ margin-top: 10px;
+ background: #edf6ff;
+ color: #114581;
+ border:1px solid #a7c6ec;
+}
+@media print {.workspace-bar {display:none}}

@@ -1,5 +1,7 @@
 # Development status · 28 December 2026
 
+Record forms now have a fixed Home and Back bar, unsaved-change confirmation, Save & Return and Save & Add Another. A failed local save retains the draft. A pending online submission returns to the sync list. Test navigation and safe-area spacing on physical phones separately.
+
 Owner-created staff usernames are available for Firebase clients. The local role simulator keeps invitations. Synthetic UI and isolated Worker tests check owner enrollment, sales access, rejection of unrelated identities and revocation. No migration. Verify a real Firebase account on staging before customer use. In-place password reset is not implemented. See README for replacement and offline safeguards.
 
 Staff onboarding now prioritizes pending invitations over factory creation. A read-only refresh reconciles membership after an interrupted acceptance. Synthetic UI coverage includes a late invitation and lost confirmation at a mill sales desk. No change to authentication or offline enrollment.
