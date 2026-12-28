@@ -1,5 +1,7 @@
 # NetVibeFactory
 
+Mill owners can use Add expense → One time, Daily or Monthly online. Saving records the first payment today. Use distinct notes for separate schedules. Fixed expenses shows the next unpaid date per schedule. Refresh after midnight. Confirm each payment once, skip an unpaid occurrence or stop future repeats. No automatic debit or cash entry. Gregorian months use the original day or the last available day. Daily cash and Flour mill report → This month count actual payment dates in Ethiopia, including late confirmations. Offline expenses remain one-time. Physical device verification pending.
+
 Tap Stock to show or hide batches. It starts collapsed online and expanded on an unlocked offline device. The count includes all listed batches.
 
 Open Activity and traceability to see the latest active date first. Tap a date to view its records, or Show older dates for the next 14 active days.
