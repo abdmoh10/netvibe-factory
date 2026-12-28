@@ -1,3 +1,4 @@
+import { archiveSchema, d1Archive } from "../src/snapshots/d1";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
@@ -275,4 +276,48 @@ test("full server restore preserves the original report bytes", async (t) => {
 	} finally {
 		copy.close();
 	}
+});
+
+test("separate SQLite archives preserve encrypted chunks and recover from the replica alone", async (t) => {
+	const { db, batch, secret, source } = fixture();
+	const dir = mkdtempSync(join(tmpdir(), "factory-d1-"));
+	t.after(() => {
+		db.close();
+		rmSync(dir, { force: true, recursive: true });
+	});
+	function archive() {
+		const store = new DatabaseSync(":memory:");
+		t.after(() => store.close());
+		store.exec(archiveSchema);
+		const adapter = d1Archive({
+			prepare(sql: string) {
+				const stmt = store.prepare(sql);
+				return {
+					bind(...args: (number | string | ArrayBuffer)[]) {
+						const values = args.map(v => v instanceof ArrayBuffer ? new Uint8Array(v) : v);
+						return {
+							run: () => ({ success: true, meta: stmt.run(...values) }),
+							first: () => stmt.get(...values),
+						};
+					},
+				};
+			},
+			batch: (items: { run: () => unknown }[]) => items.map(i => i.run()),
+		} as unknown as D1Database);
+		return { store, adapter };
+	}
+	const a = archive();
+	const b = archive();
+	const marker = await runSnapshot(batch, a.adapter, source, secret, b.adapter);
+	const file = await b.adapter.read(marker.path);
+	assert.equal(file.length, marker.bytes);
+	await assert.rejects(b.adapter.write(marker.path, file));
+	const restored = await recoverServer(file, secret, source, join(dir, "copy.sqlite"));
+	assert.equal(restored.events, 1);
+	const large = new Uint8Array(randomBytes(1048577));
+	await a.adapter.write("large", large);
+	assert.deepEqual(await a.adapter.read("large"), large);
+	a.store.exec("DELETE FROM factory_archive WHERE path='large' AND part=1");
+	await assert.rejects(a.adapter.read("large"), /Missing archive part/);
+	await assert.rejects(b.adapter.read("large"));
 });
