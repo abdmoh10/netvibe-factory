@@ -300,5 +300,35 @@ test("storekeeper retries a delivery, owner makes bread and sells packs", async 
 	assert.match(document.body.textContent, /Practice · Approved/);
 	assert.equal(decisions, 1);
 	globalThis.fetch = originalFetch;
+	await click("Sign out");
+	await pause();
+	const staffRole = document.querySelector("select");
+	assert(staffRole);
+	staffRole.value = "newstaff";
+	await click("Sign in");
+	await click("Check invitations and access");
+	assert((await post("/api/setup", {
+		action: "invite", tenant, branch: "main", role: "sales",
+		email: "newstaff@example.org",
+	})).ok);
+	await click("Check invitations and access");
+	let acceptances = 0;
+	globalThis.fetch = async (url, init) => {
+		const result = await originalFetch(url, init);
+		if (String(url) === "/api/setup" && init?.method === "POST") {
+			acceptances++;
+			throw Error("lost confirmation");
+		}
+		return result;
+	};
+	await click("Accept invitation");
+	await pause();
+	assert.match(document.body.textContent, /Change unconfirmed/);
+	assert.doesNotMatch(document.body.textContent, /Create factory/);
+	await click("Check invitations and access");
+	await click("Record sale");
+	assert.equal(acceptances, 1);
+	assert.doesNotMatch(document.body.textContent, /Accept invitation|Change unconfirmed/);
+	globalThis.fetch = originalFetch;
 	dom.window.close();
 });

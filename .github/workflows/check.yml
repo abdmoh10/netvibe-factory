@@ -74,7 +74,7 @@ jobs:
           Get-FileHash $setup[0].FullName
       - run: node --import tsx checks/desktop.cjs
   staging-read:
-    if: github.event_name == 'pull_request' && github.head_ref == 'verify/mill-staging-health'
+    if: github.event_name == 'pull_request' && (github.head_ref == 'verify/mill-staging-health' || startsWith(github.head_ref, 'verify/factory-clients-'))
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     steps:

@@ -11,27 +11,55 @@ type Props = {
 	refresh: (scopes: Scope[], target?: Partial<Scope>) => void;
 };
 export function SetupPanel({ user, site, t, w, refresh }: Props) {
+	const [register, showRegistration] = useState(false);
 	const [inbox, setInbox] = useState<Team[]>([]);
 	const [staff, setStaff] = useState<Team[]>([]);
 	const [error, say] = useState("");
-	const [busy, wait] = useState(false);
-	const [version, reload] = useState(0);
+	const [busy, wait] = useState(true);
+	const [uncertain, check] = useState(false);
+	const [checked, mark] = useState(false);
 	useEffect(() => {
 		let active = true;
-		if (version >= 0)
-			request<{ staff: Team[]; inbox: Team[] }>(user, "/api/setup")
-				.then((v) => {
-					if (active) {
-						setInbox(v.inbox);
-						setStaff(v.staff);
-					}
-				})
-				.catch(() => say("retry"));
+		async function read() {
+			try {
+				const team = await request<{ staff: Team[]; inbox: Team[] }>(user, "/api/setup");
+				if (!active) return;
+				setInbox(team.inbox);
+				showRegistration(false);
+				setStaff(team.staff);
+				check(false);
+				mark(true);
+				say("");
+			} catch {
+				if (active) say("retry");
+			} finally {
+				if (active) wait(false);
+			}
+		}
+		void read();
 		return () => {
 			active = false;
 		};
-	}, [user, version]);
+	}, [user]);
+	async function recheck() {
+		wait(true);
+		try {
+			const team = await request<{ staff: Team[]; inbox: Team[] }>(user, "/api/setup");
+			const scopes = await request<Scope[]>(user, "/api");
+			setInbox(team.inbox);
+			setStaff(team.staff);
+			check(false);
+			mark(true);
+			say("");
+			refresh(scopes);
+		} catch {
+			say("retry");
+		} finally {
+			wait(false);
+		}
+	}
 	async function send(action: string, data: object, form?: HTMLFormElement) {
+		if (busy || uncertain) return;
 		wait(true);
 		say("");
 		try {
@@ -42,11 +70,16 @@ export function SetupPanel({ user, site, t, w, refresh }: Props) {
 					? { tenant: site.tenant, branch: site.branch }
 					: {}),
 			});
+			const scopes = await request<Scope[]>(user, "/api");
+			const team = await request<{ staff: Team[]; inbox: Team[] }>(user, "/api/setup");
 			form?.reset();
-			reload((n) => n + 1);
-			refresh(await request<Scope[]>(user, "/api"), target);
-		} catch {
-			say("setupError");
+			setStaff(team.staff);
+			setInbox(team.inbox);
+			mark(true);
+			refresh(scopes, target);
+		} catch (e) {
+			if (e instanceof Error && e.message === "setupError") say("setupError");
+			else check(true);
 		} finally {
 			wait(false);
 		}
@@ -69,11 +102,22 @@ export function SetupPanel({ user, site, t, w, refresh }: Props) {
 	);
 	return (
 		<>
+			{uncertain && <p role="alert">{t(
+				"Change unconfirmed. Reconnect and check access before trying again.",
+				"ለውጡ አልተረጋገጠም። እንደገና ከመሞከርዎ በፊት ይገናኙና መዳረሻዎን ያረጋግጡ።",
+			)}</p>}
+			{!site && checked && !inbox.length && !uncertain && <p role="status">{t(
+				"No invitation found. Ask the owner to invite the email you verified, then check again.",
+				"ግብዣ አልተገኘም። ባለቤቱ ባረጋገጡት ኢሜይል እንዲጋብዝዎ ይጠይቁና እንደገና ያረጋግጡ።",
+			)}</p>}
+			<button type="button" disabled={busy} onClick={recheck}>
+				{t("Check invitations and access", "ግብዣዎችንና መዳረሻን ያረጋግጡ")}
+			</button>
 			{inbox.map((i) => (
 				<article key={i.id}>
 					{i.company} / {i.location} · {w(i.role)}{" "}
 					<button
-						disabled={busy}
+						disabled={busy || uncertain}
 						type="button"
 						onClick={() => send("accept", { id: i.id })}
 					>
@@ -81,7 +125,12 @@ export function SetupPanel({ user, site, t, w, refresh }: Props) {
 					</button>
 				</article>
 			))}
-			{!site && (
+			{!site && checked && !!inbox.length && !register && !uncertain && (
+				<button type="button" disabled={busy} onClick={() => showRegistration(true)}>
+					{t("I own a different factory", "ሌላ ፋብሪካ አለኝ")}
+				</button>
+			)}
+			{!site && checked && (!inbox.length || register) && !uncertain && (
 				<form onSubmit={submit("start")}>
 					<h2>{t("Register a factory", "ፋብሪካ ይመዝግቡ")}</h2>
 					<p>
@@ -105,7 +154,7 @@ export function SetupPanel({ user, site, t, w, refresh }: Props) {
 						</select>
 					</label>
 					{location}
-					<button disabled={busy} type="submit">
+					<button disabled={busy || uncertain} type="submit">
 						{t("Create factory", "ፋብሪካ ይፍጠሩ")}
 					</button>
 				</form>
@@ -117,8 +166,8 @@ export function SetupPanel({ user, site, t, w, refresh }: Props) {
 						<h2>{site.location}</h2>
 						<p>
 							{t(
-								"Invitations appear at sign-in for seven days. No email is sent.",
-								"ግብዣው ለሰባት ቀናት ሲገቡ ይታያል። ኢሜይል አይላክም።",
+								"Ask staff to sign in with this verified email within seven days and accept here. No invitation email is sent.",
+								"ሠራተኛው በዚህ በተረጋገጠ ኢሜይል በሰባት ቀናት ውስጥ ገብቶ ግብዣውን እዚህ ይቀበል። የግብዣ ኢሜይል አይላክም።",
 							)}
 						</p>
 						<label>
@@ -135,7 +184,7 @@ export function SetupPanel({ user, site, t, w, refresh }: Props) {
 								))}
 							</select>
 						</label>
-						<button disabled={busy} type="submit">
+						<button disabled={busy || uncertain} type="submit">
 							{t("Invite staff", "ሠራተኛ ይጋብዙ")}
 						</button>
 					</form>
@@ -151,7 +200,7 @@ export function SetupPanel({ user, site, t, w, refresh }: Props) {
 										: t("Pending", "በመጠባበቅ ላይ")}
 								{!i.accepted && i.expires <= Date.now() && (
 									<button
-										disabled={busy}
+										disabled={busy || uncertain}
 										type="button"
 										onClick={() => void send("renew", { id: i.id })}
 									>
@@ -159,7 +208,7 @@ export function SetupPanel({ user, site, t, w, refresh }: Props) {
 									</button>
 								)}
 								<button
-									disabled={busy}
+									disabled={busy || uncertain}
 									type="button"
 									onClick={() => {
 										if (
@@ -174,7 +223,7 @@ export function SetupPanel({ user, site, t, w, refresh }: Props) {
 						))}
 					<form onSubmit={submit("expand")}>
 						{location}
-						<button disabled={busy} type="submit">
+						<button disabled={busy || uncertain} type="submit">
 							{t("Add branch", "ቅርንጫፍ ያክሉ")}
 						</button>
 					</form>
