@@ -13,6 +13,8 @@ export function MillReceipts({
 	branch,
 	staff,
 	pending = false,
+	initialId = "",
+	proceed,
 }: State & {
 	t: (en: string, am: string) => string;
 	w: (key: string) => string;
@@ -21,10 +23,12 @@ export function MillReceipts({
 	branch: string;
 	staff: boolean;
 	pending?: boolean;
+	initialId?: string;
+	proceed?: { label: string; run: () => void };
 }) {
 	const [query, search] = useState("");
 	const [limit, show] = useState(15);
-	const [selected, choose] = useState("");
+	const [selected, choose] = useState(initialId);
 	const copies = useMemo(() => saleCopies({ events, lots }), [events, lots]);
 	const results = useMemo(() => {
 		const key = query.trim().toLowerCase();
@@ -85,6 +89,9 @@ export function MillReceipts({
 	);
 	return (
 		<details
+			id={initialId ? "saved-sale" : undefined}
+			tabIndex={-1}
+			className="entry-target"
 			onToggle={(e) => {
 				if (!e.currentTarget.open) choose("");
 			}}
@@ -112,6 +119,11 @@ export function MillReceipts({
 			{slip ? (
 				<>
 					{slip}
+					{proceed && selected === initialId && (
+						<button type="button" onClick={proceed.run}>
+							{proceed.label}
+						</button>
+					)}{" "}
 					<button type="button" onClick={() => window.print()}>
 						{t("Print copy", "ቅጂ ያትሙ")}
 					</button>

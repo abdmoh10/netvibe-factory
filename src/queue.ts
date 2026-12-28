@@ -105,7 +105,7 @@ export function queue<T>(session: Session, s: Scope) {
 		list,
 		read: () => request<T>(session, path, undefined, s.role),
 		async add(command: Command) {
-			await db.transaction("rw", db.pending, db.secrets, async () => {
+			return db.transaction("rw", db.pending, db.secrets, async () => {
 				const existing = await rows();
 				let secret = await db.secrets.get(key);
 				if (!secret) {
@@ -121,6 +121,7 @@ export function queue<T>(session: Session, s: Scope) {
 					seal({ id: commandId(), key, command, order }, secret),
 				);
 				await db.pending.add(row);
+				return row.id;
 			});
 		},
 		async sync() {

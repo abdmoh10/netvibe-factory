@@ -182,7 +182,10 @@ export function apply(s: Scope, state: State, e: Entry) {
 		(c.action === "sell" || c.action === "receive") &&
 		c.paidCents !== undefined
 	) {
-		if (s.industry !== "mill" || s.role !== "owner") throw Error("denied");
+		const staffPayment =
+			s.role === "sales" && c.action === "sell" && c.paidCents > 0;
+		if (s.industry !== "mill" || (s.role !== "owner" && !staffPayment))
+			throw Error("denied");
 		if (c.paidCents > c.cents) throw Error("fields");
 	}
 	const today = day(new Date(e.time));

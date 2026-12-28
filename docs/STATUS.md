@@ -1,5 +1,7 @@
 # Development status · 28 December 2026
 
+Mill checkout opens the matching internal receipt after save. Staff and owners can take positive partial payments. Zero-payment credit and later collections remain owner-only. Verify physical printing separately.
+
 Record forms now have a fixed Home and Back bar, unsaved-change confirmation, Save & Return and Save & Add Another. A failed local save retains the draft. A pending online submission returns to the sync list. Test navigation and safe-area spacing on physical phones separately.
 
 Owner-created staff usernames are available for Firebase clients. The local role simulator keeps invitations. Synthetic UI and isolated Worker tests check owner enrollment, sales access, rejection of unrelated identities and revocation. No migration. Verify a real Firebase account on staging before customer use. In-place password reset is not implemented. See README for replacement and offline safeguards.
