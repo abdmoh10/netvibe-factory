@@ -298,6 +298,12 @@ async function run() {
 			await fill("packs", "2");
 		} else await fill("qty", "4");
 		await fill("cents", "50");
+		if (mill) {
+			await second
+				.getByRole("combobox", { name: "Payment" })
+				.selectOption("partial");
+			await fill("paidCents", "20");
+		}
 		// Simulate a full disk at the encrypted write, after stock validation.
 		await require("./storage.cjs")(second);
 		await click("Save & Return");
@@ -308,6 +314,14 @@ async function run() {
 			"Market",
 		);
 		await click("Save & Add Another");
+		if (mill) {
+			const slip = second.locator("#root .sale-slip");
+			await slip
+				.getByText(/Balance at sale · 30.00/)
+				.waitFor({ timeout: 5000 });
+			await slip.getByText(/unconfirmed sale/).waitFor();
+			await click("Next sale");
+		}
 
 		await second.waitForFunction(
 			() => document.querySelector('input[name="customer"]')?.value === "",

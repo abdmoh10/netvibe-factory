@@ -216,6 +216,7 @@ export async function localShift(password: string) {
 			};
 			rev = await write(next, key, locked.salt, expected);
 			Object.assign(data, next);
+			return event.id;
 		},
 	};
 }

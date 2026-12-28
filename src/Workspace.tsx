@@ -159,6 +159,10 @@ export function Workspace({
 	}, [pending, q, device, locked]);
 	const dirty = useRef(false);
 	const [entry, newEntry] = useState(0);
+	const [receipt, setReceipt] = useState("");
+	const [mode, setMode] = useState("full");
+	const [total, setTotal] = useState(0);
+	const [paid, setPaid] = useState(0);
 	const destination = useRef("");
 	const formRef = useRef<HTMLFormElement>(null);
 	const actionsRef = useRef<HTMLElement>(null);
@@ -167,23 +171,32 @@ export function Workspace({
 		const target = destination.current;
 		if (!target || busy) return;
 		destination.current = "";
+		const details =
+			target === "receipt" ? document.getElementById("saved-sale") : null;
+		if (details) details.setAttribute("open", "");
 		const element =
+			details ??
 			(target === "form"
 				? formRef.current
 				: target === "actions"
 					? actionsRef.current
-					: null) ?? dashboard.current;
+					: null) ??
+			dashboard.current;
 		element?.focus({ preventScroll: true });
 		element?.scrollIntoView?.({ block: "start" });
 	});
-	function navigate(next: string, target: string) {
+	function navigate(next: string, target: string, id = "") {
+		setReceipt(id);
+		setMode("full");
+		setTotal(0);
+		setPaid(0);
 		dirty.current = false;
 		setPreset("");
 		setCount("");
 		setSaleLot("");
 		setPackName("");
 		setPackCount("");
-		destination.current = target;
+		destination.current = id ? "receipt" : target;
 		choose(next);
 		newEntry((n) => n + 1);
 	}
@@ -201,6 +214,14 @@ export function Workspace({
 	async function save(data?: FormData, another = false) {
 		let savingLocally = false;
 		let stored = false;
+		let savedId = "";
+		function finish() {
+			navigate(
+				another ? action : "",
+				another ? "form" : "home",
+				site.industry === "mill" && action === "sell" ? savedId : "",
+			);
+		}
 		if (syncing.current) return;
 		syncing.current = true;
 		wait(true);
@@ -267,20 +288,20 @@ export function Workspace({
 					return say("overpaid");
 				savingLocally = true;
 				if (device) {
-					await device.add(result.data);
+					savedId = await device.add(result.data);
 					stored = true;
 					savingLocally = false;
 					show(await device.read());
-					navigate(another ? action : "", another ? "form" : "home");
+					finish();
 					say("deviceSaved");
 					return;
 				}
-				await q.add(result.data);
+				savedId = await q.add(result.data);
 				stored = true;
 				savingLocally = false;
 			}
 			show(await q.sync());
-			if (data) navigate(another ? action : "", another ? "form" : "home");
+			if (data) finish();
 			say(data || pending.length ? "saved" : "");
 		} catch (e) {
 			// A durable queued command may already have reached the server.
@@ -338,6 +359,20 @@ export function Workspace({
 		[et, t],
 	);
 	if (locked) return <p role="alert">{w("retryLocked")}</p>;
+	const receiptProps = {
+		initialId: receipt,
+		proceed: receipt
+			? {
+					label: action ? t("Next sale", "ቀጣይ ሽያጭ") : t("Done", "ተጠናቋል"),
+					run: () => {
+						if (action) {
+							setReceipt("");
+							destination.current = "form";
+						} else leave("home");
+					},
+				}
+			: undefined,
+	};
 	const pendingMillSales =
 		device && view && site.industry === "mill" && device.expires > Date.now()
 			? device.pendingSales()
@@ -507,6 +542,8 @@ export function Workspace({
 					)}
 					{pendingMillSales.length > 0 && (
 						<MillReceipts
+							key={receipt}
+							{...receiptProps}
 							events={pendingMillSales}
 							lots={view.lots}
 							staff={site.role === "sales"}
@@ -528,6 +565,8 @@ export function Workspace({
 								? view.ownSales
 								: undefined) && (
 							<MillReceipts
+								key={receipt}
+								{...receiptProps}
 								events={
 									(site.role === "owner" ? view.events : view.ownSales) ?? []
 								}
@@ -643,7 +682,14 @@ export function Workspace({
 							onChange={() => {
 								dirty.current = true;
 							}}
-							onInput={() => {
+							onInput={(e) => {
+								const el = e.target;
+								if (
+									action === "sell" &&
+									el instanceof HTMLInputElement &&
+									el.name === "cents"
+								)
+									setTotal(Math.round(Number(el.value) * 100));
 								dirty.current = true;
 							}}
 							onSubmit={(e) => {
@@ -1085,9 +1131,66 @@ export function Workspace({
 									)}
 									{["payment", "sell", "receive", "expense"].includes(action) &&
 										field("cents")}
+									{site.industry === "mill" && action === "sell" && (
+										<>
+											<label>
+												{t("Payment", "ክፍያ")}
+												<select
+													value={mode}
+													onChange={(e) => {
+														setMode(e.target.value);
+														setPaid(0);
+													}}
+												>
+													<option value="full">
+														{t("Full payment", "ሙሉ ክፍያ")}
+													</option>
+													<option value="partial">
+														{t("Partial payment", "ከፊል ክፍያ")}
+													</option>
+													{site.role === "owner" && (
+														<option value="credit">
+															{t("Full credit", "ሙሉ ብድር")}
+														</option>
+													)}
+												</select>
+											</label>
+											{mode === "partial" && (
+												<label>
+													{t("Paid now (ETB)", "አሁን የተከፈለ (ብር)")}
+													<input
+														type="number"
+														name="paidCents"
+														required
+														min="0.01"
+														max={Math.max(0, total - 1) / 100}
+														step="0.01"
+														onInput={(e) =>
+															setPaid(
+																Math.round(Number(e.currentTarget.value) * 100),
+															)
+														}
+													/>
+												</label>
+											)}
+											{mode === "credit" && (
+												<input type="hidden" name="paidCents" value="0" />
+											)}
+											<output>
+												{mode === "partial" && paid >= total
+													? t(
+															"Enter less than the total or choose full payment.",
+															"ከጠቅላላ ዋጋው ያነሰ ያስገቡ ወይም ሙሉ ክፍያ ይምረጡ።",
+														)
+													: t("Balance due", "ቀሪ ክፍያ") +
+														" · " +
+														money(mode === "full" ? 0 : total - paid)}
+											</output>
+										</>
+									)}
 									{site.industry === "mill" &&
 										site.role === "owner" &&
-										(action === "sell" || action === "receive") && (
+										action === "receive" && (
 											<label>
 												{t("Paid now (ETB)", "አሁን የተከፈለ (ብር)")}
 												<input

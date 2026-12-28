@@ -182,10 +182,10 @@ Sales use the business date of the sale, even for earlier batches. Production in
 
 ### Mill owner workflow
 
-1. Receive wheat in kilograms, enter the supplier, lot, expiry and full purchase total. Enter **Paid now** only for credit. Blank means fully paid, zero means the full amount is outstanding. Credit entry is restricted to the mill owner. Staff transactions are fully paid.
+1. Receive wheat in kilograms, enter the supplier, lot, expiry and full purchase total. Enter **Paid now** only for credit. Blank means fully paid, zero means the full amount is outstanding. Only owners can enter purchase credit.
 2. Inspect and release wheat. Record the quantity milled and both outputs in kilograms. Inspect flour and bran separately. The bran lot adds -B to the production code.
 3. Use **Add pack size** to define bags per product. The suggested sizes are editable. Each approved lot shows alternative whole bag counts and loose kilograms for each size. Do not add those alternatives together.
-4. Record a sale by weight or bags. Enter the full sale price and the amount actually received. Cash totals reflect receipts and payments. The mill report shows full sales and purchase values.
+4. Record a sale by weight or bags. Enter the full price. Full payment is selected by default. Owners and sales staff can choose Partial payment and enter the amount received. Only owners can choose Full credit. The internal receipt opens after saving. Offline copies remain provisional until confirmed. Cash totals reflect receipts and payments. The mill report shows full sales and purchase values.
 5. Open **Customer and supplier balances** online. Search by name or lot, select the correct dated entry and record a payment already made with a unique branch receipt number. Search filters both totals. The app records payments without moving funds. Check payment history after any interruption. Reuse the original reference for the same receipt.
 6. When both outputs sell out, the report shows their total invoiced sales less allocated wheat cost. It includes credit sales and excludes wages, electricity, packaging, taxes and other operating expenses. It is not net profit.
 

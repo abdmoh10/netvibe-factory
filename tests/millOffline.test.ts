@@ -77,14 +77,18 @@ test("mill bag sale keeps its receipt ID across unlock and lost sync response", 
 		packs: 2,
 		qty: 50000,
 		cents: 12500,
+		paidCents: 5000,
 	} as const;
-	await first.add(command);
+	const saved = await first.add(command);
 	await assert.rejects(first.add(command));
 	const second = await localShift(pass);
 	const events = second.pendingSales();
 	assert.equal(events.length, 1);
 	const { lots } = await second.read();
 	const [copy] = saleCopies({ events, lots });
+	assert.equal(copy.id, saved);
+	assert.equal(copy.paid, 5000);
+	assert.equal(copy.due, 7500);
 	assert.equal(copy.packs, 2);
 	assert.equal(lots.find((l) => l.lot === "F")?.qty, 25000);
 	await assert.rejects(reconcile(user, scope, pass));
