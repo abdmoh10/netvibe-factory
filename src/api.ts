@@ -170,6 +170,13 @@ export function api(
 								}),
 							)
 						: state.lots,
+				...(s.industry === "mill" && s.role === "sales"
+					? {
+							ownSales: state.events
+								.filter((e) => e.actor === uid && e.command.action === "sell")
+								.slice(-20),
+						}
+					: {}),
 				confirmedSales: state.events
 					.filter((e) => e.actor === uid && e.command.action === "sell")
 					.map((e) => e.id),

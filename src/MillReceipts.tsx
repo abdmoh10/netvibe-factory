@@ -11,12 +11,14 @@ export function MillReceipts({
 	date,
 	money,
 	branch,
+	staff,
 }: State & {
 	t: (en: string, am: string) => string;
 	w: (key: string) => string;
 	date: (s: string) => string;
 	money: (n: number) => string;
 	branch: string;
+	staff: boolean;
 }) {
 	const [query, search] = useState("");
 	const [limit, show] = useState(15);
@@ -81,7 +83,10 @@ export function MillReceipts({
 			}}
 		>
 			<summary>
-				{t("Sales receipts", "የሽያጭ ደረሰኞች")} · {copies.length}
+				{staff
+					? t("My latest receipts (up to 20)", "የቅርብ ጊዜ ደረሰኞቼ (እስከ 20)")
+					: t("Sales receipts", "የሽያጭ ደረሰኞች")}{" "}
+				· {copies.length}
 			</summary>
 			<label>
 				{t("Customer, lot, date or ID", "ደንበኛ፣ የምርት ኮድ፣ ቀን ወይም መለያ")}

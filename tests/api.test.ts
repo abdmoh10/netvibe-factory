@@ -175,3 +175,95 @@ test("paged journals preserve totals, minimize sales data and reject gaps", asyn
 		db.close();
 	}
 });
+
+test("mill shift limits receipt copies to the latest 20 personal confirmed sales", async () => {
+	const db = new DatabaseSync(":memory:");
+	const mill = local(db);
+	db.exec("INSERT INTO members VALUES ('second','demo','mill','sales')");
+	const path = "/api/demo/mill";
+	async function post(role: string, command: unknown) {
+		const id = crypto.randomUUID();
+		const body = JSON.stringify({ id, command });
+		const send = () =>
+			mill.request(path, {
+				method: "POST",
+				headers: { Authorization: role },
+				body,
+			});
+		assert.equal((await send()).status, 200);
+		if (role === "sales") assert.equal((await send()).status, 200);
+		return id;
+	}
+	const expiry = "2099-02-01";
+	await post("store", {
+		action: "receive",
+		lot: "W",
+		qty: 100000,
+		cents: 987654,
+		supplier: "Private farm",
+		expiry,
+	});
+	const release = (lot: string) =>
+		post("quality", { action: "release", lot, record: "ok" });
+	await release("W");
+	await post("operator", {
+		action: "make",
+		source: "W",
+		used: 100000,
+		qty: 75000,
+		bran: 20000,
+		lot: "F",
+		expiry,
+	});
+	await release("F");
+	await release("F-B");
+	await post("owner", {
+		action: "pack",
+		product: "flour",
+		packName: "Bag",
+		size: 3000,
+	});
+	const sale = {
+		action: "sell",
+		lot: "F",
+		qty: 3000,
+		packName: "Bag",
+		packs: 1,
+		cents: 300,
+	};
+	const ids = [];
+	for (let i = 0; i < 21; i++)
+		ids.push(await post("sales", { ...sale, customer: "Demo-" + i }));
+	await post("second", {
+		action: "sell",
+		lot: "F-B",
+		qty: 1000,
+		cents: 50,
+		customer: "Other buyer",
+	});
+	async function read(role: string, route = path) {
+		const response = await mill.request(route, {
+			headers: { Authorization: role },
+		});
+		assert.equal(response.status, 200);
+		return (await response.json()) as {
+			ownSales?: { id: string }[];
+			events?: unknown[];
+			totals?: unknown;
+			lots: { lot: string; qty: number }[];
+		};
+	}
+	const clerk = await read("sales");
+	assert.deepEqual(
+		clerk.ownSales?.map((e) => e.id),
+		ids.slice(1),
+	);
+	assert.equal(clerk.lots.find((l) => l.lot === "F")?.qty, 12000);
+	assert(!clerk.events && !clerk.totals);
+	assert.doesNotMatch(JSON.stringify(clerk), /Other buyer|Private farm|987654/);
+	assert.equal((await read("second")).ownSales?.length, 1);
+	for (const role of ["owner", "store", "quality", "operator"])
+		assert.equal((await read(role)).ownSales, undefined);
+	assert.equal((await read("sales", "/api/demo/bakery")).ownSales, undefined);
+	db.close();
+});
