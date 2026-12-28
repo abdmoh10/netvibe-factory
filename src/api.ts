@@ -8,7 +8,7 @@ import {
 	apply,
 	day,
 	type State,
-	savedPacks, directory,
+	savedPacks, shiftDirectory,
 	savedRecipes,
 	schema,
 	summary,
@@ -202,7 +202,7 @@ export function api(
 						: state.lots,
 				...(s.industry === "mill" && s.role === "sales"
 					? {
-							destinations:directory(state.events).map(({id,name,kind})=>({id,name,kind})),
+							destinations:shiftDirectory(state.events),
 ownSales: state.events
 								.filter((e) => e.actor === uid && (e.command.action === "sell" || e.command.action==="transfer"))
 								.slice(-20),
@@ -300,7 +300,7 @@ RETURNING seq`,
 			if (
 				"recordedAt" in command &&
 				command.recordedAt &&
-				(error === "stock" || error === "duplicate" || error === "expiry")
+				(error === "stock" || error === "duplicate" || error === "expiry" || error === "creditLimit")
 			) {
 				payload = JSON.stringify({
 					action: "review",

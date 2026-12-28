@@ -116,7 +116,7 @@ export const schema = z.discriminatedUnion("action", [
 	}),
 	z.strictObject({
 		action: z.literal("review"),
-		reason: z.enum(["stock", "expiry", "duplicate"]),
+		reason: z.enum(["stock", "expiry", "duplicate", "creditLimit"]),
 		original: operational,
 	}),
 	z.strictObject({
@@ -165,6 +165,21 @@ export function day(date: Date) {
 }
 export function directory(events:Entry[]){
  return events.flatMap(({id,command})=>command.action==="destination"?[{id,...command}]:[]);
+}
+// Expose only usable credit, without invoice history or contact details.
+export function shiftDirectory(events: Entry[]) {
+ const open = balances(events);
+ const outstanding = new Map<string, number>();
+ for (const {id,command:c} of events) {
+  if (c.action !== "sell" || !c.destinationId) continue;
+  const key = c.destinationId;
+  outstanding.set(key,(outstanding.get(key) ?? 0) + (open.get(id)?.due ?? 0));
+ }
+ return directory(events).map(({id,name,kind,limitCents}) => ({
+  id,name,kind,
+  ...(kind === "wholesaler" ? {availableCents:limitCents === undefined ? null :
+   Math.max(0,limitCents-(outstanding.get(id) ?? 0))} : {}),
+ }));
 }
 export function returnable(events:Entry[],id:string){
  const original=events.find(e=>e.id===id)?.command;

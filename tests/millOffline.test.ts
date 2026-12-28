@@ -12,7 +12,7 @@ test("mill bag sale keeps its receipt ID across unlock and lost sync response", 
 	const destinationId=crypto.randomUUID();
  const wholesaleId=crypto.randomUUID();
  for(const [id,kind,name] of [[destinationId,"ownShop","Outlet"],[wholesaleId,"wholesaler","Wholesale"]]){
- assert.equal((await api.request(path,{method:"POST",headers:{Authorization:"owner"},body:JSON.stringify({id,command:{action:"destination",kind,name,tin:"private"}})})).status,200);
+ assert.equal((await api.request(path,{method:"POST",headers:{Authorization:"owner"},body:JSON.stringify({id,command:{action:"destination",kind,name,tin:"private",...(kind==="wholesaler"?{limitCents:1000}:{})}})})).status,200);
  }
  const expiry = "2099-02-01";
 	for (const command of [
@@ -89,8 +89,8 @@ test("mill bag sale keeps its receipt ID across unlock and lost sync response", 
 		cents: 12500,
 		paidCents: 5000,
 	} as const;
-	assert.deepEqual((await first.read()).destinations,[{id:destinationId,kind:"ownShop",name:"Outlet"},{id:wholesaleId,kind:"wholesaler",name:"Wholesale"}]);
- await assert.rejects(first.add({...command,destinationId:wholesaleId,customer:"Wholesale"}),/onlineCredit/);
+	assert.deepEqual((await first.read()).destinations,[{id:destinationId,kind:"ownShop",name:"Outlet"},{id:wholesaleId,kind:"wholesaler",name:"Wholesale",availableCents:1000}]);
+ await assert.rejects(first.add({...command,destinationId:wholesaleId,customer:"Wholesale"}),/creditLimit/);
  const saved = await first.add(command);
 	await assert.rejects(first.add(command));
 	const second = await localShift(pass);
@@ -106,7 +106,14 @@ test("mill bag sale keeps its receipt ID across unlock and lost sync response", 
  const transfer={action:"transfer",destinationId,lot:"F",qty:15000,customer:"Outlet"} as const;
  await assert.rejects(second.add({...transfer,customer:"Wrong"}));
  const note=await second.add(transfer);
- await second.add({action:"sell",destinationId:wholesaleId,customer:"Wholesale",lot:"F",qty:10000,cents:1500});
+ const partial={action:"sell",destinationId:wholesaleId,customer:"Wholesale",lot:"F",qty:8000,cents:1500,paidCents:900} as const;
+ await second.add(partial);
+ const last={...partial,qty:2000,cents:500,paidCents:100};
+ await assert.rejects(second.add({...last,paidCents:99}),/creditLimit/);
+ await second.add(last);
+ // Another terminal uses some credit before reconciliation.
+ const concurrent={...last,qty:1000,paidCents:300};
+ assert.equal((await api.request(path,{method:"POST",headers:{Authorization:"owner"},body:JSON.stringify({id:crypto.randomUUID(),command:concurrent})})).status,200);
  const reopened=await localShift(pass);
  assert.equal(reopened.pendingSales()[1].id,note);
  assert.equal((await reopened.read()).lots.find(l=>l.lot==="F")?.qty,0);
@@ -115,7 +122,7 @@ test("mill bag sale keeps its receipt ID across unlock and lost sync response", 
 	assert.equal((await localShift(pass)).pendingSales()[0].id, copy.id);
 	await assert.rejects(reconcile(user, scope, pass), /retry/);
 	assert.equal((await localShift(pass)).pendingSales()[0].id, copy.id);
-	await reconcile(user, scope, pass);
+	assert.equal((await reconcile(user, scope, pass))?.reviews,1);
 	const fresh = await localShift(pass);
 	assert.equal(fresh.pendingSales().length, 0);
 	assert(!("ownSales" in (await fresh.read())));
@@ -123,11 +130,14 @@ test("mill bag sale keeps its receipt ID across unlock and lost sync response", 
 		await api.request(path, { headers: { Authorization: "owner" } })
 	).json()) as State;
 	const receipts=saleCopies(server);
- assert.equal(receipts.length,3);
+ assert.equal(receipts.length,4);
  assert.deepEqual(receipts[2],copy);
  assert.equal(receipts[1].id,note);
  assert.equal(receipts[1].transfer?.destinationId,destinationId);
  assert.equal(receipts[1].total,0);
- assert.equal(receipts[0].paid,1500);
-	assert.equal(server.lots.find((l) => l.lot === "F")?.qty, 0);
+ assert.equal(receipts[0].paid,900);
+ assert.equal(receipts[0].due,600);
+ assert.equal((await fresh.read()).destinations?.[1]?.availableCents,200);
+ assert.equal(server.events.filter(e=>e.command.action==="review"&&e.command.reason==="creditLimit").length,1);
+	assert.equal(server.lots.find((l) => l.lot === "F")?.qty, 1000);
 });
