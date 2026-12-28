@@ -13,6 +13,7 @@ test("storekeeper retries a delivery, owner makes bread and sells packs", async 
 	const app = local();
 	let drop = true;
 	Object.assign(globalThis, {
+		HTMLInputElement: window.HTMLInputElement,
 		window,
 		document,
 		localStorage,
@@ -173,6 +174,29 @@ test("storekeeper retries a delivery, owner makes bread and sells packs", async 
 	);
 	window.confirm = () => true;
 	await click("Home");
+	await pause();
+	const stock = Array.from(document.querySelectorAll("summary")).find((s) =>
+		s.textContent?.startsWith("Stock · "),
+	)?.parentElement;
+	assert(stock instanceof window.HTMLDetailsElement);
+	assert.equal(stock.open, false);
+	stock.querySelector("summary")?.click();
+	assert(stock.open && stock.querySelector("article"));
+	stock.querySelector("summary")?.click();
+	assert.equal(stock.open, false);
+	const history = Array.from(document.querySelectorAll("summary")).find(
+		(s) => s.textContent === "Activity and traceability",
+	)?.parentElement;
+	assert(history);
+	history.querySelector("summary")?.click();
+	await pause();
+	const firstDay = history.querySelector("button");
+	assert(firstDay);
+	assert.equal(firstDay.getAttribute("aria-expanded"), "true");
+	assert(history.querySelector("article"));
+	firstDay.click();
+	await pause();
+	assert.equal(history.querySelector("article"), null);
 	await click("Add past record");
 	await pause();
 	fill("recordDate", "2024-03-01");

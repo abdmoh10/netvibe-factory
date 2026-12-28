@@ -1,3 +1,4 @@
+import { ActivityDays } from "./ActivityDays";
 import { MillReceipts } from "./MillReceipts";
 import { MillBalances } from "./MillBalances";
 import { millStock } from "./millMetrics";
@@ -11,7 +12,6 @@ import { DeviceForm } from "./DeviceForm";
 import { deviceActions, type Shift } from "./device";
 import {
 	batches,
-	businessDay,
 	historicalTypes,
 	ingredients,
 	type Pack,
@@ -608,7 +608,8 @@ export function Workspace({
 							{daily && (
 								<details>
 									<summary>
-										{t("Daily cash", "ዕለታዊ ገንዘብ")} · {date(reportDate || view.today)}
+										{t("Daily cash", "ዕለታዊ ገንዘብ")} ·{" "}
+										{date(reportDate || view.today)}
 									</summary>
 									<label>
 										{t("Date (Gregorian)", "ቀን (እ.ኤ.አ.)")}
@@ -1255,73 +1256,78 @@ export function Workspace({
 							))}
 						</aside>
 					)}
-					<h2>{t("Stock", "ክምችት")}</h2>
-					{site.industry === "mill" && lots.length > 0 && (
-						<details>
-							<summary>{t("Stock by product", "ክምችት በምርት ዓይነት")}</summary>
-							{millStock(lots, view.today).map((row) => (
-								<article key={row.item}>
-									<strong>
-										{w(row.item)} · {t("Available", "ዝግጁ")}{" "}
-										{row.available / 1000} {w("kg")} · {row.available / 100000}{" "}
-										{t("quintals", "ኩንታል")}
-									</strong>
-									{row.held > 0 && (
-										<div>
-											{w("hold")} · {row.held / 1000} {w("kg")}
-										</div>
-									)}
-									{row.blocked > 0 && (
-										<div>
-											{w("rejected")} · {row.blocked / 1000} {w("kg")}
-										</div>
-									)}
-									{row.expired > 0 && (
-										<div>
-											{t("Expired", "ጊዜው ያለፈ")} · {row.expired / 1000} {w("kg")}
-										</div>
-									)}
-								</article>
-							))}
-						</details>
-					)}
-					{!lots.length && <p>{t("No deliveries yet.", "ገና ዕቃ አልገባም።")}</p>}
-					{lots
-						.slice()
-						.reverse()
-						.map((l) => (
-							<article key={l.lot}>
-								<div className="row">
-									<strong>
-										{w(l.item)} · {l.lot}
-									</strong>
-									{l.qty / 1000}{" "}
-									{l.unit === "pcs" && l.qty === 1000
-										? t("piece", "ፍሬ")
-										: w(l.unit)}
-								</div>
-								<b>{w(l.expiry <= view.today ? "expired" : l.status)}</b> ·{" "}
-								{date(l.expiry)}
-								<br />
-								{site.industry === "mill" &&
-									l.qty > 0 &&
-									l.status === "released" &&
-									l.expiry > view.today &&
-									view.packOptions
-										?.filter((p) => p.product === l.item)
-										.map((p) => (
-											<div key={p.packName}>
-												{p.packName} · {Math.floor(l.qty / p.size)}{" "}
-												{t("full bags", "ሙሉ ከረጢት")} + {(l.qty % p.size) / 1000}{" "}
+					<details open={Boolean(device)}>
+						<summary>
+							{t("Stock", "ክምችት")} · {lots.length} {t("batches", "ባቾች")}
+						</summary>
+						{site.industry === "mill" && lots.length > 0 && (
+							<details>
+								<summary>{t("Stock by product", "ክምችት በምርት ዓይነት")}</summary>
+								{millStock(lots, view.today).map((row) => (
+									<article key={row.item}>
+										<strong>
+											{w(row.item)} · {t("Available", "ዝግጁ")}{" "}
+											{row.available / 1000} {w("kg")} ·{" "}
+											{row.available / 100000} {t("quintals", "ኩንታል")}
+										</strong>
+										{row.held > 0 && (
+											<div>
+												{w("hold")} · {row.held / 1000} {w("kg")}
+											</div>
+										)}
+										{row.blocked > 0 && (
+											<div>
+												{w("rejected")} · {row.blocked / 1000} {w("kg")}
+											</div>
+										)}
+										{row.expired > 0 && (
+											<div>
+												{t("Expired", "ጊዜው ያለፈ")} · {row.expired / 1000}{" "}
 												{w("kg")}
 											</div>
-										))}
-								{l.source
-									? `${w("source")} ${[l.source, ...(l.additional ?? [])].join(", ")}`
-									: l.supplier}{" "}
-								{l.check}
-							</article>
-						))}
+										)}
+									</article>
+								))}
+							</details>
+						)}
+						{!lots.length && <p>{t("No deliveries yet.", "ገና ዕቃ አልገባም።")}</p>}
+						{lots
+							.slice()
+							.reverse()
+							.map((l) => (
+								<article key={l.lot}>
+									<div className="row">
+										<strong>
+											{w(l.item)} · {l.lot}
+										</strong>
+										{l.qty / 1000}{" "}
+										{l.unit === "pcs" && l.qty === 1000
+											? t("piece", "ፍሬ")
+											: w(l.unit)}
+									</div>
+									<b>{w(l.expiry <= view.today ? "expired" : l.status)}</b> ·{" "}
+									{date(l.expiry)}
+									<br />
+									{site.industry === "mill" &&
+										l.qty > 0 &&
+										l.status === "released" &&
+										l.expiry > view.today &&
+										view.packOptions
+											?.filter((p) => p.product === l.item)
+											.map((p) => (
+												<div key={p.packName}>
+													{p.packName} · {Math.floor(l.qty / p.size)}{" "}
+													{t("full bags", "ሙሉ ከረጢት")} +{" "}
+													{(l.qty % p.size) / 1000} {w("kg")}
+												</div>
+											))}
+									{l.source
+										? `${w("source")} ${[l.source, ...(l.additional ?? [])].join(", ")}`
+										: l.supplier}{" "}
+									{l.check}
+								</article>
+							))}
+					</details>
 					{view.events && site.role === "owner" && (
 						<details>
 							<summary>{t("Batch material costs", "የምርት ግብዓት ወጪ")}</summary>
@@ -1378,66 +1384,62 @@ export function Workspace({
 						</>
 					)}
 					{view.events && (
-						<details>
-							<summary>{t("Activity and traceability", "የሥራ ታሪክ")}</summary>
-							{view.events
-								.slice()
-								.reverse()
-								.map((e) => (
-									<article key={e.id}>
-										<strong>
-											{w(e.command.action)} · {date(businessDay(e))}
-										</strong>
-										{"recordedAt" in e.command && e.command.recordedAt && (
-											<div>
-												{t("Synced", "የተላከበት ቀን")} · {date(e.time)}
-											</div>
-										)}
-										{e.command.action === "review" ? (
-											<ReviewItem
-												id={e.id}
-												command={e.command}
-												lots={view.lots}
-												w={w}
-												t={t}
-											/>
-										) : (
-											Object.entries(e.command)
-												.filter(([k]) => k !== "action" && k !== "attachment")
-												.map(([k, v]) => (
-													<div key={k}>
-														{w(
-															k === "record" && e.command.action === "make"
+						<ActivityDays events={view.events} date={date} t={t}>
+							{(e) => (
+								<article key={e.id}>
+									<strong>{w(e.command.action)}</strong>
+									{"recordedAt" in e.command && e.command.recordedAt && (
+										<div>
+											{t("Synced", "የተላከበት ቀን")} · {date(e.time)}
+										</div>
+									)}
+									{e.command.action === "review" ? (
+										<ReviewItem
+											id={e.id}
+											command={e.command}
+											lots={view.lots}
+											w={w}
+											t={t}
+										/>
+									) : (
+										Object.entries(e.command)
+											.filter(([k]) => k !== "action" && k !== "attachment")
+											.map(([k, v]) => (
+												<div key={k}>
+													{w(
+														k === "paidCents"
+															? t("Paid now", "አሁን የተከፈለ")
+															: k === "record" && e.command.action === "make"
 																? "process"
 																: k,
-														)}{" "}
-														·{" "}
-														{Array.isArray(v)
-															? v
-																	.map(
-																		(i) =>
-																			`${i.source} · ${i.used / 1000} ${w("kg")}`,
-																	)
-																	.join(", ")
-															: k === "ingredient" ||
-																	k === "product" ||
-																	k === "kind"
-																? w(String(v))
-																: k === "cents"
-																	? money(Number(v))
-																	: k === "loaves" || k === "packs"
-																		? v
-																		: typeof v === "number"
-																			? v / 1000
-																			: k === "method"
-																				? w(v)
-																				: v}
-													</div>
-												))
-										)}
-									</article>
-								))}
-						</details>
+													)}{" "}
+													·{" "}
+													{Array.isArray(v)
+														? v
+																.map(
+																	(i) =>
+																		`${i.source} · ${i.used / 1000} ${w("kg")}`,
+																)
+																.join(", ")
+														: k === "ingredient" ||
+																k === "product" ||
+																k === "kind"
+															? w(String(v))
+															: k === "cents" || k === "paidCents"
+																? money(Number(v))
+																: k === "loaves" || k === "packs"
+																	? v
+																	: typeof v === "number"
+																		? v / 1000
+																		: k === "method"
+																			? w(v)
+																			: v}
+												</div>
+											))
+									)}
+								</article>
+							)}
+						</ActivityDays>
 					)}
 				</>
 			)}
