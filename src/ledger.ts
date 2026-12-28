@@ -2,6 +2,7 @@ import {batches,businessDay,vatIncluded,type State} from "./domain";
 import type {Scope} from "./access";
 
 export const chart = {
+ bank:["Bank","ባንክ"],mobile:["Mobile money","የሞባይል ገንዘብ"],capital:["Opening capital","መነሻ ካፒታል"],
  cash:["Cash","ጥሬ ገንዘብ"], receivable:["Customers due","ደንበኞች የሚከፍሉት"],
  wheat:["Wheat","ስንዴ"], goods:["Mill products","የወፍጮ ምርት"], shop:["Stock at shops","በሱቅ ያለ ክምችት"],
  payable:["Suppliers due","ለአቅራቢዎች የሚከፈል"], vat:["VAT payable","ተከፋይ ተ.እ.ታ"],
@@ -39,7 +40,8 @@ export function ledger(scope:Scope,events:State["events"],from:string,to:string)
  const trial=Object.fromEntries(accounts.map(a=>[a,{opening:0,debit:0,credit:0,closing:0}])) as Record<Account,{opening:number;debit:number;credit:number;closing:number}>;
  for(const event of unique){
   const {command:c,id}=event;
-  const date=businessDay(event);
+  const date=c.action==="openingFunds"?"":businessDay(event);
+  const funds=("funds" in c && c.funds)||"cash";
   function post(debit:Account,credit:Account,cents:number){
    if(!Number.isSafeInteger(cents)||cents<0)throw Error("amount");
    if(!cents||date>to)return;
@@ -52,9 +54,10 @@ export function ledger(scope:Scope,events:State["events"],from:string,to:string)
    rows.push({id,date,action:c.action,debit,credit,cents});
   }
   switch(c.action){
+   case "openingFunds":post(c.funds,"capital",c.cents);break;
    case "receive":{
     const paid=c.paidCents??c.cents;
-    post("wheat","cash",paid);
+    post("wheat",funds,paid);
     post("wheat","payable",c.cents-paid);
     break;
    }
@@ -83,22 +86,26 @@ export function ledger(scope:Scope,events:State["events"],from:string,to:string)
     const paid=c.paidCents??c.cents;
     post("receivable","revenue",c.cents-vatIncluded(c));
     post("receivable","vat",vatIncluded(c));
-    post("cash","receivable",paid);
+    post(funds,"receivable",paid);
     post("cost","goods",draw(goods.get(c.lot),c.qty));
     break;
    }
    case "settle":
-    if(c.direction==="in")post("cash","receivable",c.cents);
-    else post("payable","cash",c.cents);
+    if(c.direction==="in")post(funds,"receivable",c.cents);
+    else post("payable",funds,c.cents);
     break;
-   case "expense":post("expense","cash",c.cents);break;
+   case "expense":post("expense",funds,c.cents);break;
   }
  }
  const sum=(field:"debit"|"credit"|"closing")=>accounts.reduce((n,a)=>n+trial[a][field],0);
  if(sum("closing")!==0||sum("debit")!==sum("credit")||!Number.isSafeInteger(sum("debit")))throw Error("balance");
- const {cash,receivable,wheat,goods:products,shop,payable,vat,revenue,cost,expense}=trial;
- return {trial,rows,debits:sum("debit"),credits:sum("credit"),
-  result:revenue.credit-cost.debit-expense.debit,netCash:cash.debit-cash.credit,
-  assets:cash.closing+receivable.closing+wheat.closing+products.closing+shop.closing,
+ const {cash,bank,mobile,capital,receivable,wheat,goods:products,shop,payable,vat,revenue,cost,expense}=trial;
+ const liquid=[cash,bank,mobile];
+ const flow={opening:0,incoming:0,outgoing:0,closing:0};
+ for(const a of liquid){flow.opening+=a.opening;flow.incoming+=a.debit;flow.outgoing+=a.credit;flow.closing+=a.closing;}
+ if(flow.opening+flow.incoming-flow.outgoing!==flow.closing)throw Error("balance");
+ return {flow,capital:-capital.closing,trial,rows,debits:sum("debit"),credits:sum("credit"),
+  result:revenue.credit-cost.debit-expense.debit,netCash:flow.incoming-flow.outgoing,
+  assets:flow.closing+receivable.closing+wheat.closing+products.closing+shop.closing,
   liabilities:-payable.closing-vat.closing,earnings:-revenue.closing-cost.closing-expense.closing};
 }

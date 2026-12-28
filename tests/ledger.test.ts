@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {ledger} from "../src/ledger";
-import {balances,summary,type State,type Command} from "../src/domain";
+import {apply,balances,summary,type State,type Command} from "../src/domain";
 
 test("mill journal reconciles cash, inventory, VAT, open invoices and internal returns",()=>{
  const site={tenant:"demo",branch:"a",role:"owner",industry:"mill"} as const;
@@ -35,4 +35,29 @@ test("mill journal reconciles cash, inventory, VAT, open invoices and internal r
  assert.deepEqual(ledger(site,[...events,...events],"2026-12-01","2026-12-31"),report);
  assert.throws(()=>ledger({...site,role:"sales"},events,"a","b"),/denied/);
  assert.equal(ledger({...site,branch:"b"},[],"2026-12-01","2026-12-31").assets,0);
+});
+test("opening capital and three payment accounts reconcile without inflating turnover",()=>{
+ const scope={tenant:"demo",branch:"mill",industry:"mill",role:"owner"} as const;
+ const state:State={lots:[],events:[]};
+ function post(command:Command,role:"owner"|"sales"="owner"){
+  apply({...scope,role},state,{command,id:crypto.randomUUID(),actor:"demo",time:"2026-12-15T10:00:00Z"});
+ }
+ const opening={action:"openingFunds",funds:"bank",cents:20000,note:"Capital"} as const;
+ assert.throws(()=>post(opening,"sales"),/denied/);
+ post(opening);
+ assert.throws(()=>post(opening),/duplicate/);
+ post({...opening,funds:"mobile",cents:4000});
+ post({...opening,funds:"cash",cents:3000});
+ post({action:"expense",funds:"mobile",cents:1000,note:"Delivery"});
+ post({action:"expense",cents:500,note:"Fuel"});
+ post({action:"receive",funds:"bank",lot:"W",qty:50000,cents:12000,paidCents:9000,supplier:"Farm",expiry:"2028-01-01"});
+ const r=ledger(scope,state.events,"2026-12-01","2026-12-31");
+ assert.equal(r.capital,27000);
+ assert.equal(r.assets,r.capital+r.liabilities+r.earnings);
+ assert.deepEqual(r.flow,{opening:27000,incoming:0,outgoing:10500,closing:16500});
+ assert.equal(r.trial.bank.closing,11000);
+ assert.equal(r.trial.mobile.closing,3000);
+ assert.equal(r.trial.cash.closing,2500);
+ assert.equal(r.netCash,summary(state).net);
+ assert.equal(r.result,-1500);
 });

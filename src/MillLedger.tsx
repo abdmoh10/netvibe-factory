@@ -17,13 +17,20 @@ export function MillLedger({site,events,today,t,w,money}:{site:Scope;events:Stat
  const amount=(n:number)=>money(Math.abs(n))+(n<0?" "+cr:n>0?" "+dr:"");
  return <details onToggle={e=>setOpen(e.currentTarget.open)}>
  <summary>{t("General ledger · preview","ዋና መዝገብ · ቅድመ ዕይታ")}</summary>
- <p>{t("Confirmed branch entries only. Wheat cost by weight. Expenses on payment. No prior imports, payroll accruals or opening capital.","የተረጋገጡ የቅርንጫፍ መዝገቦች ብቻ። የስንዴ ዋጋ በክብደት፣ ወጪ በክፍያ ቀን። የቀድሞ መዝገብ፣ ያልተከፈለ ደመወዝና መነሻ ካፒታል አልተካተቱም።")}</p>
+ <p>{t("Confirmed branch entries only. Wheat cost by weight. Expenses on payment. No prior imports, payroll accruals or opening loans.","የተረጋገጡ የቅርንጫፍ መዝገቦች ብቻ። የስንዴ ዋጋ በክብደት፣ ወጪ በክፍያ ቀን። የቀድሞ መዝገብ፣ ያልተከፈለ ደመወዝና መነሻ ብድር አልተካተቱም።")}</p>
  <label>{t("From","ከ")}<input type="date" value={from} max={to} onChange={e=>start(e.target.value)}/></label>
  <label>{t("Through","እስከ")}<input type="date" value={to} max={today} onChange={e=>end(e.target.value)}/></label>
  {report===null&&<p role="alert">{t("Check dates and branch records. Ledger unavailable.","ቀንና መዝገቦችን ያረጋግጡ። መዝገቡ አይገኝም።")}</p>}
  {report&&<>
+ <h3>{t("Profit and loss","ትርፍና ኪሳራ")}</h3>
+ <p>{label("revenue")} · {money(report.trial.revenue.credit)}<br/>{label("cost")} · {money(report.trial.cost.debit)}<br/>{label("expense")} · {money(report.trial.expense.debit)}</p>
  <p>{t("Period result","የጊዜው ውጤት")} · {money(report.result)}</p>
+ <h3>{t("Cash flow","የገንዘብ ፍሰት")}</h3>
+ <p>{t("Opening","መነሻ")} · {money(report.flow.opening)}<br/>{t("Received","የተቀበሉት")} · {money(report.flow.incoming)}<br/>{t("Paid","የተከፈለ")} · {money(report.flow.outgoing)}<br/>{t("Closing","መዝጊያ")} · {money(report.flow.closing)}</p>
  <p>{t("Net cash movement","የገንዘብ ለውጥ")} · {money(report.netCash)}</p>
+ <h3>{t("Balance sheet","የሂሳብ ሚዛን")}</h3>
+ {(["cash","bank","mobile","receivable","wheat","goods","shop"] as const).map(a=><div key={a}>{label(a)} · {money(report.trial[a].closing)}</div>)}
+ <p>{label("capital")} · {money(report.capital)}</p>
  <p>{t("Assets","ንብረት")} · {money(report.assets)}<br/>{t("Liabilities","ዕዳ")} · {money(report.liabilities)}<br/>{t("Cumulative result","ድምር ውጤት")} · {money(report.earnings)}</p>
  <details><summary>{t("Trial balance","የሙከራ ሚዛን")}</summary>
  <p>{dr} {money(report.debits)} · {cr} {money(report.credits)}</p>

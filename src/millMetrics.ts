@@ -301,7 +301,7 @@ export function saleCopies({ events, lots }: State) {
 					total,paid,due:total-paid,
  transfer:c.action==="transfer"?c:undefined,
  tax:c.action==="sell"?vatIncluded(c):0,
- sale:c.action==="sell"?{sellerTin:c.sellerTin,buyerTin:c.buyerTin,vatBps:c.vatBps}:undefined,
+ sale:c.action==="sell"?{funds:c.funds,sellerTin:c.sellerTin,buyerTin:c.buyerTin,vatBps:c.vatBps}:undefined,
 				},
 			];
 		})

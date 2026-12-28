@@ -1,4 +1,5 @@
-import { useMemo } from "react";
+import {Funds} from "./Funds";
+import { useMemo, useState } from "react";
 import { fixedExpenses, type State, type Command } from "./domain";
 
 export function FixedExpenses({
@@ -20,7 +21,8 @@ export function FixedExpenses({
 	blocked: boolean;
 	post: (command: Command) => void;
 }) {
-	const plans = useMemo(
+	const [accounts,choose]=useState<Record<string,"cash"|"bank"|"mobile">>({});
+ const plans = useMemo(
 		() =>
 			[...fixedExpenses(events).values()].sort((a, b) =>
 				a.dueDate.localeCompare(b.dueDate),
@@ -53,6 +55,7 @@ export function FixedExpenses({
 						</p>
 						{dueDate <= today && (
 							<>
+ <Funds t={t} change={v=>choose({...accounts,[schedule]:v})}/>
 								<button
 									type="button"
 									disabled={blocked}
@@ -64,7 +67,7 @@ export function FixedExpenses({
 													label,
 											)
 										)
-											post({ ...ref, action: "expense", note, cents });
+											post({ ...ref, action: "expense", note, cents, ...(accounts[schedule]?{funds:accounts[schedule]}:{}) });
 									}}
 								>
 									{t("Mark paid", "ተከፍሏል")}

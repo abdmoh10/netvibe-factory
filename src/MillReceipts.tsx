@@ -81,7 +81,7 @@ export function MillReceipts({
 				{t("Total", "ድምር")} · {money(row.total)}
 			</strong>
 			<div>
-				{t("Paid at sale", "በሽያጭ ጊዜ የተከፈለ")} · {money(row.paid)}
+				{t("Paid at sale", "በሽያጭ ጊዜ የተከፈለ")} · {money(row.paid)} {row.paid>0&&w(row.sale?.funds??"cash")}
 			</div>
 			<div>
 				{t("Balance at sale", "በሽያጭ ጊዜ የቀረ")} · {money(row.due)}

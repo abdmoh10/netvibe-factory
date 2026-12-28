@@ -1,3 +1,4 @@
+import {Funds} from "./Funds";
 import { useMemo, useState } from "react";
 import { balances, type State } from "./domain";
 import type { Scope } from "./access";
@@ -129,6 +130,7 @@ export function MillBalances({
 													id,
 													command: {
 														action: "settle",
+ funds:data.get("funds")??"cash",
 														invoice: row.id,
 														direction,
 														before: row.due,
@@ -160,7 +162,7 @@ export function MillBalances({
 											max={row.due / 100}
 										/>
 									</label>
-									<label>
+									<Funds t={t}/><label>
 										{t("Unique receipt number", "ልዩ የደረሰኝ ቁጥር")}
 										<input required name="receipt" maxLength={80} />
 									</label>
