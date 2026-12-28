@@ -1,8 +1,12 @@
 # Development status · 28 December 2026
 
+### Starting unpaid costs · 29 December
+
+Mill owners can choose Add expense → Daily or Monthly → Unpaid while online, including salary schedules. The first installment is due on the entry date. The schedule creates no payment. Fixed expenses shows accrued unpaid costs or advances separately from the installment amount. Mark paid only after paying the full installment. A monthly payment before month end can leave a prepaid balance until the remaining days accrue. No payroll remittance or statutory deductions are performed.
+
 ### Mill recurring costs and salaries · 29 December
 
-Add expense starts a paid schedule. Choose daily or monthly and optionally mark salary. The first payment covers its full Gregorian month or first day. Monthly amounts accrue by calendar day with cumulative cent rounding. Daily plans accrue once per active date. Skip excludes the specified service period and stop excludes periods from its due date. Both can restate earlier estimates. Existing untagged plans remain general expenses.
+Add expense defaults to a paid schedule. Choose daily or monthly and optionally mark salary. The first scheduled amount covers its full Gregorian month or first day. Monthly amounts accrue by calendar day with cumulative cent rounding. Daily plans accrue once per active date. Skip excludes the specified service period and stop excludes periods from its due date. Both can restate earlier estimates. Existing untagged plans remain general expenses.
 
 The owner ledger and mill estimate share the schedule calculation. Payments reduce the obligation through the chosen account. A schedule paid ahead is shown as a prepaid asset separately from unpaid schedules. Journal accruals summarize the selected interval at its end. Prior payments and charges carry into opening balances. No automatic money transfer, payroll deductions, employee tax filing or statutory certification. Period locking and qualified accounting review remain outstanding.
 

@@ -98,6 +98,7 @@ export const operational = z.discriminatedUnion("action", [
 ]);
 export const schema = z.discriminatedUnion("action", [
 	...operational.options,
+ z.strictObject({action:z.literal("expensePlan"),frequency:z.enum(["daily","monthly"]),salary:z.literal(true).optional(),note:label,...amount}),
  z.strictObject({action:z.literal("openingFunds"),funds:z.enum(["cash","bank","mobile"]),...amount,note:label}),
  destination,
 
@@ -255,7 +256,7 @@ export function fixedExpenses(events: Entry[]) {
 	const plans = new Map<string, Schedule>();
 	for (const event of events) {
 		const c = event.command;
-		if (c.action === "expense" && c.frequency) {
+		if ((c.action === "expense" || c.action==="expensePlan") && c.frequency) {
 			const start = businessDay(event);
 			const plan = {
 				schedule: event.id,
@@ -265,7 +266,7 @@ export function fixedExpenses(events: Entry[]) {
 				dueDate: start,
 				anchor: Number(start.slice(-2)),
 			};
-			advance(plan);
+			if(c.action==="expense")advance(plan);
 			plans.set(event.id, plan);
 		} else if (c.action === "stopExpense") plans.delete(c.schedule);
 		else if (

@@ -98,12 +98,13 @@ export function ledger(scope:Scope,events:State["events"],from:string,to:string)
     if(c.direction==="in")post(funds,"receivable",c.cents);
     else post("payable",funds,c.cents);
     break;
+   case "expensePlan":
    case "expense":{
-    const plan=plans.get(c.schedule??id);
-    if(!plan){post("expense",funds,c.cents);break;}
+    const plan=plans.get(c.action==="expensePlan"?id:c.schedule??id);
+    if(!plan){if(c.action==="expensePlan")throw Error("schedule");post("expense",funds,c.cents);break;}
     const due=plan.salary?"wagesDue":"accrued";
     const charge=plan.salary?"salary":"expense";
-    post(due,funds,c.cents);
+    if(c.action==="expense")post(due,funds,c.cents);
     if(id!==plan.id)break;
     // Reclassify advances per schedule so one prepayment never hides another liability.
     const openingAdvance=Math.max(0,plan.paidBefore-plan.opening);
