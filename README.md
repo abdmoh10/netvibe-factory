@@ -11,6 +11,8 @@ Mill sales staff can open My latest receipts online after synchronization. Only 
 Mill owners can open Sales receipts, search by customer, lot, displayed date or ID and print a single internal copy. For later collections use Payment history. Copies exclude pending offline sales and do not replace fiscal receipts.
 
 In a mill owner account, open Customer and supplier balances → Payment history. Search a receipt to reconcile the original credit invoice, initial payment and later collections or supplier payments. Cash-only transactions are excluded.
+Staff can use Check invitations and access after signing in with their verified email. If an acceptance is unconfirmed, reconnect and use that same button before retrying. Owners can also refresh membership changes there.
+
 ## Local practice
 
 Use Node 24. Run `npm ci`, then `npm run dev`. Open the local address Vite prints. The development server provides sample identities and an in-memory SQLite database. Keep it on localhost. Restarting resets server data. Browser retry commands persist encrypted in IndexedDB, so use a dedicated browser profile.
