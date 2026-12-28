@@ -1,0 +1,35 @@
+{
+  "name": "netvibefactory-production-monitor",
+  "account_id": "a5a4634df8fa7c2986136e0c2cf198d5",
+  "main": "dist-worker/d1Monitor.js",
+  "compatibility_date": "2025-06-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": {
+    "FACTORY_SOURCE": "netvibe-factory-production"
+  },
+  "d1_databases": [
+    {
+      "binding": "ARCHIVE_DB",
+      "database_name": "netvibefactory-production-archive",
+      "database_id": "76170743-f065-4ea2-864e-f0202a4a9e75"
+    },
+    {
+      "binding": "REPLICA_DB",
+      "database_name": "netvibefactory-production-replica",
+      "database_id": "f7c8c014-9fe1-4d66-8663-209c760a0eb1"
+    }
+  ],
+  "secrets_store_secrets": [
+    {
+      "binding": "SNAPSHOT_KEY",
+      "store_id": "289bd192e63a4a209c916511835484b9",
+      "secret_name": "FACTORY_PRODUCTION_SNAPSHOT_KEY"
+    }
+  ],
+  "triggers": {
+    "crons": [
+      "30 1 * * *"
+    ]
+  }
+}
