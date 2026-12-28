@@ -5,6 +5,8 @@ import { derive } from "./backup";
 import {
 	apply,
 	type Command,
+	directory,
+	type Destination,
 	day,
 	type Pack,
 	type Recipe,
@@ -14,9 +16,10 @@ import { commandId, confirmedReview, queue } from "./queue";
 import { request, type Session } from "./session";
 
 export const shift = 12 * 3600000;
-export const deviceActions = ["receive", "make", "sell", "expense"];
+export const deviceActions = ["receive", "make", "sell", "transfer", "expense"];
 type Sheet = Scope & {
 	lots: State["lots"];
+ destinations?: Array<Pick<Destination,"name"|"kind">&{id:string}>;
 	presets?: Recipe[];
 	packOptions?: Pack[];
 	today: string;
@@ -96,7 +99,7 @@ export async function checkEnrollment(uid: string, scopes: Scope[]) {
 }
 async function fresh(user: Session, site: Scope): Promise<Data> {
 	if ((await queue(user, site).list()).length) throw Error("pendingFirst");
-	const v = await request<Sheet>(user, path(site), undefined, site.role);
+	const v = await request<Sheet & {events?:State["events"]}>(user, path(site), undefined, site.role);
 	if (!same(v, site)) throw Error("denied");
 	const now = Date.now();
 	return {
@@ -107,6 +110,9 @@ async function fresh(user: Session, site: Scope): Promise<Data> {
 		sheet: {
 			...scopeOf(v),
 			lots: v.lots,
+ ...(site.industry==="mill" && (site.role==="sales"||site.role==="owner") ? {
+ destinations:(v.events?directory(v.events):v.destinations??[]).map(({id,kind,name})=>({id,kind,name})),
+ } : {}),
 			presets: v.presets,
 			packOptions: v.packOptions,
 			today: v.today,
@@ -182,14 +188,16 @@ export async function localShift(password: string) {
 			if (Date.now() < data.created || Date.now() >= data.expires) return [];
 			return data.sheet.industry === "mill"
 				? data.pending
-						.filter((e) => e.command.action === "sell")
+						.filter((e) => e.command.action === "sell" || e.command.action==="transfer")
 						.map((e) => ({ ...e, command: { ...e.command } }))
 				: [];
 		},
 		count: () => data.pending.length,
 		async add(command: Command) {
 			if (!deviceActions.includes(command.action)) throw Error("denied");
-			const base = await read();
+			// Outstanding credit may change on another device during the shift.
+ if(command.action==="sell" && command.destinationId && command.paidCents!==undefined && command.paidCents<command.cents)throw Error("onlineCredit");
+ const base = await read();
 			const expected = rev;
 			const state: State = {
 				lots: base.lots.map((l) => ({ ...l })),
@@ -202,7 +210,10 @@ export async function localShift(password: string) {
 					}),
 				),
 			};
-			const event = {
+			for(const {id,name,kind} of base.destinations??[]){
+ state.events.push({id,actor:data.uid,time:new Date(data.created).toISOString(),command:{action:"destination",name,kind}});
+ }
+ const event = {
 				id: commandId(),
 				time: new Date().toISOString(),
 				actor: data.uid,

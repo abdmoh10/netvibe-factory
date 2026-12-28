@@ -50,7 +50,7 @@ export function MillReceipts({
 			<strong>
 				NetVibeFactory ·{" "}
 				{pending
-					? t("Pending sync · unconfirmed sale", "ማመሳሰል ይጠብቃል · ያልተረጋገጠ ሽያጭ")
+					? row.transfer?t("Pending sync · unconfirmed transfer","ማመሳሰል ይጠብቃል · ያልተረጋገጠ ዝውውር"):t("Pending sync · unconfirmed sale", "ማመሳሰል ይጠብቃል · ያልተረጋገጠ ሽያጭ")
 					: row.transfer?w("ownShop"):t("Sale copy", "የሽያጭ ቅጂ")}
 			</strong>
 			<div>
@@ -105,7 +105,7 @@ export function MillReceipts({
 		>
 			<summary>
 				{pending
-					? t("Sales awaiting sync", "ማመሳሰል የሚጠብቁ ሽያጮች")
+					? copies.some(r=>r.transfer)?t("Dispatches awaiting sync","ማመሳሰል የሚጠብቁ ስርጭቶች"):t("Sales awaiting sync", "ማመሳሰል የሚጠብቁ ሽያጮች")
 					: staff
 						? t("My latest receipts (up to 20)", "የቅርብ ጊዜ ደረሰኞቼ (እስከ 20)")
 						: t("Receipts & transfer notes", "ደረሰኞችና የዝውውር ሰነዶች")}{" "}
