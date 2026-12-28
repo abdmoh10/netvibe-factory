@@ -105,9 +105,15 @@ export function MillReport({
 								</div>
 								<details>
 									<summary>
-										{t("Recorded expenses", "የተመዘገቡ ወጪዎች")} ·{" "}
+										{t("Operating expenses", "የሥራ ማስኬጃ ወጪዎች")} ·{" "}
 										{money(report.operating)}
 									</summary>
+									{report.monthly > 0 && (
+										<p>
+											{t("Monthly costs included", "የተካተተ ወርሃዊ ወጪ")} ·{" "}
+											{money(report.monthly)}
+										</p>
+									)}
 									{report.expenses.map(([note, amount]) => (
 										<div key={note}>
 											{note} · {money(amount)}
@@ -116,8 +122,8 @@ export function MillReport({
 								</details>
 								<small>
 									{t(
-										"Wheat cost is shared by flour and bran weight. Enter wages, power and other costs under Add expense. Unrecorded costs are excluded.",
-										"የስንዴ ወጪ በዱቄትና በፉርሽካ ክብደት ይከፋፈላል። ደመወዝ፣ መብራትና ሌሎች ወጪዎችን ይመዝግቡ። ያልተመዘገበ ወጪ አይካተትም።",
+										"Wheat cost is shared by flour and bran weight. Monthly costs are spread over calendar days, even before payment. Cash changes only when paid.",
+										"የስንዴ ወጪ በዱቄትና በፉርሽካ ክብደት ይከፋፈላል። ወርሃዊ ወጪ ከክፍያ በፊትም በወሩ ቀናት ይከፋፈላል። ገንዘብ የሚቀነሰው ሲከፈል ብቻ ነው።",
 									)}
 								</small>
 							</article>

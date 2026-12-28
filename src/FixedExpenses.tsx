@@ -36,8 +36,8 @@ export function FixedExpenses({
 			</summary>
 			<p>
 				{t(
-					"Confirm only after paying. Payments count today. Skip moves to the next date without recording a payment.",
-					"ከከፈሉ በኋላ ብቻ ያረጋግጡ። ክፍያው ዛሬ ይመዘገባል። ዝለል ያለ ክፍያ ወደ ቀጣዩ ቀን ያሸጋግራል።",
+					"Confirm only after paying. Cash changes today. Skip a monthly payment only if no cost applies that month. Stop removes costs from the next unpaid month onward.",
+					"ከከፈሉ በኋላ ብቻ ያረጋግጡ። ገንዘብ ዛሬ ይቀነሳል። ወርሃዊ ክፍያን የሚዘሉት ለዚያ ወር ወጪ ከሌለ ብቻ ነው። ሲያቆሙ ከመጀመሪያው ያልተከፈለ ወር ጀምሮ ወጪ አይቆጠርም።",
 				)}
 			</p>
 			{plans.map(({ schedule, dueDate, frequency, cents, note }) => {
