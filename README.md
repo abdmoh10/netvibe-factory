@@ -1,5 +1,9 @@
 # NetVibeFactory
 
+### Retaining a D1 recovery point outside Cloudflare
+
+The D1 monitor compares both encrypted files and selects the newest marker by creation time within a day. The local retention tool authenticates one D1 JSON export before writing a new encrypted file. It does not schedule off-account transfers or send alerts. See docs/RECOVERY.md for the procedure. Synthetic evidence is separate from a live recovery.
+
 ### Offline mill dispatch
 
 After online enrollment or Sync and renew, owners and sales staff can select existing own shops and wholesalers during an encrypted shift. The encrypted directory stores names, IDs, types and remaining wholesale credit at renewal. Sales staff can accept partial payment. Only owners may grant full credit. The device subtracts pending debt. The server rechecks credit at sync and sends conflicts to owner review without posting stock, cash or debt. Check sync before releasing goods on credit. Older shifts require renewal for credit. Pending transfer notes are provisional. Reconnect and sync with the same account and branch, then check for stock conflicts before relying on a note. Registration and returns require online access. Existing shifts need renewal to pick up destinations. Physical device checks remain open.

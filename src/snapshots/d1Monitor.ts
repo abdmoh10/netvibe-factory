@@ -14,9 +14,20 @@ export async function verifyPair(env: Env, now: number) {
 		env.ARCHIVE_DB === env.REPLICA_DB) throw Error("Invalid archive configuration");
 	const key = await loadKey(typeof env.SNAPSHOT_KEY === "string" ? env.SNAPSHOT_KEY : await env.SNAPSHOT_KEY.get());
 	let path = "";
+	let primary: Uint8Array | undefined;
+	if (!Number.isFinite(now)) throw Error("Invalid clock");
 	for (const db of [env.ARCHIVE_DB, env.REPLICA_DB]) {
 		const latest = await db.prepare(
-			"SELECT path FROM factory_archive WHERE path GLOB ? AND part=0 ORDER BY path DESC LIMIT 1",
+			// UUIDs within a day do not sort by creation time. Only examine
+            // verification markers on the most recent day, never the encrypted blobs.
+            `WITH newest AS (
+                SELECT substr(path,1,instr(path,'/')+10) AS prefix
+                FROM factory_archive WHERE path GLOB ?1 AND part=0
+                ORDER BY path DESC LIMIT 1
+            )
+            SELECT path FROM factory_archive, newest
+            WHERE path GLOB ?1 AND part=0 AND substr(path,1,length(prefix))=prefix
+            ORDER BY json_extract(CAST(data AS TEXT),'$.created') DESC, path DESC LIMIT 1`,
 		).bind(source + "/*.nvfs.verified").first<string>("path");
 		if (!latest || (path && path !== latest)) throw Error("Archive mismatch");
 		path = latest;
@@ -24,7 +35,10 @@ export async function verifyPair(env: Env, now: number) {
 		const marker = JSON.parse(new TextDecoder().decode(await store.read(path)));
 		if (marker.path + ".verified" !== path) throw Error("Invalid marker");
 		const file = await store.read(marker.path);
-		const data = await openSnapshot(file, key, source);
+		if (primary && (primary.length !== file.length ||
+            !primary.every((byte,index)=>file[index]===byte))) throw Error("Archive contents differ");
+        primary = file;
+        const data = await openSnapshot(file, key, source);
 		const age = now - Date.parse(data.created);
 		if (!Number.isFinite(age) || age < 0 || age > 36 * 3600000 ||
 			data.created !== marker.created || file.length !== marker.bytes ||
