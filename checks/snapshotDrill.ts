@@ -1,3 +1,5 @@
+import { archiveSchema, d1Archive } from "../src/snapshots/d1";
+import { verifyPair } from "../src/snapshots/d1Monitor";
 // No account, network storage, or production configuration is used by this drill.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -38,6 +40,36 @@ try {
 			"INSERT INTO workplaces VALUES ('demo','main','Sample','North','owner','mill')",
 		)
 		.run();
+	const pilot = new Miniflare({
+		modules: true,
+		scriptPath: "dist-worker/snapshot.js",
+		compatibilityDate: "2025-06-01",
+		d1Databases: ["DB", "ARCHIVE_DB", "REPLICA_DB"],
+		bindings: { FACTORY_SOURCE: source, SNAPSHOT_KEY: key },
+	});
+	try {
+		const app = await pilot.getD1Database("DB");
+		await app.batch(statements.map(row => app.prepare(String(row.sql))));
+		await app.prepare("INSERT INTO workplaces VALUES ('mill','main','Demo','East','owner','mill')").run();
+		const primary = await pilot.getD1Database("ARCHIVE_DB");
+		const secondary = await pilot.getD1Database("REPLICA_DB");
+		for (const dest of [primary, secondary]) await dest.prepare(archiveSchema).run();
+		const bindings = { ARCHIVE_DB: primary, REPLICA_DB: secondary, FACTORY_SOURCE: source, SNAPSHOT_KEY: key };
+		await assert.rejects(verifyPair(bindings, Date.now()));
+		await (await pilot.getWorker()).scheduled();
+		await verifyPair(bindings, Date.now());
+		await assert.rejects(verifyPair(bindings, Date.now() + 37 * 3600000));
+		await primary.prepare("DELETE FROM factory_archive WHERE path LIKE '%.nvfs'").run();
+		await assert.rejects(verifyPair(bindings, Date.now()));
+		const name = await secondary.prepare("SELECT path FROM factory_archive WHERE path LIKE '%.nvfs'").first<string>("path");
+		assert(name);
+		const bytes = await d1Archive(secondary).read(name);
+		const result = await recoverServer(bytes, key, source, join(dir, "d1-recovery.sqlite"));
+		assert.equal(result.sites, 1);
+		console.log("D1-only scheduled archive, stale-copy detection and replica recovery passed");
+	} finally {
+		await pilot.dispose();
+	}
 	const worker = await mf.getWorker();
 	await worker.scheduled();
 	const objects = await bucket.list();
