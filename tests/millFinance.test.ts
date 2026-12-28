@@ -1,3 +1,4 @@
+import { saleCopies } from "../src/millMetrics";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -143,6 +144,12 @@ test("mill supplier and customer credit, settlement, margin and encrypted recove
 	const restored = (await recover(await backup(site, state.events, pass), pass))
 		.state;
 	const open = balances(restored.events);
+	const [cash, credit] = saleCopies(restored);
+	assert.deepEqual([cash.item, cash.paid, cash.due], ["bran", 8000, 0]);
+	assert.deepEqual(
+		[credit.id, credit.item, credit.packs, credit.qty, credit.paid, credit.due],
+		[customer, "flour", 3, 75000, 0, 60000],
+	);
 	assert.equal(open.size, 1);
 	assert.equal(open.get(invoice)?.due, 25000);
 

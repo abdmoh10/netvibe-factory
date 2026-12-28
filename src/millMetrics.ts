@@ -190,3 +190,30 @@ export function matchesStatement(
 		) || row.payments.some((p) => p.reference.toLowerCase().includes(key))
 	);
 }
+
+// Original sale copies stay unchanged when later collections arrive.
+export function saleCopies({ events, lots }: State) {
+	const items = new Map(lots.map((l) => [l.lot, l.item]));
+	return events
+		.flatMap((entry) => {
+			const c = entry.command;
+			if (c.action !== "sell") return [];
+			const paid = c.paidCents ?? c.cents;
+			return [
+				{
+					id: entry.id,
+					date: businessDay(entry),
+					customer: c.customer,
+					lot: c.lot,
+					item: items.get(c.lot),
+					qty: c.qty,
+					packs: c.packs,
+					packName: c.packName,
+					total: c.cents,
+					paid,
+					due: c.cents - paid,
+				},
+			];
+		})
+		.reverse();
+}
