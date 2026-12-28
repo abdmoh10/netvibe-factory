@@ -1,4 +1,5 @@
 // Local-only keys, database and identity provider. No external requests.
+import checkStage from "./stageHealth.cjs";
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -63,6 +64,12 @@ const request = async (auth: string, body?: unknown) =>
 		...(body ? { method: "POST", body: JSON.stringify(body) } : {}),
 	});
 try {
+	await checkStage((path: string, init: RequestInit) =>
+		mf.dispatchFetch("https://factory.invalid" + path, {
+			...init,
+			redirect: "manual",
+		}),
+	);
 	for (const [path, status] of Object.entries({
 		"/": 200,
 		"/sw.js": 200,

@@ -2,6 +2,8 @@
 
 Independent web application for bakeries, flour mills and pasteurized dairy businesses. Development build for synthetic data only. See [status and limitations](docs/STATUS.md).
 
+Run `node checks/stageHealth.cjs` to verify the configured staging site using anonymous GET and OPTIONS requests. It checks the public offline files, pending mill receipt screen, sign-in requirement and native app preflights. A pass does not verify database access or production readiness.
+
 On a prepared mill device, open Sales awaiting sync to check a saved sale before re-entering it. The copy is provisional until the branch accepts it. After sync look for the same ID in sales receipts.
 
 Mill sales staff can open My latest receipts online after synchronization. Only the latest 20 confirmed sales by that account at this branch appear. Ask the owner for older copies.

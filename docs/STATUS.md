@@ -1,5 +1,7 @@
 # Development status · 28 December 2026
 
+Client validation passed in [run 52248908741](https://github.com/abdmoh10/netvibe-factory/actions/runs/52248908741) including Windows restart, Android debug assembly and mill offline Chromium and WebKit drills. No installers distributed. Use checks/stageHealth.cjs for the separate public staging check. Authenticated access, independent backup retention, real device installs and production rollback remain separate gates.
+
 Prepared mill devices can display provisional sale copies while offline. Synthetic two-bag retry test checks the same ID and remaining stock after a lost response. Confirmed history stays outside the encrypted device snapshot.
 
 Mill sales staff can reprint their latest 20 confirmed branch sales online. Synthetic multi-role shift covers wheat intake, quality release, flour and bran production, two sellers and idempotent retries. Still verify live staging, device printing, production isolation, backups and rollback before release.
