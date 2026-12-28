@@ -13,7 +13,7 @@ export function MillLedger({site,events,today,t,w,money}:{site:Scope;events:Stat
   try{return ledger(site,events,from,to);}catch{return null;}
  },[open,site,events,from,to]);
  const dr=t("Debit","ዴቢት"),cr=t("Credit","ክሬዲት");
- const label=(a:keyof typeof chart)=>t(...chart[a]);
+ const label=(a:keyof typeof chart)=>t(chart[a][0],chart[a][1]);
  const amount=(n:number)=>money(Math.abs(n))+(n<0?" "+cr:n>0?" "+dr:"");
  return <details onToggle={e=>setOpen(e.currentTarget.open)}>
  <summary>{t("General ledger · preview","ዋና መዝገብ · ቅድመ ዕይታ")}</summary>
