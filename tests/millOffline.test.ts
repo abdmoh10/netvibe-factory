@@ -137,7 +137,7 @@ test("mill bag sale keeps its receipt ID across unlock and lost sync response", 
  assert.equal(receipts[1].total,0);
  assert.equal(receipts[0].paid,900);
  assert.equal(receipts[0].due,600);
- assert.equal((await fresh.read()).destinations?.[1].availableCents,200);
+ assert.equal((await fresh.read()).destinations?.[1]?.availableCents,200);
  assert.equal(server.events.filter(e=>e.command.action==="review"&&e.command.reason==="creditLimit").length,1);
 	assert.equal(server.lots.find((l) => l.lot === "F")?.qty, 1000);
 });
