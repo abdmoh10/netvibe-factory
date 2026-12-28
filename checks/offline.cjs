@@ -279,6 +279,19 @@ async function run() {
 		};
 		await openCopy();
 		await click("Record sale");
+		for (const name of ["Home", "Back"]) {
+			const button = second.getByRole("button", { name, exact: true });
+			const box = await button.boundingBox();
+			assert(
+				box &&
+					box.y >= 0 &&
+					box.y + box.height <= 640 &&
+					box.x >= 0 &&
+					box.x + box.width <= 320,
+			);
+		}
+		await click("Back");
+		await click("Record sale");
 		await fill("customer", "Market");
 		if (mill) {
 			await second.getByLabel("Sell by").selectOption("Bag");
@@ -287,14 +300,19 @@ async function run() {
 		await fill("cents", "50");
 		// Simulate a full disk at the encrypted write, after stock validation.
 		await require("./storage.cjs")(second);
-		await click("Save");
+		await click("Save & Return");
 		await second.getByText(/Not saved. Free space/).waitFor();
 		await second.getByText(/Pending sync · 0/).waitFor();
 		assert.equal(
 			await second.locator('input[name="customer"]').inputValue(),
 			"Market",
 		);
-		await click("Save");
+		await click("Save & Add Another");
+
+		await second.waitForFunction(
+			() => document.querySelector('input[name="customer"]')?.value === "",
+		);
+		await click("Home");
 		await second.getByText(/Pending sync · 1/).waitFor();
 		if (useWebKit && !persistent) {
 			await second.close();

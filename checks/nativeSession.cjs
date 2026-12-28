@@ -116,7 +116,7 @@ module.exports = async function session(page, origin, hideAsset, restart) {
 	await click("Add expense");
 	await fill("note", "Staging delivery");
 	await fill("cents", "12");
-	await click("Save");
+	await click("Save & Return");
 	await page.getByText(/Pending sync · 1/).waitFor();
 	if (restart) {
 		page = await restart();

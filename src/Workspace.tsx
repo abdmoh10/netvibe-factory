@@ -157,8 +157,50 @@ export function Workspace({
 			document.removeEventListener("visibilitychange", reconnect);
 		};
 	}, [pending, q, device, locked]);
-	async function save(data?: FormData) {
+	const dirty = useRef(false);
+	const [entry, newEntry] = useState(0);
+	const destination = useRef("");
+	const formRef = useRef<HTMLFormElement>(null);
+	const actionsRef = useRef<HTMLElement>(null);
+	const dashboard = useRef<HTMLHeadingElement>(null);
+	useEffect(() => {
+		const target = destination.current;
+		if (!target || busy) return;
+		destination.current = "";
+		const element =
+			(target === "form"
+				? formRef.current
+				: target === "actions"
+					? actionsRef.current
+					: null) ?? dashboard.current;
+		element?.focus({ preventScroll: true });
+		element?.scrollIntoView?.({ block: "start" });
+	});
+	function navigate(next: string, target: string) {
+		dirty.current = false;
+		setPreset("");
+		setCount("");
+		setSaleLot("");
+		setPackName("");
+		setPackCount("");
+		destination.current = target;
+		choose(next);
+		newEntry((n) => n + 1);
+	}
+	function leave(target: string) {
+		if (busy || syncing.current) return;
+		if (
+			action &&
+			dirty.current &&
+			!window.confirm(t("Discard this unsaved entry?", "ያልተቀመጠውን መረጃ ይተዉት?"))
+		)
+			return;
+		if (action) say("");
+		navigate("", target);
+	}
+	async function save(data?: FormData, another = false) {
 		let savingLocally = false;
+		let stored = false;
 		if (syncing.current) return;
 		syncing.current = true;
 		wait(true);
@@ -226,19 +268,23 @@ export function Workspace({
 				savingLocally = true;
 				if (device) {
 					await device.add(result.data);
+					stored = true;
 					savingLocally = false;
 					show(await device.read());
-					choose("");
+					navigate(another ? action : "", another ? "form" : "home");
 					say("deviceSaved");
 					return;
 				}
 				await q.add(result.data);
+				stored = true;
 				savingLocally = false;
-				choose("");
 			}
 			show(await q.sync());
+			if (data) navigate(another ? action : "", another ? "form" : "home");
 			say(data || pending.length ? "saved" : "");
 		} catch (e) {
+			// A durable queued command may already have reached the server.
+			if (stored) navigate("", "home");
 			say(
 				savingLocally && e instanceof Error && e.name === "QuotaExceededError"
 					? "storageFull"
@@ -320,8 +366,46 @@ export function Workspace({
 	};
 	return (
 		<>
+			<div className="workspace-bar">
+				<button type="button" disabled={busy} onClick={() => leave("home")}>
+					<svg
+						aria-hidden="true"
+						viewBox="0 0 24 24"
+						width="20"
+						height="20"
+						fill="none"
+						stroke="currentColor"
+						strokeWidth="2"
+					>
+						<path d="M2 11 12 3l10 8M5 9v12h5v-7h4v7h5V9" />
+					</svg>
+					{t("Home", "ዋና ገጽ")}
+				</button>
+				{action && (
+					<button
+						type="button"
+						disabled={busy}
+						onClick={() => leave("actions")}
+					>
+						<svg
+							aria-hidden="true"
+							viewBox="0 0 24 24"
+							width="20"
+							height="20"
+							fill="none"
+							stroke="currentColor"
+							strokeWidth="2"
+						>
+							<path d="M21 12H3m8-8-8 8 8 8" />
+						</svg>
+						{t("Back", "ተመለስ")}
+					</button>
+				)}
+			</div>
 			<div className="row">
-				<h1>{w(site.industry)}</h1>
+				<h1 className="entry-target" tabIndex={-1} ref={dashboard}>
+					{w(site.industry)}
+				</h1>
 				{device ? (
 					<strong>
 						{t("Pending sync", "ለማመሳሰል በመጠበቅ ላይ")} · {device.count()}
@@ -335,11 +419,13 @@ export function Workspace({
 				)}
 			</div>
 			<p role="status">
-				{message === "saved"
-					? t("Saved", "ተቀምጧል")
-					: message === "expiry"
-						? t("Choose a future expiry date", "የወደፊት ቀን ይምረጡ")
-						: w(message)}
+				{action && (message === "saved" || message === "deviceSaved")
+					? ""
+					: message === "saved"
+						? t("Saved", "ተቀምጧል")
+						: message === "expiry"
+							? t("Choose a future expiry date", "የወደፊት ቀን ይምረጡ")
+							: w(message)}
 			</p>
 			{pending.map((p) => (
 				<article key={p.id}>
@@ -526,7 +612,7 @@ export function Workspace({
 						</p>
 					)}
 					{(!pending.length || queueSales) && !action && (
-						<nav>
+						<nav ref={actionsRef} tabIndex={-1} className="entry-target">
 							{grants[site.role]
 								.filter((a) => !device || deviceActions.includes(a))
 								.filter((a) => !queueSales || a === "sell")
@@ -538,12 +624,7 @@ export function Workspace({
 										key={a}
 										disabled={busy}
 										onClick={() => {
-											setPreset("");
-											setCount("");
-											setSaleLot("");
-											setPackName("");
-											setPackCount("");
-											choose(a);
+											navigate(a, "form");
 											say("");
 										}}
 									>
@@ -555,17 +636,32 @@ export function Workspace({
 					)}
 					{action && (
 						<form
-							key={action}
+							ref={formRef}
+							tabIndex={-1}
+							className="entry-target"
+							key={entry}
+							onChange={() => {
+								dirty.current = true;
+							}}
+							onInput={() => {
+								dirty.current = true;
+							}}
 							onSubmit={(e) => {
 								e.preventDefault();
-								void save(new FormData(e.currentTarget));
+								const button = (e.nativeEvent as SubmitEvent).submitter;
+								void save(
+									new FormData(e.currentTarget),
+									button?.getAttribute("value") === "another",
+								);
 							}}
 						>
 							<div className="row">
 								<h2>{w(action)}</h2>
-								<button type="button" onClick={() => choose("")}>
-									{t("Cancel", "ይቅር")}
-								</button>
+								{(message === "saved" || message === "deviceSaved") && (
+									<span role="status">
+										{message === "saved" ? t("Saved", "ተቀምጧል") : w(message)}
+									</span>
+								)}
 							</div>
 							{select && !eligible.length ? (
 								<p>
@@ -1012,7 +1108,15 @@ export function Workspace({
 										type="submit"
 										disabled={busy || shortage || insufficient}
 									>
-										{t("Save", "ያስቀምጡ")}
+										{t("Save & Return", "አስቀምጥና ተመለስ")}
+									</button>
+									<button
+										className="another"
+										type="submit"
+										value="another"
+										disabled={busy || shortage || insufficient}
+									>
+										{t("Save & Add Another", "አስቀምጥና ሌላ ጨምር")}
 									</button>
 								</>
 							)}

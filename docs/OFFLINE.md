@@ -148,3 +148,7 @@ An owner can record the initial paid amount on a prepared device. Sync before ch
 A prepared mill shift shows its own pending sales after unlock. Each copy carries a pending warning and the original operation ID. A rejected sale needs owner review. A local copy alone does not establish server acceptance.
 
 Use a PR branch starting with `verify/factory-clients-` for a synthetic client check. The mobile drill uses two 2 kg flour bags from 10 kg and verifies 6 kg remains after reopening. Run `node checks/offline.cjs --mill` with CHROME_BIN or append `--webkit` and `--webkit-profile` in separate runs. The native jobs use synthetic identity settings and do not publish installers. Check each job independently. Real sign-in, actual iOS installation, Android upgrades and Windows installer behavior require separate verification.
+
+### Record navigation
+
+Home and Back ask before discarding changes. Save & Add Another on an unlocked device starts a new entry only after the encrypted write succeeds. Check the pending count before locking. If storage is full, preserve the open draft and free space outside the app.
