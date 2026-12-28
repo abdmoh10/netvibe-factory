@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
-import { balances, day, type State } from "./domain";
+import { balances, type State } from "./domain";
 import type { Scope } from "./access";
+import { creditStatements, matchesStatement } from "./millMetrics";
 import { commandId } from "./queue";
 import { request, type Session } from "./session";
 
@@ -24,9 +25,12 @@ export function MillBalances({
 	refresh: () => Promise<void>;
 }) {
 	const rows = useMemo(() => Array.from(balances(events).values()), [events]);
-	const invoices = useMemo(
-		() => new Map(events.map((e) => [e.id, e.command])),
-		[events],
+	const statements = useMemo(() => creditStatements(events), [events]);
+	const [query, setQuery] = useState("");
+	const [limit, setLimit] = useState(20);
+	const results = useMemo(
+		() => statements.filter((row) => matchesStatement(row, query)),
+		[statements, query],
 	);
 	const [busy, wait] = useState(false);
 	const [message, say] = useState("");
@@ -176,26 +180,58 @@ export function MillBalances({
 			})}
 			<details>
 				<summary>{t("Payment history", "የክፍያ ታሪክ")}</summary>
-				{events
-					.slice()
-					.reverse()
-					.map(
-						({ command: c, id, time }) =>
-							c.action === "settle" && (
-								<article key={id}>
-									{date(day(new Date(time)))} · {c.reference} · {(() => {
-										const original = invoices.get(c.invoice);
-										return original?.action === "sell"
-											? original.customer
-											: original?.action === "receive"
-												? original.supplier
-												: "";
-									})()} · {c.invoice.slice(0, 8)} ·{" "}
-									{c.direction === "in" ? "+" : "−"}
-									{money(c.cents)}
-								</article>
-							),
+				<label>
+					{t(
+						"Find credit invoice by name, lot, ID or receipt",
+						"በስም፣ በምርት ኮድ፣ በመለያ ወይም በደረሰኝ ይፈልጉ",
 					)}
+					<input
+						type="search"
+						value={query}
+						onChange={(e) => {
+							setQuery(e.target.value);
+							setLimit(20);
+						}}
+					/>
+				</label>
+				<p role="status">
+					{t("Credit invoices", "የዱቤ ደረሰኞች")} · {results.length}
+				</p>
+				{results.slice(0, limit).map((row) => (
+					<details key={row.id}>
+						<summary>
+							{row.incoming ? t("Sale", "ሽያጭ") : t("Purchase", "ግዢ")} ·{" "}
+							{row.party} · {row.lot} · {date(row.date)} · {row.id.slice(0, 8)}{" "}
+							·{" "}
+							{row.due
+								? t("Balance", "ቀሪ") + " " + money(row.due)
+								: t("Paid in full", "ሙሉ በሙሉ ተከፍሏል")}
+						</summary>
+						<p>
+							{t("Invoice total", "ጠቅላላ ሂሳብ")} · {money(row.total)}
+						</p>
+						<p>
+							{t("Initial payment", "የመጀመሪያ ክፍያ")} · {money(row.initial)}
+						</p>
+						{row.payments.map((p) => (
+							<article key={p.reference}>
+								{date(p.date)} · {p.reference} · {row.incoming ? "+" : "−"}
+								{money(p.cents)}
+								<br />
+								{t("Balance after payment", "ከክፍያ በኋላ የቀረ")} ·{" "}
+								{money(p.remaining)}
+							</article>
+						))}
+						<strong>
+							{t("Total paid", "ጠቅላላ ክፍያ")} · {money(row.total - row.due)}
+						</strong>
+					</details>
+				))}
+				{results.length > limit && (
+					<button type="button" onClick={() => setLimit(limit + 20)}>
+						{t("Show more", "ተጨማሪ አሳይ")}
+					</button>
+				)}
 			</details>
 		</details>
 	);

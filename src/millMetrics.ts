@@ -127,3 +127,66 @@ export function millStock(lots: State["lots"], today: string) {
 		return row;
 	});
 }
+
+// Keep closed credit invoices visible without changing the open-balance ledger.
+export function creditStatements(events: State["events"]) {
+	type Statement = {
+		id: string;
+		party: string;
+		lot: string;
+		date: string;
+		incoming: boolean;
+		total: number;
+		initial: number;
+		due: number;
+		payments: {
+			reference: string;
+			date: string;
+			cents: number;
+			remaining: number;
+		}[];
+	};
+	const invoices = new Map<string, Statement>();
+	for (const entry of events) {
+		const c = entry.command;
+		if (
+			(c.action === "receive" || c.action === "sell") &&
+			c.paidCents !== undefined &&
+			c.paidCents < c.cents
+		) {
+			invoices.set(entry.id, {
+				id: entry.id,
+				party: c.action === "sell" ? c.customer : c.supplier,
+				lot: c.lot,
+				date: businessDay(entry),
+				incoming: c.action === "sell",
+				total: c.cents,
+				initial: c.paidCents,
+				due: c.cents - c.paidCents,
+				payments: [],
+			});
+		} else if (c.action === "settle") {
+			const row = invoices.get(c.invoice);
+			if (!row) continue;
+			row.due -= c.cents;
+			row.payments.push({
+				reference: c.reference,
+				date: businessDay(entry),
+				cents: c.cents,
+				remaining: row.due,
+			});
+		}
+	}
+	return Array.from(invoices.values()).reverse();
+}
+export function matchesStatement(
+	row: ReturnType<typeof creditStatements>[number],
+	query: string,
+) {
+	const key = query.trim().toLowerCase();
+	return (
+		[row.party, row.lot, row.id].some((value) =>
+			value.toLowerCase().includes(key),
+		) || row.payments.some((p) => p.reference.toLowerCase().includes(key))
+	);
+}

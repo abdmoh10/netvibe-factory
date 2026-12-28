@@ -1,5 +1,6 @@
-# Development status · 27 December 2026
+# Development status · 28 December 2026
 
+Mill owners can now search credit invoices by receipt, party, lot or ID and see each remaining balance after payment, including fully paid invoices. Verify with a mill owner on a small phone. No schema change.
 Staging infrastructure partially provisioned. No production deployment.
 To conserve usage, start from the last verified commit and review changes relevant to the next task. Batch related edits and run the full required checks once per batch. Repeat only for changed code or a failed check.
 The mill report now estimates period results using sales, wheat cost allocated by output weight and recorded expenses grouped by note. The allocation method is provisional pending mill owner feedback.
