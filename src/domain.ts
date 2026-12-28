@@ -75,12 +75,25 @@ export const operational = z.discriminatedUnion("action", [
 	z.strictObject({
 		recordedAt: z.iso.datetime().optional(),
 		action: z.literal("expense"),
+		frequency: z.enum(["daily", "monthly"]).optional(),
+		schedule: z.uuid().optional(),
+		dueDate: z.iso.date().optional(),
 		...amount,
 		note: label,
 	}),
 ]);
 export const schema = z.discriminatedUnion("action", [
 	...operational.options,
+	z.strictObject({
+		action: z.literal("stopExpense"),
+		schedule: z.uuid(),
+		dueDate: z.iso.date(),
+	}),
+	z.strictObject({
+		action: z.literal("skipExpense"),
+		schedule: z.uuid(),
+		dueDate: z.iso.date(),
+	}),
 	z.strictObject({
 		action: z.literal("settle"),
 		invoice: z.uuid(),
@@ -175,6 +188,50 @@ export function balances(events: Entry[]) {
 	}
 	return open;
 }
+type Schedule = {
+	schedule: string;
+	dueDate: string;
+	note: string;
+	cents: number;
+	frequency: "daily" | "monthly";
+	anchor: number;
+};
+function advance(plan: Schedule) {
+	const next = new Date(plan.dueDate);
+	if (plan.frequency === "daily") next.setUTCDate(next.getUTCDate() + 1);
+	else {
+		next.setUTCMonth(next.getUTCMonth() + 2, 0);
+		next.setUTCDate(Math.min(plan.anchor, next.getUTCDate()));
+	}
+	plan.dueDate = next.toISOString().slice(0, 10);
+}
+export function fixedExpenses(events: Entry[]) {
+	const plans = new Map<string, Schedule>();
+	for (const event of events) {
+		const c = event.command;
+		if (c.action === "expense" && c.frequency) {
+			const start = businessDay(event);
+			const plan = {
+				schedule: event.id,
+				note: c.note,
+				cents: c.cents,
+				frequency: c.frequency,
+				dueDate: start,
+				anchor: Number(start.slice(-2)),
+			};
+			advance(plan);
+			plans.set(event.id, plan);
+		} else if (c.action === "stopExpense") plans.delete(c.schedule);
+		else if (
+			(c.action === "expense" || c.action === "skipExpense") &&
+			c.schedule
+		) {
+			const plan = plans.get(c.schedule);
+			if (plan) advance(plan);
+		}
+	}
+	return plans;
+}
 export function apply(s: Scope, state: State, e: Entry) {
 	const c = schema.parse(e.command);
 	if (!allowed(s, c.action)) throw Error("denied");
@@ -189,6 +246,30 @@ export function apply(s: Scope, state: State, e: Entry) {
 		if (c.paidCents > c.cents) throw Error("fields");
 	}
 	const today = day(new Date(e.time));
+	if (c.action === "expense" && (c.frequency || c.schedule || c.dueDate)) {
+		if (s.industry !== "mill" || s.role !== "owner") throw Error("denied");
+		if (
+			c.recordedAt ||
+			(c.frequency ? c.schedule || c.dueDate : !c.schedule || !c.dueDate)
+		)
+			throw Error("fields");
+	}
+	if (
+		(c.action === "expense" ||
+			c.action === "skipExpense" ||
+			c.action === "stopExpense") &&
+		c.schedule
+	) {
+		const plan = fixedExpenses(state.events).get(c.schedule);
+		if (!plan || plan.dueDate !== c.dueDate) throw Error("duplicate");
+		if (c.action !== "stopExpense" && plan.dueDate > today)
+			throw Error("fields");
+		if (
+			c.action === "expense" &&
+			(c.note !== plan.note || c.cents !== plan.cents)
+		)
+			throw Error("fields");
+	}
 	const r = recipes[s.industry];
 	const get = (id: string) => state.lots.find((l) => l.lot === id);
 	function take(id: string, n: number, raw: boolean) {

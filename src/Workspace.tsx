@@ -1,3 +1,4 @@
+import { FixedExpenses } from "./FixedExpenses";
 import { ActivityDays } from "./ActivityDays";
 import { MillReceipts } from "./MillReceipts";
 import { MillBalances } from "./MillBalances";
@@ -211,7 +212,7 @@ export function Workspace({
 		if (action) say("");
 		navigate("", target);
 	}
-	async function save(data?: FormData, another = false) {
+	async function save(data?: FormData, another = false, scheduled?: unknown) {
 		let savingLocally = false;
 		let stored = false;
 		let savedId = "";
@@ -236,6 +237,7 @@ export function Workspace({
 							obj.attachment = await readAttachment(v);
 						continue;
 					}
+					if (k === "frequency" && !v) continue;
 					if (k === "paidCents") {
 						if (v !== "") obj.paidCents = Math.round(Number(v) * 100);
 						continue;
@@ -278,7 +280,7 @@ export function Workspace({
 					}
 				}
 				if (extras.length) obj.extras = extras;
-				const result = schema.safeParse(obj);
+				const result = schema.safeParse(scheduled ?? obj);
 				if (!result.success) return say("fields");
 				if (
 					(result.data.action === "sell" || result.data.action === "receive") &&
@@ -594,6 +596,21 @@ export function Workspace({
 								date={date}
 								blocked={busy || !!pending.length || !!action}
 								refresh={async () => show(await q.read())}
+							/>
+						)}
+					{site.industry === "mill" &&
+						site.role === "owner" &&
+						view.events &&
+						!device && (
+							<FixedExpenses
+								events={view.events}
+								today={view.today}
+								t={t}
+								date={date}
+								money={money}
+								w={w}
+								blocked={busy || !!pending.length || !!action}
+								post={(command) => save(new FormData(), false, command)}
 							/>
 						)}
 					{view.totals && (
@@ -1117,7 +1134,33 @@ export function Workspace({
 											</label>
 										</>
 									)}
-									{action === "expense" && field("note")}
+									{action === "expense" && (
+										<>
+											{field("note")}
+											{site.industry === "mill" && !device && (
+												<>
+													<label>
+														{t("Repeat", "ድግግሞሽ")}
+														<select name="frequency">
+															<option value="">
+																{t("One time", "አንድ ጊዜ")}
+															</option>
+															<option value="daily">{w("daily")}</option>
+															<option value="monthly">
+																{t("Monthly (Gregorian)", "በየወሩ (እ.ኤ.አ.)")}
+															</option>
+														</select>
+													</label>
+													<small>
+														{t(
+															"Save records a payment today. Confirm later payments under Fixed expenses.",
+															"ሲያስቀምጡ የዛሬ ክፍያ ይመዘገባል። ቀጣይ ክፍያዎችን በቋሚ ወጪዎች ስር ያረጋግጡ።",
+														)}
+													</small>
+												</>
+											)}
+										</>
+									)}
 									{action === "payment" && (
 										<>
 											<label>
@@ -1423,7 +1466,8 @@ export function Workspace({
 																.join(", ")
 														: k === "ingredient" ||
 																k === "product" ||
-																k === "kind"
+																k === "kind" ||
+																k === "frequency"
 															? w(String(v))
 															: k === "cents" || k === "paidCents"
 																? money(Number(v))

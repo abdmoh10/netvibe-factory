@@ -1,4 +1,11 @@
 export const words: Record<string, [string, string]> = {
+	stopExpense: ["Stopped recurring expense", "ተደጋጋሚ ወጪ ቆሟል"],
+	skipExpense: ["Skipped expense", "የተዘለለ ወጪ"],
+	frequency: ["Repeat", "ድግግሞሽ"],
+	daily: ["Daily", "በየቀኑ"],
+	monthly: ["Monthly", "በየወሩ"],
+	schedule: ["Schedule ID", "የመርሐ ግብር መለያ"],
+	dueDate: ["Due date", "የክፍያ ቀን"],
 	overpaid: ["Paid amount exceeds the total.", "ክፍያው ከጠቅላላ ዋጋው ይበልጣል።"],
 	settle: ["Balance payment", "የቀሪ ሂሳብ ክፍያ"],
 	invalidReport: [
