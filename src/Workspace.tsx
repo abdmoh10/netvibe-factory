@@ -1,3 +1,4 @@
+import {Funds} from "./Funds";
 import {MillLedger} from "./MillLedger";
 import { FixedExpenses } from "./FixedExpenses";
 import { DestinationHistory } from "./DestinationHistory";
@@ -297,9 +298,11 @@ export function Workspace({
  obj.destinationId=party.id;obj.customer=party.name;
  if(internal)obj.action="transfer";
  }
+ if(action==="openingFunds"&&!confirm(t("Confirm opening capital before all recorded activity. One entry per account.","ከሁሉም መዝገቦች በፊት ያለውን መነሻ ካፒታል ያረጋግጡ። በአንድ ሂሳብ አንድ ጊዜ ብቻ።")))return;
+ if(obj.paidCents===0 || (obj.funds==="cash"&&action!=="openingFunds")) delete obj.funds;
  const result = schema.safeParse(scheduled ?? obj);
 				if (!result.success) return say("fields");
- if(view?.events&&!device&&(result.data.action==="destination"||result.data.action==="shopReturn"||party)){
+ if(view?.events&&!device&&(result.data.action==="openingFunds"||result.data.action==="destination"||result.data.action==="shopReturn"||party)){
  const snapshot:DispatchState={events:[...view.events],lots:view.lots.map(l=>({...l}))};
  apply(site,snapshot,{id:"preview",time:new Date().toISOString(),actor:"preview",command:result.data});
  }
@@ -698,6 +701,7 @@ export function Workspace({
 					{(!pending.length || queueSales) && !action && (
 						<nav ref={actionsRef} tabIndex={-1} className="entry-target">
 							{site.industry==="mill"&&site.role==="owner"&&!device&&!pending.length&&<>
+ <button type="button" disabled={busy} onClick={()=>navigate("openingFunds","form")}>{w("openingFunds")}</button>
  <button type="button" disabled={busy} onClick={()=>navigate("destination","form")}>{w("destination")}</button>
  {view.events?.some(e=>e.command.action==="transfer")&&<button type="button" disabled={busy} onClick={()=>navigate("shopReturn","form")}>{w("shopReturn")}</button>}
  </>}
@@ -767,7 +771,8 @@ export function Workspace({
 								</p>
 							) : (
 								<>
-									{action==="destination"&&<>
+									{action==="openingFunds"&&<><p>{t("Owner capital before the first record. Exclude loans and sales.","ከመጀመሪያው መዝገብ በፊት የነበረ የባለቤት ካፒታል። ብድርና ሽያጭ አይካተቱም።")}</p><Funds t={t}/>{field("cents",w("cents"),"ETB")}{field("note")}</>}
+ {action==="destination"&&<>
  <label>{t("Destination type","የመድረሻ ዓይነት")}<select name="kind" value={kind} onChange={e=>setKind(e.target.value)}><option value="ownShop">{w("ownShop")}</option><option value="wholesaler">{w("wholesaler")}</option></select></label>
  {field("name",t("Business name","የድርጅት ስም"))}
  <details><summary>{t("Optional details","ተጨማሪ መረጃ")}</summary>
@@ -1221,7 +1226,8 @@ export function Workspace({
 									)}
 									{!internal&&["payment", "sell", "receive", "expense"].includes(action) &&
 										field("cents")}
-									{!internal&&site.industry==="mill"&&action==="sell"&&site.role==="owner"&&!device&&<details key={partyId}><summary>{t("TIN and VAT (optional)","ቲን እና ተ.እ.ታ (አማራጭ)")}</summary>
+									{site.industry==="mill"&&!internal&&(action==="expense"||action==="receive"||(action==="sell"&&mode!=="credit"))&&<Funds t={t}/>}
+ {!internal&&site.industry==="mill"&&action==="sell"&&site.role==="owner"&&!device&&<details key={partyId}><summary>{t("TIN and VAT (optional)","ቲን እና ተ.እ.ታ (አማራጭ)")}</summary>
  <label>{w("sellerTin")}<input name="sellerTin" maxLength={80}/></label>
  <label>{w("buyerTin")}<input name="buyerTin" maxLength={80} defaultValue={directory(view.events??[]).find(d=>d.id===partyId)?.tin??""}/></label>
  <label>{w("vatBps")}<input name="vatBps" type="number" min="0.01" max="100" step="0.01"/></label>
@@ -1526,7 +1532,7 @@ export function Workspace({
 																	? v
 																	: typeof v === "number"
 																		? v / 1000
-																		: k === "method"
+																		: k === "method" || k === "funds"
 																			? w(v)
 																			: v}
 												</div>

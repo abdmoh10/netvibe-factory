@@ -43,11 +43,13 @@ const destination = z.strictObject({
 });
 export type Destination=z.infer<typeof destination>;
 const dispatchFields={destinationId:z.uuid(), receiver:label.optional(),vehicle:label.optional(),note:label.optional()};
+const funds = z.enum(["cash","bank","mobile"]).optional();
 export const operational = z.discriminatedUnion("action", [
  z.strictObject({action:z.literal("transfer"), recordedAt:z.iso.datetime().optional(), ...dispatchFields,customer:label,...lot,qty,packName:label.optional(),packs:qty.optional()}),
 	z.strictObject({
 		recordedAt: z.iso.datetime().optional(),
 		action: z.literal("receive"),
+		funds,
 		paidCents: z.int().min(0).max(1e9).optional(),
 		...intake,
 		supplier: label,
@@ -72,6 +74,7 @@ export const operational = z.discriminatedUnion("action", [
 	z.strictObject({
 		recordedAt: z.iso.datetime().optional(),
 		action: z.literal("sell"),
+		funds,
  destinationId:z.uuid().optional(), buyerTin:label.optional(), sellerTin:label.optional(), vatBps:z.int().min(1).max(10000).optional(),
 		paidCents: z.int().min(0).max(1e9).optional(),
 		packName: label.optional(),
@@ -84,6 +87,7 @@ export const operational = z.discriminatedUnion("action", [
 	z.strictObject({
 		recordedAt: z.iso.datetime().optional(),
 		action: z.literal("expense"),
+		funds,
 		frequency: z.enum(["daily", "monthly"]).optional(),
 		schedule: z.uuid().optional(),
 		dueDate: z.iso.date().optional(),
@@ -93,6 +97,7 @@ export const operational = z.discriminatedUnion("action", [
 ]);
 export const schema = z.discriminatedUnion("action", [
 	...operational.options,
+ z.strictObject({action:z.literal("openingFunds"),funds:z.enum(["cash","bank","mobile"]),...amount,note:label}),
  destination,
 
  z.strictObject({action:z.literal("shopReturn"),dispatchId:z.uuid(),...lot,qty}),
@@ -108,6 +113,7 @@ export const schema = z.discriminatedUnion("action", [
 	}),
 	z.strictObject({
 		action: z.literal("settle"),
+		funds,
 		invoice: z.uuid(),
 		direction: z.enum(["in", "out"]),
 		before: qty,
@@ -273,6 +279,7 @@ export function fixedExpenses(events: Entry[]) {
 }
 export function apply(s: Scope, state: State, e: Entry) {
 	const c = schema.parse(e.command);
+	if ("funds" in c && c.funds && (s.industry !== "mill" || ("paidCents" in c && c.paidCents === 0))) throw Error("fields");
 	if (!allowed(s, c.action)) throw Error("denied");
 	if (
 		(c.action === "sell" || c.action === "receive") &&
@@ -494,7 +501,10 @@ export function apply(s: Scope, state: State, e: Entry) {
  }
 			break;
 		}
-		case "destination":
+		case "openingFunds":
+ if(state.events.some(e=>e.command.action==="openingFunds"&&e.command.funds===c.funds))throw Error("duplicate");
+ break;
+ case "destination":
  if(c.kind==="ownShop"&&c.limitCents!==undefined)throw Error("fields");
  if(directory(state.events).some(d=>d.name.toLowerCase()===c.name.toLowerCase()))throw Error("duplicate");
  break;

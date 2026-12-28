@@ -1,8 +1,12 @@
 # NetVibeFactory
 
+### Mill payment accounts and opening capital
+
+Owners may record positive opening owner funds once per account, before all trading activity. Do not include loans, invoices or inventory. This affects the opening balance and capital only. The audit history retains entry time. Purchases, sales, settlements and expenses use cash, bank or mobile money. Existing data defaults to cash. No external payment is initiated. Cash flow combines these accounts. Profit and loss still recognizes expenses at payment. Full accruals, noncash opening balances, finance delegation and period closing remain release requirements.
+
 ### Mill accounting · owner preview
 
-The ledger replays one authorized branch journal in integer cents. Each source ID posts once. Select dates to inspect carried balances, debit and credit totals, cash movement and results. Wheat cost follows input lots and is allocated by combined output weight with cumulative rounding. Shop transfers carry inventory cost only. Returns bring that cost back. Gross invoices include any specified VAT. Collections clear balances. Payments assume cash. Expense timing is payment date, so this preview can differ from the monthly estimate. Historical imports and subscription payments do not post.
+The ledger replays one authorized branch journal in integer cents. Each source ID posts once. Select dates to inspect carried balances, debit and credit totals, cash movement and results. Wheat cost follows input lots and is allocated by combined output weight with cumulative rounding. Shop transfers carry inventory cost only. Returns bring that cost back. Gross invoices include any specified VAT. Collections clear balances. Legacy payments assume cash. Expense timing is payment date, so this preview can differ from the monthly estimate. Historical imports and subscription payments do not post.
 
 Release still requires opening entries, configurable accounts and tax policy, bank and mobile settlement, accruals, period controls, dedicated finance permissions, complete statements and qualified accounting review. No statutory or fiscal certification.
 
