@@ -1,5 +1,7 @@
 # Development status · 28 December 2026
 
+Owner-created staff usernames are available for Firebase clients. The local role simulator keeps invitations. Synthetic UI and isolated Worker tests check owner enrollment, sales access, rejection of unrelated identities and revocation. No migration. Verify a real Firebase account on staging before customer use. In-place password reset is not implemented. See README for replacement and offline safeguards.
+
 Staff onboarding now prioritizes pending invitations over factory creation. A read-only refresh reconciles membership after an interrupted acceptance. Synthetic UI coverage includes a late invitation and lost confirmation at a mill sales desk. No change to authentication or offline enrollment.
 
 Client validation passed in [run 52248908741](https://github.com/abdmoh10/netvibe-factory/actions/runs/52248908741) including Windows restart, Android debug assembly and mill offline Chromium and WebKit drills. No installers distributed. Use checks/stageHealth.cjs for the separate public staging check. Authenticated access, independent backup retention, real device installs and production rollback remain separate gates.

@@ -1,3 +1,4 @@
+import { staffSuffix, staffName } from "./staffLogin";
 import { z } from "zod";
 import type { Store } from "./api";
 
@@ -20,6 +21,12 @@ const input = z.discriminatedUnion("action", [
 	}),
 	z.strictObject({ action: z.literal("renew"), ...scope, id: z.uuid() }),
 	z.strictObject({ action: z.literal("revoke"), ...scope, id: z.uuid() }),
+	z.strictObject({
+		action: z.literal("createStaff"),
+		...scope,
+		role: z.enum(["store", "operator", "quality", "sales"]),
+		proof: z.string().min(1).max(6000),
+	}),
 	z.strictObject({ action: z.literal("accept"), id: z.uuid() }),
 ]);
 export type Team = {
@@ -40,6 +47,7 @@ export async function setup(
 	uid: string,
 	email: string,
 	body: unknown,
+	staff?: { uid: string; email: string },
 ) {
 	const now = Date.now();
 	if (body === undefined) {
@@ -83,7 +91,30 @@ export async function setup(
 		);
 	} else {
 		const args = [uid, c.tenant, c.branch];
-		if (c.action === "expand") {
+		if (c.action === "createStaff") {
+			if (!staff || !staffName(staff.email)) return null;
+			// Existing grant trigger inserts the membership in the same transaction
+			// as activation. An interrupted first step has no access.
+			const pending = await db.query(
+				`INSERT INTO invitations SELECT ?,tenant,branch,?,?,?,NULL FROM workplaces WHERE owner=? AND tenant=? AND branch=? AND EXISTS(${owner}) AND NOT EXISTS(SELECT 1 FROM invitations WHERE email=?) RETURNING id`,
+				id,
+				staff.email,
+				c.role,
+				now + invitationLifetime,
+				...args,
+				...args,
+				staff.email,
+			);
+			if (!pending.length) return null;
+			rows = await db.query(
+				`UPDATE invitations SET accepted=? WHERE id=? AND tenant=? AND branch=? AND accepted IS NULL AND EXISTS(${owner}) RETURNING tenant,branch`,
+				staff.uid,
+				id,
+				c.tenant,
+				c.branch,
+				...args,
+			);
+		} else if (c.action === "expand") {
 			rows = await db.query(
 				`INSERT INTO workplaces SELECT tenant,?,company,?,owner,industry FROM workplaces WHERE owner=? AND tenant=? AND branch=? AND EXISTS(${owner}) AND NOT EXISTS(SELECT 1 FROM workplaces WHERE tenant=? AND location=?) RETURNING tenant,branch`,
 				id,
@@ -105,7 +136,7 @@ export async function setup(
 				...args,
 			);
 		} else if (c.action === "invite") {
-			if (email === c.email) return null;
+			if (email === c.email || c.email.endsWith(staffSuffix)) return null;
 			rows = await db.query(
 				`INSERT INTO invitations SELECT ?,tenant,branch,?,?,?,NULL FROM workplaces WHERE owner=? AND tenant=? AND branch=? AND EXISTS(${owner}) AND NOT EXISTS(SELECT 1 FROM invitations WHERE tenant=? AND branch=? AND email=?) RETURNING id`,
 				id,

@@ -1,3 +1,4 @@
+import { staffName, staffSuffix } from "./staffLogin";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { api } from "./api";
 
@@ -42,14 +43,24 @@ export default {
 					payload.iat > Math.floor(Date.now() / 1000)
 				)
 					return "";
-				return payload.email_verified === true &&
-					typeof payload.sub === "string" &&
-					payload.sub &&
-					payload.sub.length <= 128
-					? {
-							uid: payload.sub,
-							email: typeof payload.email === "string" ? payload.email : "",
-						}
+				if (
+					typeof payload.sub !== "string" ||
+					!payload.sub ||
+					payload.sub.length > 128
+				)
+					return "";
+				const email =
+					typeof payload.email === "string" ? payload.email.toLowerCase() : "";
+				if (email.endsWith(staffSuffix)) {
+					const firebase = payload.firebase as
+						| { sign_in_provider?: string }
+						| undefined;
+					if (!staffName(email) || firebase?.sign_in_provider !== "password")
+						return "";
+					return { uid: payload.sub, email, staff: true };
+				}
+				return payload.email_verified === true
+					? { uid: payload.sub, email }
 					: "";
 			},
 		).fetch(request);

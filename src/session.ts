@@ -1,6 +1,8 @@
+import { staffAddress, staffSuffix } from "./staffLogin";
 import { bundled, stagingURL } from "./native";
 export type Session = {
 	uid: string;
+	staff?: boolean;
 	token: () => Promise<string>;
 	logout: () => Promise<void>;
 };
@@ -12,6 +14,10 @@ export async function login(
 ): Promise<Session | null> {
 	if (import.meta.env.DEV)
 		return { uid: role, token: async () => role, logout: async () => {} };
+	email = email.trim().toLowerCase();
+	const staff = !email.includes("@");
+	if (email.endsWith(staffSuffix) || (staff && register)) throw Error("signin");
+	if (staff) email = staffAddress(email);
 	const { initializeApp, getApps } = await import("firebase/app");
 	const {
 		getAuth,
@@ -47,6 +53,7 @@ export async function login(
 	const { user } = await signInWithEmailAndPassword(auth, email, password);
 	return {
 		uid: user.uid,
+		staff,
 		token: () => user.getIdToken(),
 		logout: () => signOut(auth),
 	};

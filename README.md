@@ -11,7 +11,13 @@ Mill sales staff can open My latest receipts online after synchronization. Only 
 Mill owners can open Sales receipts, search by customer, lot, displayed date or ID and print a single internal copy. For later collections use Payment history. Copies exclude pending offline sales and do not replace fiscal receipts.
 
 In a mill owner account, open Customer and supplier balances → Payment history. Search a receipt to reconcile the original credit invoice, initial payment and later collections or supplier payments. Cash-only transactions are excluded.
-Staff can use Check invitations and access after signing in with their verified email. If an acceptance is unconfirmed, reconnect and use that same button before retrying. Owners can also refresh membership changes there.
+### Owner-created staff logins
+
+In Staff and branches, select the correct workplace and enter an unused username (3–32 Latin letters or digits), a password of 12–128 characters and the role. Choose Create staff login and check for Active. Give both details privately to the employee. They choose Sign in with the username and password. No employee mailbox, email confirmation or invitation is required.
+
+Usernames are case insensitive and unique across the Firebase project. Firebase manages the password using an internal non-deliverable identifier. Factory receives a short-lived proof and grants access only with the owner’s authenticated branch request. If enrollment is interrupted, check the roster first. Remove any incomplete entry and use a new name if needed. Removing access revokes the branch grant without deleting the Firebase identity. For lost passwords, sync the old device if possible, remove access and issue a new login. New identities do not inherit unsynced work. Owner self-registration still requires verified email.
+
+Staff using the optional email route can use Check invitations and access after signing in with their verified email. If an acceptance is unconfirmed, reconnect and use that same button before retrying. Owners can also refresh membership changes there.
 
 ## Local practice
 

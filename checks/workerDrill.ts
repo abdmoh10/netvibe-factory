@@ -42,10 +42,13 @@ const token = async (
 	audience = project,
 	issued = Math.floor(Date.now() / 1000),
 	signedIn: unknown = issued,
+	alias?: string,
+	provider = "password",
 ) =>
 	new SignJWT({
 		email_verified: verified,
-		email: `${uid}@example.org`,
+		email: alias ?? `${uid}@example.org`,
+		firebase: { sign_in_provider: provider },
 		auth_time: signedIn,
 	})
 		.setProtectedHeader({ alg: "RS256", kid })
@@ -158,6 +161,70 @@ try {
 	assert.equal(
 		((await result.json()) as { totals: { costs: number } }).totals.costs,
 		350,
+	);
+	const alias = "millclerk@staff.netvibefactory.invalid";
+	const clerk = await token("clerk", false, project, now, now, alias);
+	const setup = (jwt: string, body?: unknown, path = "/api/setup") =>
+		mf.dispatchFetch("https://factory.invalid" + path, {
+			headers: {
+				Authorization: "Bearer " + jwt,
+				"Content-Type": "application/json",
+			},
+			...(body ? { method: "POST", body: JSON.stringify(body) } : {}),
+		});
+	const grant = {
+		action: "createStaff",
+		tenant: "demo",
+		branch: "main",
+		role: "sales",
+		proof: clerk,
+	};
+	assert.equal((await request(clerk)).status, 403);
+	assert.equal((await setup(owner, { ...grant, role: "owner" })).status, 403);
+	assert.equal((await setup(owner, { ...grant, proof: owner })).status, 403);
+	assert.equal((await setup(await token("stranger"), grant)).status, 403);
+	assert.equal((await setup(owner, grant)).status, 200);
+	const mine = await setup(clerk, undefined, "/api");
+	assert.deepEqual(
+		((await mine.json()) as { role: string }[]).map((s) => s.role),
+		["sales"],
+	);
+	assert.equal((await request(clerk)).status, 200);
+	assert.equal(
+		(await request(await token("other", false, project, now, now, alias)))
+			.status,
+		403,
+	);
+	assert.equal(
+		(
+			await request(
+				await token("clerk", false, project, now, now, alias, "anonymous"),
+			)
+		).status,
+		401,
+	);
+	assert.equal((await setup(clerk, grant)).status, 403);
+	assert.equal((await setup(clerk, undefined, "/api/billing")).status, 403);
+	assert.equal((await setup(clerk, undefined, "/api/demo/other")).status, 403);
+	const team = (await (await setup(owner)).json()) as {
+		staff: { id: string }[];
+	};
+	assert.equal(team.staff.length, 1);
+	assert.equal(
+		(
+			await setup(owner, {
+				action: "revoke",
+				tenant: "demo",
+				branch: "main",
+				id: team.staff[0].id,
+			})
+		).status,
+		200,
+	);
+	assert.equal((await request(clerk)).status, 403);
+	assert.deepEqual(await (await setup(clerk, undefined, "/api")).json(), []);
+	console.log(
+		"Owner-created username, role isolation, revoked session and unverified account denial passed",
 	);
 	const sales = await token("sales");
 	await db
