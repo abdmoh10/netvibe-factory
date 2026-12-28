@@ -209,7 +209,7 @@ ownSales: state.events
 						}
 					: {}),
 				confirmedSales: state.events
-					.filter((e) => e.actor === uid && e.command.action === "sell")
+					.filter((e) => e.actor === uid && (e.command.action === "sell" || e.command.action === "transfer"))
 					.map((e) => e.id),
 				...(s.role === "owner" || s.role === "sales"
 					? { packOptions: savedPacks(state) }

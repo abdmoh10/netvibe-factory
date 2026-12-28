@@ -1,5 +1,9 @@
 # Offline delivery plan
 
+### Dispatch during a connection interruption
+
+The signed-in retry queue reserves both sales and own-shop transfers. Unconfirmed wholesale debt reduces available credit locally. Confirmed IDs prevent double deductions after a lost response. The server remains authoritative. If another tab changes the queue, refresh before trying again and check the pending reference first. This does not reserve stock on other devices. Physical device verification remains pending.
+
 ### Offline mill dispatch
 
 After online enrollment or Sync and renew, owners and sales staff can select existing own shops and wholesalers during an encrypted shift. The encrypted directory stores names, IDs, types and remaining wholesale credit at renewal. Sales staff can accept partial payment. Only owners may grant full credit. The device subtracts pending debt. The server rechecks credit at sync and sends conflicts to owner review without posting stock, cash or debt. Check sync before releasing goods on credit. Older shifts require renewal for credit. Pending transfer notes are provisional. Reconnect and sync with the same account and branch, then check for stock conflicts before relying on a note. Registration and returns require online access. Existing shifts need renewal to pick up destinations. Physical device checks remain open.

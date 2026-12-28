@@ -1,5 +1,9 @@
 # Development status · 28 December 2026
 
+### Dispatch during a connection interruption
+
+The signed-in retry queue reserves both sales and own-shop transfers. Unconfirmed wholesale debt reduces available credit locally. Confirmed IDs prevent double deductions after a lost response. The server remains authoritative. If another tab changes the queue, refresh before trying again and check the pending reference first. This does not reserve stock on other devices. Physical device verification remains pending.
+
 ### Retaining a D1 recovery point outside Cloudflare
 
 The D1 monitor compares both encrypted files and selects the newest marker by creation time within a day. The local retention tool authenticates one D1 JSON export before writing a new encrypted file. It does not schedule off-account transfers or send alerts. See docs/RECOVERY.md for the procedure. Synthetic evidence is separate from a live recovery.

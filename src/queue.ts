@@ -115,9 +115,12 @@ export function queue<T>(session: Session, s: Scope) {
 	return {
 		list,
 		read: () => request<T>(session, path, undefined, s.role),
-		async add(command: Command) {
+		async add(command: Command, expected?: string[]) {
 			return db.transaction("rw", db.pending, db.secrets, async () => {
 				const existing = await rows();
+                // Refuse a stale reservation if another tab changed this branch's queue.
+                if (expected && (existing.length !== expected.length ||
+                    existing.some((row,index)=>row.id !== expected[index]))) throw Error("deviceChanged");
 				let secret = await db.secrets.get(key);
 				if (!secret) {
 					if (existing.length) throw Error("retryLocked");

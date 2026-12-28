@@ -1,6 +1,6 @@
 import { FixedExpenses } from "./FixedExpenses";
 import { DestinationHistory } from "./DestinationHistory";
-import { directory, returnable, type Destination, apply, type State as DispatchState } from "./domain";
+import { shiftDirectory, directory, returnable, type Destination, apply, type State as DispatchState } from "./domain";
 import { ActivityDays } from "./ActivityDays";
 import { MillReceipts } from "./MillReceipts";
 import { MillBalances } from "./MillBalances";
@@ -29,14 +29,14 @@ import {
 import { HistoryTools } from "./HistoryTools";
 import { queue } from "./queue";
 import { ReviewItem, ReviewPanel } from "./ReviewPanel";
-import { reservedLots } from "./reservations";
+import { checkDispatch, reservedLots } from "./reservations";
 import type { Session } from "./session";
 
 import { words } from "./words";
 import "./style.css";
 
 type View = Scope & {
-	destinations?:Array<Pick<Destination,"kind"|"name">&{id:string}>;
+	destinations?:Array<Pick<Destination,"kind"|"name">&{id:string;availableCents?:number|null}>;
  ownSales?: State["events"];
 	lots: State["lots"];
 	confirmedSales?: string[];
@@ -165,7 +165,7 @@ export function Workspace({
 	const [entry, newEntry] = useState(0);
 	const [receipt, setReceipt] = useState("");
 	const [partyId,setParty]=useState("");
- const parties=useMemo(()=>view?.events?directory(view.events):view?.destinations??[],[view]);
+ const parties=useMemo(()=>view?.events?shiftDirectory(view.events):view?.destinations??[],[view]);
  const party=parties.find(d=>d.id===partyId);
  const internal=action==="sell"&&party?.kind==="ownShop";
  const [kind,setKind]=useState("ownShop");
@@ -318,7 +318,8 @@ export function Workspace({
 					say("deviceSaved");
 					return;
 				}
-				savedId = await q.add(result.data);
+				if (view) checkDispatch(result.data,view.lots,pending,view.confirmedSales,party?.availableCents);
+                savedId = await q.add(result.data,pending.map(p=>p.id));
 				stored = true;
 				savingLocally = false;
 			}
@@ -344,7 +345,7 @@ export function Workspace({
 	const r = recipes[site.industry];
 	const lots = reservedLots(view?.lots ?? [], pending, view?.confirmedSales);
 	const queueSales =
-		pending.length > 0 && pending.every((p) => p.command.action === "sell");
+		pending.length > 0 && pending.every((p) => p.command.action === "sell" || p.command.action==="transfer");
 	const recalls =
 		site.role === "owner" && view?.events
 			? recalledSales({ lots, events: view.events })
@@ -487,7 +488,9 @@ export function Workspace({
 			{pending.map((p) => (
 				<article key={p.id}>
 					{t("Awaiting confirmation", "ማረጋገጫ በመጠበቅ ላይ")} · {w(p.command.action)}
-					{p.command.action === "sell" && (
+					<div>#{p.id.slice(0,8)}</div>
+ {p.command.action==="transfer"&&<div>{p.command.customer} · {p.command.lot} · {p.command.qty/1000} {w("kg")}</div>}
+ {p.command.action === "sell" && (
 						<div>
 							{p.command.lot} · {p.command.qty / 1000} · {p.command.customer} ·{" "}
 							{money(p.command.cents)}
@@ -685,8 +688,8 @@ export function Workspace({
 					{queueSales && (
 						<p>
 							{t(
-								"Sales pending. Available stock includes local deductions. Totals update after sync.",
-								"ሽያጮች በመጠባበቅ ላይ ናቸው። ክምችቱ ቀንሷል። ጠቅላላ ድምሩ ከማመሳሰል በኋላ ይታደሳል።",
+								"Dispatch pending. Available stock includes local deductions. Totals update after sync.",
+								"መላኪያዎች በመጠባበቅ ላይ ናቸው። ክምችቱ ቀንሷል። ጠቅላላ ድምሩ ከማመሳሰል በኋላ ይታደሳል።",
 							)}
 						</p>
 					)}
