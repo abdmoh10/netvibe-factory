@@ -1,5 +1,7 @@
 # NetVibeFactory
 
+The owner dashboard shows all-time net cash. Expand Daily cash to select a single reporting date and see that day’s receipts, payments and net cash.
+
 Independent web application for bakeries, flour mills and pasteurized dairy businesses. Development build for synthetic data only. See [status and limitations](docs/STATUS.md).
 
 In a record form, use Back for the action list or Home for the branch overview. Save & Return closes the form. Save & Add Another starts a blank record of the same type with updated stock. Check pending sync before repeating an entry.
