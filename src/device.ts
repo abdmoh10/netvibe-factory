@@ -178,6 +178,14 @@ export async function localShift(password: string) {
 		expires: data.expires,
 		created: data.created,
 		read,
+		pendingSales: () => {
+			if (Date.now() < data.created || Date.now() >= data.expires) return [];
+			return data.sheet.industry === "mill"
+				? data.pending
+						.filter((e) => e.command.action === "sell")
+						.map((e) => ({ ...e, command: { ...e.command } }))
+				: [];
+		},
 		count: () => data.pending.length,
 		async add(command: Command) {
 			if (!deviceActions.includes(command.action)) throw Error("denied");

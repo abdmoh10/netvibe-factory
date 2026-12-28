@@ -292,6 +292,10 @@ export function Workspace({
 		[et, t],
 	);
 	if (locked) return <p role="alert">{w("retryLocked")}</p>;
+	const pendingMillSales =
+		device && view && site.industry === "mill" && device.expires > Date.now()
+			? device.pendingSales()
+			: [];
 	const date = (d: string) => formatter.format(new Date(d));
 	const money = (n: number) =>
 		(n / 100).toLocaleString(t("en", "am"), { minimumFractionDigits: 2 }) +
@@ -413,6 +417,21 @@ export function Workspace({
 							w={w}
 							date={date}
 							money={money}
+						/>
+					)}
+					{pendingMillSales.length > 0 && (
+						<MillReceipts
+							events={pendingMillSales}
+							lots={view.lots}
+							staff={site.role === "sales"}
+							pending
+							t={t}
+							w={w}
+							date={date}
+							money={money}
+							branch={[site.company, site.location || site.branch]
+								.filter(Boolean)
+								.join(" · ")}
 						/>
 					)}
 					{site.industry === "mill" &&
