@@ -1,3 +1,4 @@
+import {MillLedger} from "./MillLedger";
 import { FixedExpenses } from "./FixedExpenses";
 import { DestinationHistory } from "./DestinationHistory";
 import { shiftDirectory, directory, returnable, type Destination, apply, type State as DispatchState } from "./domain";
@@ -636,7 +637,8 @@ export function Workspace({
 								post={(command) => save(new FormData(), false, command)}
 							/>
 						)}
-					{view.events&&site.industry==="mill"&&site.role==="owner"&&<DestinationHistory events={view.events} date={date} t={t} money={money} w={w}/>}
+					{view.events&&site.industry==="mill"&&site.role==="owner"&&!device&&<MillLedger events={view.events} site={site} today={view.today} money={money} w={w} t={t}/>}
+ {view.events&&site.industry==="mill"&&site.role==="owner"&&<DestinationHistory events={view.events} date={date} t={t} money={money} w={w}/>}
  {view.totals && (
 						<section>
 							{t("Net cash · All time", "የተጣራ ገንዘብ · ለሁሉም ጊዜ")}
