@@ -1,5 +1,11 @@
 # NetVibeFactory
 
+### Flour mill dispatch
+
+Owners register branch destinations online under **Register shop or wholesaler**. Choose a destination during sale entry. Own shops receive a transfer note and factory stock decreases without cash, sales or customer debt. Returned quantities reference the original note and require a new batch and inspection. Sent less returned is not shop inventory. No shop-side sales are tracked.
+
+Independent wholesalers use normal receipts and collections. Optional credit limits apply to linked invoices only. Direct sales remain separate. Optional VAT is included in the entered price and excluded from mill revenue for margin estimates. These are internal records, not certified tax invoices. Registered dispatch requires an online connection. No remote migration or device verification included.
+
 Production web release preparation · 28 December 2026
 
 The dedicated production D1 schema was initialized with migrations 0001–0003 and verified empty with eight tables, three triggers and three application indexes. Firebase Spark password authentication is enabled. The Worker configuration is prepared only. Keep staging on its current configuration.

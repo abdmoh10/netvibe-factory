@@ -46,19 +46,20 @@ export function MillReceipts({
 	}, [row]);
 	const slip = row && (
 		<article className="sale-slip">
+ <header><b>{branch}</b><h3>{row.transfer?t("Transfer note","የዝውውር ሰነድ"):t("Sales receipt","የሽያጭ ደረሰኝ")} · #{row.id.slice(0,8).toUpperCase()}</h3></header>
 			<strong>
 				NetVibeFactory ·{" "}
 				{pending
 					? t("Pending sync · unconfirmed sale", "ማመሳሰል ይጠብቃል · ያልተረጋገጠ ሽያጭ")
-					: t("Sale copy", "የሽያጭ ቅጂ")}
+					: row.transfer?w("ownShop"):t("Sale copy", "የሽያጭ ቅጂ")}
 			</strong>
 			<div>
-				{t("Branch", "ቅርንጫፍ")} · {branch}
+				{row.sale?.sellerTin&&<div>{w("sellerTin")} · {row.sale.sellerTin}</div>}
 			</div>
 			<div>
 				{date(row.date)} · {row.id}
 			</div>
-			<h3>{row.customer}</h3>
+			<h3>{row.customer}</h3>{row.sale?.buyerTin&&<div>{w("buyerTin")} · {row.sale.buyerTin}</div>}
 			<div>
 				{row.item && w(row.item)} · {row.lot}
 			</div>
@@ -70,7 +71,13 @@ export function MillReceipts({
 			<div>
 				{row.qty / 1000} {w("kg")}
 			</div>
-			<strong>
+			<hr/>
+ {row.transfer?<><b>{t("Internal transfer · no payment","የውስጥ ዝውውር · ክፍያ የለም")}</b>
+ {row.transfer.vehicle&&<div>{w("vehicle")} · {row.transfer.vehicle}</div>}
+ {row.transfer.receiver&&<div>{w("receiver")} · {row.transfer.receiver}</div>}
+ <p>{row.transfer.note}</p><p>{t("Receiver signature","የተቀባይ ፊርማ")} __________</p></>:<>
+ {row.sale?.vatBps&&<><div>{t("Before VAT","ከተ.እ.ታ በፊት")} · {money(row.total-row.tax)}</div><div>VAT {row.sale.vatBps/100}% · {money(row.tax)}</div></>}
+ <strong>
 				{t("Total", "ድምር")} · {money(row.total)}
 			</strong>
 			<div>
@@ -84,7 +91,7 @@ export function MillReceipts({
 					"Internal copy only. Later payments excluded.",
 					"ለውስጥ አገልግሎት ብቻ። በኋላ የተከፈለውን አያካትትም።",
 				)}
-			</small>
+			</small></>}
 		</article>
 	);
 	return (
@@ -101,7 +108,7 @@ export function MillReceipts({
 					? t("Sales awaiting sync", "ማመሳሰል የሚጠብቁ ሽያጮች")
 					: staff
 						? t("My latest receipts (up to 20)", "የቅርብ ጊዜ ደረሰኞቼ (እስከ 20)")
-						: t("Sales receipts", "የሽያጭ ደረሰኞች")}{" "}
+						: t("Receipts & transfer notes", "ደረሰኞችና የዝውውር ሰነዶች")}{" "}
 				· {copies.length}
 			</summary>
 			<label>
@@ -140,7 +147,7 @@ export function MillReceipts({
 					{!results.length && <p>{t("No sales found", "ሽያጭ አልተገኘም")}</p>}
 					{results.slice(0, limit).map((r) => (
 						<button key={r.id} type="button" onClick={() => choose(r.id)}>
-							{date(r.date)} · {r.customer} · {r.lot} · {money(r.total)} ·{" "}
+							{date(r.date)} · {r.customer} · {r.lot} · {r.transfer?w("transfer"):money(r.total)} ·{" "}
 							{r.id.slice(0, 8)}
 						</button>
 					))}

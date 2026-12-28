@@ -8,7 +8,7 @@ import {
 	apply,
 	day,
 	type State,
-	savedPacks,
+	savedPacks, directory,
 	savedRecipes,
 	schema,
 	summary,
@@ -202,8 +202,9 @@ export function api(
 						: state.lots,
 				...(s.industry === "mill" && s.role === "sales"
 					? {
-							ownSales: state.events
-								.filter((e) => e.actor === uid && e.command.action === "sell")
+							destinations:directory(state.events).map(({id,name,kind})=>({id,name,kind})),
+ownSales: state.events
+								.filter((e) => e.actor === uid && (e.command.action === "sell" || e.command.action==="transfer"))
 								.slice(-20),
 						}
 					: {}),

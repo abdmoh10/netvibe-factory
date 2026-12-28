@@ -103,7 +103,7 @@ export function MillReport({
 									{money(report.estimated)}
 								</strong>
 								<div>
-									{t("Sales including credit", "ብድርን ጨምሮ ሽያጭ")} ·{" "}
+									{t("Sales incl. credit, excl. VAT", "ብድርን ጨምሮ ከተ.እ.ታ በፊት")} ·{" "}
 									{money(report.revenue)}
 								</div>
 								<div>
@@ -155,7 +155,9 @@ export function MillReport({
 								<article key={k}>
 									<strong>{w(k)}</strong>
 									<div>
-										{t("Produced", "የተመረተ")} · {weight(report.products[k].made)}
+										{report.movement[k].sent>0&&<div>{t("Sent to shops","ወደ ሱቆች የተላከ")} · {weight(report.movement[k].sent)}</div>}
+ {report.movement[k].returned>0&&<div>{t("Shop returns","ከሱቅ ተመላሽ")} · {weight(report.movement[k].returned)}</div>}
+ {t("Produced", "የተመረተ")} · {weight(report.products[k].made)}
 									</div>
 									<div>
 										{t("Sold", "የተሸጠ")} · {weight(report.products[k].sold)} ·{" "}

@@ -36,6 +36,13 @@ export const historicalTypes = [
 	"pastStock",
 	"pastReport",
 ] as const;
+const destination = z.strictObject({
+ action:z.literal("destination"), kind:z.enum(["ownShop","wholesaler"]), name:label,
+ contact:label.optional(), phone:label.optional(), address:label.optional(), tin:label.optional(),
+ limitCents:z.int().min(0).max(1e9).optional(),
+});
+export type Destination=z.infer<typeof destination>;
+const dispatchFields={destinationId:z.uuid(), receiver:label.optional(),vehicle:label.optional(),note:label.optional()};
 export const operational = z.discriminatedUnion("action", [
 	z.strictObject({
 		recordedAt: z.iso.datetime().optional(),
@@ -64,6 +71,7 @@ export const operational = z.discriminatedUnion("action", [
 	z.strictObject({
 		recordedAt: z.iso.datetime().optional(),
 		action: z.literal("sell"),
+ destinationId:z.uuid().optional(), buyerTin:label.optional(), sellerTin:label.optional(), vatBps:z.int().min(1).max(10000).optional(),
 		paidCents: z.int().min(0).max(1e9).optional(),
 		packName: label.optional(),
 		packs: z.int().positive().max(1e9).optional(),
@@ -84,6 +92,9 @@ export const operational = z.discriminatedUnion("action", [
 ]);
 export const schema = z.discriminatedUnion("action", [
 	...operational.options,
+ destination,
+ z.strictObject({action:z.literal("transfer"), ...dispatchFields,customer:label,...lot,qty,packName:label.optional(),packs:qty.optional()}),
+ z.strictObject({action:z.literal("shopReturn"),dispatchId:z.uuid(),...lot,qty}),
 	z.strictObject({
 		action: z.literal("stopExpense"),
 		schedule: z.uuid(),
@@ -150,6 +161,18 @@ type Entry = { id: string; actor: string; time: string; command: Command };
 export type State = { lots: Lot[]; events: Entry[] };
 export function day(date: Date) {
 	return new Date(date.getTime() + 10800000).toISOString().slice(0, 10);
+}
+export function directory(events:Entry[]){
+ return events.flatMap(({id,command})=>command.action==="destination"?[{id,...command}]:[]);
+}
+export function returnable(events:Entry[],id:string){
+ const original=events.find(e=>e.id===id)?.command;
+ if(original?.action!=="transfer")return 0;
+ return events.reduce((n,{command:c})=>c.action==="shopReturn"&&c.dispatchId===id?n-c.qty:n,original.qty);
+}
+export function vatIncluded(c:{cents:number;vatBps?:number}){
+ const rate=c.vatBps??0;
+ return Math.round(c.cents*rate/(10000+rate));
 }
 export function balances(events: Entry[]) {
 	const open = new Map<
@@ -444,13 +467,44 @@ export function apply(s: Scope, state: State, e: Entry) {
 				throw Error("stock");
 			l.status = c.action === "release" ? "released" : "rejected";
 			l.check = c.record;
-			if (c.action === "reject")
-				for (const child of state.lots)
-					if (child.source === c.lot || child.additional?.includes(c.lot))
-						child.status = "rejected";
+			if (c.action === "reject") {
+ const blocked=new Set([c.lot]);
+ for(const child of state.lots) {
+ if([child.source,...(child.additional??[])].some(source=>source && blocked.has(source))){
+ child.status="rejected";
+ blocked.add(child.lot);
+ }
+ }
+ }
 			break;
 		}
-		case "sell":
+		case "destination":
+ if(c.kind==="ownShop"&&c.limitCents!==undefined)throw Error("fields");
+ if(directory(state.events).some(d=>d.name.toLowerCase()===c.name.toLowerCase()))throw Error("duplicate");
+ break;
+ case "shopReturn":{
+ const sent=state.events.find(v=>v.id===c.dispatchId)?.command;
+ if(sent?.action!=="transfer"||returnable(state.events,c.dispatchId)<c.qty)throw Error("stock");
+ const original=get(sent.lot);
+ if(!original||original.status!=="released"||original.expiry<=today)throw Error("stock");
+ if(get(c.lot)||get(c.lot+"-B"))throw Error("duplicate");
+ state.lots.push({lot:c.lot,item:original.item,unit:original.unit,qty:c.qty,raw:false,expiry:original.expiry,status:"hold",source:original.lot});
+ break;
+ }
+ case "transfer":
+ case "sell":
+ if(c.action==="sell" && (c.sellerTin||c.buyerTin||c.vatBps) && (s.industry!=="mill"||s.role!=="owner"))throw Error("denied");
+ if(c.destinationId){
+ if(s.industry!=="mill")throw Error("denied");
+ const d=directory(state.events).find(v=>v.id===c.destinationId);
+ if(!d||d.name!==c.customer||d.kind!==(c.action==="transfer"?"ownShop":"wholesaler"))throw Error("fields");
+ if(c.action==="sell"&&d.limitCents!==undefined&&c.paidCents!==undefined&&c.paidCents<c.cents){
+ const open=balances(state.events);
+ let due=c.cents-c.paidCents;
+ for(const row of state.events)if(row.command.action==="sell"&&row.command.destinationId===d.id)due+=open.get(row.id)?.due??0;
+ if(due>d.limitCents)throw Error("creditLimit");
+ }
+ }
 			if (c.packName !== undefined || c.packs !== undefined) {
 				const choice = savedPacks(state).find((p) => p.packName === c.packName);
 				if (
@@ -515,7 +569,7 @@ export function recalledSales({ lots, events }: State) {
 	);
 	return events.flatMap(({ id, time, command: c }) => {
 		const sale = c.action === "review" ? c.original : c;
-		if (sale.action !== "sell") return [];
+		if (sale.action !== "sell" && sale.action !== "transfer") return [];
 		const batch = blocked.get(sale.lot);
 		if (!batch) return [];
 		return [
