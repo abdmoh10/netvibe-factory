@@ -124,3 +124,9 @@ The synthetic Worker drill changes a sample location between two backups and rem
 Use a completed local download. The service recovery command checks the opened file type and size before allocating memory. It rejects incomplete reads and size changes. A missing or truncated single copy leaves no output database. Obtain another verified copy for that same recovery point.
 
 Mill credit balances are reconstructed from purchase, sale and settlement entries. Use a recovery build that understands settlement entries. A branch export contains only synced events from that branch. It cannot recover pending device work.
+
+## Free-plan D1 service archive option
+
+The scheduled snapshot Worker can use ARCHIVE_DB and REPLICA_DB instead of R2. Keep both R2 bindings absent. Bind two separate, empty archive databases with different IDs from each other and from the application DB. Install only archiveSchema from src/snapshots/d1.ts on each archive. Never expose these bindings to the web Worker. Keep the random SNAPSHOT_KEY outside the databases with a separate recovery copy. Each encrypted file is inserted in ordered 512 KiB parts and read back before writing its verification marker. Duplicate paths fail. Branch exports are separate.
+
+Development only. No automatic deletion. Check storage headroom before scheduling and monitor growth. Same-account copies share quota and administrator risk. The existing R2 monitor does not cover D1. Require an independent recovery copy, missed-run detection and a staging restore before activation. SQLite simulations do not verify Cloudflare Worker CPU or database limits.

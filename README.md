@@ -212,3 +212,9 @@ Sales use the business date of the sale, even for earlier batches. Production in
 The selected period includes flour and bran invoices on their sale dates, including sales on credit. Each milling run spreads its wheat cost evenly per kilogram of combined output. Only the portion sold counts toward this period's cost. The difference between cumulative allocations before and after a sale preserves the last cent. Enter operating expenses such as wages and electricity separately using **Add expense**. Use consistent notes to group expenses. Do not enter wheat purchases twice.
 
 Collections and supplier payments change cash and balances without counting as new sales or expenses. This management estimate excludes unrecorded costs and inventory write-offs. Confirm the weight-based split with the mill before using it for accounting.
+
+## Free-plan D1 service archive option
+
+The scheduled snapshot Worker can use ARCHIVE_DB and REPLICA_DB instead of R2. Keep both R2 bindings absent. Bind two separate, empty archive databases with different IDs from each other and from the application DB. Install only archiveSchema from src/snapshots/d1.ts on each archive. Never expose these bindings to the web Worker. Keep the random SNAPSHOT_KEY outside the databases with a separate recovery copy. Each encrypted file is inserted in ordered 512 KiB parts and read back before writing its verification marker. Duplicate paths fail. Branch exports are separate.
+
+Development only. No automatic deletion. Check storage headroom before scheduling and monitor growth. Same-account copies share quota and administrator risk. The existing R2 monitor does not cover D1. Require an independent recovery copy, missed-run detection and a staging restore before activation. SQLite simulations do not verify Cloudflare Worker CPU or database limits.

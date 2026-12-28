@@ -254,3 +254,9 @@ The Linux Electron drill ran the actual desktop entry with a temporary profile, 
 Blocked language preference storage no longer prevents startup or switching languages. Standalone sessions hide installation help. The Linux WebKit mobile drill reopened offline with the local server stopped, required unlock and retained a pending sale across page reopen. A separate persistent WebKit profile failed a basic cache readback. Full WebKit restart and physical iOS checks remain open.
 
 Lint, typecheck, 52 tests, builds, recovery, Chromium, packaged session and Linux Electron drills passed locally. Initial compressed web entry was 94,679 bytes. Next validate Home Screen persistence and hardware-specific upgrades separately.
+
+## Free-plan D1 service archive option
+
+The scheduled snapshot Worker can use ARCHIVE_DB and REPLICA_DB instead of R2. Keep both R2 bindings absent. Bind two separate, empty archive databases with different IDs from each other and from the application DB. Install only archiveSchema from src/snapshots/d1.ts on each archive. Never expose these bindings to the web Worker. Keep the random SNAPSHOT_KEY outside the databases with a separate recovery copy. Each encrypted file is inserted in ordered 512 KiB parts and read back before writing its verification marker. Duplicate paths fail. Branch exports are separate.
+
+Development only. No automatic deletion. Check storage headroom before scheduling and monitor growth. Same-account copies share quota and administrator risk. The existing R2 monitor does not cover D1. Require an independent recovery copy, missed-run detection and a staging restore before activation. SQLite simulations do not verify Cloudflare Worker CPU or database limits.

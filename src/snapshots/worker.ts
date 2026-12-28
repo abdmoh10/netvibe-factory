@@ -1,3 +1,4 @@
+import { d1Archive } from "./d1";
 import {
 	loadKey,
 	openSnapshot,
@@ -110,13 +111,22 @@ const destination = (bucket: R2Bucket): Destination => ({
 type Env = {
 	REPLICA?: R2Bucket;
 	DB: D1Database;
-	ARCHIVE: R2Bucket;
+	ARCHIVE?: R2Bucket;
+	ARCHIVE_DB?: D1Database;
+	REPLICA_DB?: D1Database;
 	FACTORY_SOURCE: string;
 	SNAPSHOT_KEY: string;
 };
 export default {
 	async scheduled(_event: ScheduledController, env: Env) {
 		try {
+			const primary = env.ARCHIVE_DB;
+			const secondary = env.REPLICA_DB;
+			if (primary || secondary) {
+				if (!primary || !secondary || env.ARCHIVE || env.REPLICA ||
+					primary === secondary || primary === env.DB || secondary === env.DB)
+					throw Error("Invalid archive isolation");
+			} else if (!env.ARCHIVE) throw Error("Missing archive");
 			const marker = await runSnapshot(
 				async () => {
 					const results = await env.DB.batch<Row>(
@@ -125,10 +135,10 @@ export default {
 					if (results.some((r) => !r.success)) throw Error("Read failed");
 					return results.map((r) => r.results);
 				},
-				destination(env.ARCHIVE),
+				primary ? d1Archive(primary) : destination(env.ARCHIVE!),
 				env.FACTORY_SOURCE,
 				env.SNAPSHOT_KEY,
-				env.REPLICA ? destination(env.REPLICA) : undefined,
+				secondary ? d1Archive(secondary) : env.REPLICA ? destination(env.REPLICA) : undefined,
 			);
 			console.info("Factory snapshot verified", marker.verified, marker.bytes);
 		} catch {
