@@ -1256,73 +1256,78 @@ export function Workspace({
 							))}
 						</aside>
 					)}
-					<h2>{t("Stock", "ክምችት")}</h2>
-					{site.industry === "mill" && lots.length > 0 && (
-						<details>
-							<summary>{t("Stock by product", "ክምችት በምርት ዓይነት")}</summary>
-							{millStock(lots, view.today).map((row) => (
-								<article key={row.item}>
-									<strong>
-										{w(row.item)} · {t("Available", "ዝግጁ")}{" "}
-										{row.available / 1000} {w("kg")} · {row.available / 100000}{" "}
-										{t("quintals", "ኩንታል")}
-									</strong>
-									{row.held > 0 && (
-										<div>
-											{w("hold")} · {row.held / 1000} {w("kg")}
-										</div>
-									)}
-									{row.blocked > 0 && (
-										<div>
-											{w("rejected")} · {row.blocked / 1000} {w("kg")}
-										</div>
-									)}
-									{row.expired > 0 && (
-										<div>
-											{t("Expired", "ጊዜው ያለፈ")} · {row.expired / 1000} {w("kg")}
-										</div>
-									)}
-								</article>
-							))}
-						</details>
-					)}
-					{!lots.length && <p>{t("No deliveries yet.", "ገና ዕቃ አልገባም።")}</p>}
-					{lots
-						.slice()
-						.reverse()
-						.map((l) => (
-							<article key={l.lot}>
-								<div className="row">
-									<strong>
-										{w(l.item)} · {l.lot}
-									</strong>
-									{l.qty / 1000}{" "}
-									{l.unit === "pcs" && l.qty === 1000
-										? t("piece", "ፍሬ")
-										: w(l.unit)}
-								</div>
-								<b>{w(l.expiry <= view.today ? "expired" : l.status)}</b> ·{" "}
-								{date(l.expiry)}
-								<br />
-								{site.industry === "mill" &&
-									l.qty > 0 &&
-									l.status === "released" &&
-									l.expiry > view.today &&
-									view.packOptions
-										?.filter((p) => p.product === l.item)
-										.map((p) => (
-											<div key={p.packName}>
-												{p.packName} · {Math.floor(l.qty / p.size)}{" "}
-												{t("full bags", "ሙሉ ከረጢት")} + {(l.qty % p.size) / 1000}{" "}
+					<details open={Boolean(device)}>
+						<summary>
+							{t("Stock", "ክምችት")} · {lots.length} {t("batches", "ባቾች")}
+						</summary>
+						{site.industry === "mill" && lots.length > 0 && (
+							<details>
+								<summary>{t("Stock by product", "ክምችት በምርት ዓይነት")}</summary>
+								{millStock(lots, view.today).map((row) => (
+									<article key={row.item}>
+										<strong>
+											{w(row.item)} · {t("Available", "ዝግጁ")}{" "}
+											{row.available / 1000} {w("kg")} ·{" "}
+											{row.available / 100000} {t("quintals", "ኩንታል")}
+										</strong>
+										{row.held > 0 && (
+											<div>
+												{w("hold")} · {row.held / 1000} {w("kg")}
+											</div>
+										)}
+										{row.blocked > 0 && (
+											<div>
+												{w("rejected")} · {row.blocked / 1000} {w("kg")}
+											</div>
+										)}
+										{row.expired > 0 && (
+											<div>
+												{t("Expired", "ጊዜው ያለፈ")} · {row.expired / 1000}{" "}
 												{w("kg")}
 											</div>
-										))}
-								{l.source
-									? `${w("source")} ${[l.source, ...(l.additional ?? [])].join(", ")}`
-									: l.supplier}{" "}
-								{l.check}
-							</article>
-						))}
+										)}
+									</article>
+								))}
+							</details>
+						)}
+						{!lots.length && <p>{t("No deliveries yet.", "ገና ዕቃ አልገባም።")}</p>}
+						{lots
+							.slice()
+							.reverse()
+							.map((l) => (
+								<article key={l.lot}>
+									<div className="row">
+										<strong>
+											{w(l.item)} · {l.lot}
+										</strong>
+										{l.qty / 1000}{" "}
+										{l.unit === "pcs" && l.qty === 1000
+											? t("piece", "ፍሬ")
+											: w(l.unit)}
+									</div>
+									<b>{w(l.expiry <= view.today ? "expired" : l.status)}</b> ·{" "}
+									{date(l.expiry)}
+									<br />
+									{site.industry === "mill" &&
+										l.qty > 0 &&
+										l.status === "released" &&
+										l.expiry > view.today &&
+										view.packOptions
+											?.filter((p) => p.product === l.item)
+											.map((p) => (
+												<div key={p.packName}>
+													{p.packName} · {Math.floor(l.qty / p.size)}{" "}
+													{t("full bags", "ሙሉ ከረጢት")} +{" "}
+													{(l.qty % p.size) / 1000} {w("kg")}
+												</div>
+											))}
+									{l.source
+										? `${w("source")} ${[l.source, ...(l.additional ?? [])].join(", ")}`
+										: l.supplier}{" "}
+									{l.check}
+								</article>
+							))}
+					</details>
 					{view.events && site.role === "owner" && (
 						<details>
 							<summary>{t("Batch material costs", "የምርት ግብዓት ወጪ")}</summary>

@@ -175,6 +175,15 @@ test("storekeeper retries a delivery, owner makes bread and sells packs", async 
 	window.confirm = () => true;
 	await click("Home");
 	await pause();
+	const stock = Array.from(document.querySelectorAll("summary")).find((s) =>
+		s.textContent?.startsWith("Stock · "),
+	)?.parentElement;
+	assert(stock instanceof window.HTMLDetailsElement);
+	assert.equal(stock.open, false);
+	stock.querySelector("summary")?.click();
+	assert(stock.open && stock.querySelector("article"));
+	stock.querySelector("summary")?.click();
+	assert.equal(stock.open, false);
 	const history = Array.from(document.querySelectorAll("summary")).find(
 		(s) => s.textContent === "Activity and traceability",
 	)?.parentElement;

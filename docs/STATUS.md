@@ -1,5 +1,7 @@
 # Development status · 28 December 2026
 
+Tap Stock to show or hide batches. It starts collapsed online and expanded on an unlocked offline device. The count includes all listed batches.
+
 Activity groups by Addis Ababa business date, including offline records synced later. Only one day renders its entries at a time. Synthetic tests cover midnight and late sync. Physical phone verification pending.
 
 Daily cash uses dark text on its white panel, with the selected date visible when collapsed. The blue total covers all time. Verify both states on a physical phone. No calculation changes.
