@@ -144,6 +144,21 @@ export const words: Record<string, [string, string]> = {
 		"በመጠበቅ ላይ ያለውን ሥራ ማንበብ አልተቻለም። የአሳሹን መረጃ ሳያጠፉ ባለቤቱን ያነጋግሩ።",
 	],
 	denied: ["Access denied", "መዳረሻ የለዎትም"],
-	signin: ["Check sign-in and email verification.", "መግቢያዎን እና ኢሜይልዎን ያረጋግጡ።"],
+	staffName: [
+		"Choose a different username with 3–32 letters or numbers.",
+		"ከ3 እስከ 32 የላቲን ፊደላት ወይም ቁጥሮች ያሉት ሌላ ስም ይምረጡ።",
+	],
+	staffPassword: [
+		"Use at least 12 characters for the password.",
+		"የይለፍ ቃሉ ቢያንስ 12 ቁምፊዎች ይኑሩት።",
+	],
+	staffFailed: [
+		"Could not create the login. Check the connection and try a new username.",
+		"መለያው አልተፈጠረም። ግንኙነቱን ያረጋግጡና ሌላ ስም ይሞክሩ።",
+	],
+	signin: [
+		"Check username and password. Owners must verify their email.",
+		"ስምና የይለፍ ቃል ያረጋግጡ። ባለቤቶች ኢሜይላቸውን ያረጋግጡ።",
+	],
 	retry: ["Check connection and retry.", "ግንኙነትዎን ያረጋግጡና ይድገሙ።"],
 };

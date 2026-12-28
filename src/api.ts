@@ -27,7 +27,7 @@ export function api(
 	db: Store,
 	authenticate: (
 		auth: string,
-	) => Promise<string | { uid: string; email: string }>,
+	) => Promise<string | { uid: string; email: string; staff?: boolean }>,
 ) {
 	const app = new Hono();
 	app.use(
@@ -60,33 +60,63 @@ export function api(
 			typeof identity === "string" ? "" : identity.email.toLowerCase();
 		if (!uid) return c.json({ error: "signin" }, 401);
 		const { tenant, branch } = c.req.param();
+		let linked: Record<string, unknown>[] | undefined;
+		if (typeof identity !== "string" && identity.staff) {
+			if (tenant === "setup" || tenant === "billing")
+				return c.json({ error: "denied" }, 403);
+			linked = await db.query(
+				"SELECT tenant,branch,role FROM invitations WHERE accepted=? AND email=?",
+				uid,
+				email,
+			);
+			if (!linked.length) {
+				if (!tenant && c.req.method === "GET") return c.json([]);
+				return c.json({ error: "denied" }, 403);
+			}
+		}
 		if ((tenant === "setup" || tenant === "billing") && !branch) {
 			if (!["GET", "POST"].includes(c.req.method))
 				return c.json({ error: "denied" }, 405);
+			const body =
+				c.req.method === "GET"
+					? undefined
+					: await c.req.json().catch(() => null);
+			if (tenant === "setup" && body?.action === "createStaff") {
+				const proof =
+					typeof body.proof === "string"
+						? await authenticate("Bearer " + body.proof).catch(() => "")
+						: "";
+				if (typeof proof === "string" || !proof.staff || proof.uid === uid)
+					return c.json({ error: "setupError" }, 403);
+				const result = await setup(db, uid, email, body, proof);
+				return result ? c.json(result) : c.json({ error: "setupError" }, 403);
+			}
 			const result =
 				tenant === "billing"
 					? await billing(
 							db,
 							uid,
-							c.req.method === "GET"
-								? undefined
-								: await c.req.json().catch(() => null),
+							body,
 							c.req.method === "GET" ? c.req.query("review") : undefined,
 						)
-					: await setup(
-							db,
-							uid,
-							email,
-							c.req.method === "GET"
-								? undefined
-								: await c.req.json().catch(() => null),
-						);
+					: await setup(db, uid, email, body);
 			return result ? c.json(result) : c.json({ error: "setupError" }, 403);
 		}
-		const scopes = (await db.query(
+		let scopes = (await db.query(
 			`SELECT m.*,company,location FROM (${membership}) m LEFT JOIN workplaces USING(tenant,branch)`,
 			uid,
 		)) as Scope[];
+		if (linked)
+			scopes = scopes.filter(
+				(s) =>
+					s.role !== "owner" &&
+					linked.some(
+						(i) =>
+							i.tenant === s.tenant &&
+							i.branch === s.branch &&
+							i.role === s.role,
+					),
+			);
 		if (!tenant && c.req.method === "GET") return c.json(scopes);
 		const s = scopes.find((a) => a.tenant === tenant && a.branch === branch);
 		if (!s || !tenant || !branch) return c.json({ error: "denied" }, 403);

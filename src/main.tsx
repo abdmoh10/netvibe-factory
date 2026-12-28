@@ -223,6 +223,10 @@ function App() {
 									import("./Workspace"),
 								]);
 								await (await import("./device")).checkEnrollment(u.uid, scopes);
+								if (u.staff && !scopes.length) {
+									await u.logout();
+									throw Error("denied");
+								}
 								setWorkspace(() => workspace.Workspace);
 
 								load(scopes);
@@ -259,11 +263,16 @@ function App() {
 						) : (
 							<>
 								<label>
-									{t("Email", "ኢሜይል")}
+									{t(
+										"Staff username or owner email",
+										"የሠራተኛ መጠቀሚያ ስም ወይም የባለቤት ኢሜይል",
+									)}
 									<input
-										autoComplete="email"
+										autoComplete="username"
+										autoCapitalize="none"
+										spellCheck={false}
 										name="email"
-										type="email"
+										type="text"
 										required
 									/>
 								</label>
@@ -287,7 +296,7 @@ function App() {
 								disabled={loading || offline}
 								value="register"
 							>
-								{t("Create account", "መለያ ይፍጠሩ")}
+								{t("Create owner account", "የባለቤት መለያ ይፍጠሩ")}
 							</button>
 						)}
 						<button
@@ -364,34 +373,38 @@ function App() {
 							{t("Sign out", "ይውጡ")}
 						</button>
 					</div>
-					<BillingPanel
-						key={sites[index]?.tenant}
-						user={user}
-						site={sites[index]}
-						t={t}
-						w={w}
-					/>
-					<SetupPanel
-						key={`${sites[index]?.tenant}:${sites[index]?.branch}`}
-						user={user}
-						site={sites[index]}
-						t={t}
-						w={w}
-						refresh={(next, target) => {
-							const active = target?.tenant ? target : sites[index];
-							load(next);
-							pick(
-								Math.max(
-									0,
-									next.findIndex(
-										(s) =>
-											s.tenant === active?.tenant &&
-											s.branch === active?.branch,
-									),
-								),
-							);
-						}}
-					/>
+					{!user.staff && (
+						<>
+							<BillingPanel
+								key={sites[index]?.tenant}
+								user={user}
+								site={sites[index]}
+								t={t}
+								w={w}
+							/>
+							<SetupPanel
+								key={`${sites[index]?.tenant}:${sites[index]?.branch}`}
+								user={user}
+								site={sites[index]}
+								t={t}
+								w={w}
+								refresh={(next, target) => {
+									const active = target?.tenant ? target : sites[index];
+									load(next);
+									pick(
+										Math.max(
+											0,
+											next.findIndex(
+												(s) =>
+													s.tenant === active?.tenant &&
+													s.branch === active?.branch,
+											),
+										),
+									);
+								}}
+							/>
+						</>
+					)}
 					{sites[index] && Workspace && (
 						<Workspace
 							key={JSON.stringify(sites[index])}
