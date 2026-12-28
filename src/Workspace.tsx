@@ -598,7 +598,7 @@ export function Workspace({
 						)}
 					{view.totals && (
 						<section>
-							{t("Cash in less cash out", "ገቢ ሲቀነስ ወጪ")}
+							{t("Net cash · All time", "የተጣራ ገንዘብ · ለሁሉም ጊዜ")}
 							<h2>{money(view.totals.net)}</h2>
 							{site.industry === "mill"
 								? t("Cash received", "የገባ ገንዘብ")
@@ -607,7 +607,9 @@ export function Workspace({
 							{money(view.totals.costs)}
 							{daily && (
 								<details>
-									<summary>{t("Daily cash", "ዕለታዊ ገንዘብ")}</summary>
+									<summary>
+										{t("Daily cash", "ዕለታዊ ገንዘብ")} · {date(reportDate || view.today)}
+									</summary>
 									<label>
 										{t("Date (Gregorian)", "ቀን (እ.ኤ.አ.)")}
 										<input
@@ -618,7 +620,6 @@ export function Workspace({
 											onChange={(e) => setReportDate(e.target.value)}
 										/>
 									</label>
-									<strong>{date(reportDate || view.today)}</strong>
 									<p>
 										{site.industry === "mill"
 											? t("Cash received", "የገባ ገንዘብ")
@@ -630,7 +631,7 @@ export function Workspace({
 										{money(daily.costs)}
 									</p>
 									<b>
-										{t("Net cash", "የተጣራ ገንዘብ")} · {money(daily.net)}
+										{t("Daily net cash", "የዕለቱ የተጣራ ገንዘብ")} · {money(daily.net)}
 									</b>
 									<p>
 										{t(

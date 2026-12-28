@@ -1,5 +1,7 @@
 # Development status · 28 December 2026
 
+Daily cash uses dark text on its white panel, with the selected date visible when collapsed. The blue total covers all time. Verify both states on a physical phone. No calculation changes.
+
 Mill checkout opens the matching internal receipt after save. Staff and owners can take positive partial payments. Zero-payment credit and later collections remain owner-only. Verify physical printing separately.
 
 Record forms now have a fixed Home and Back bar, unsaved-change confirmation, Save & Return and Save & Add Another. A failed local save retains the draft. A pending online submission returns to the sync list. Test navigation and safe-area spacing on physical phones separately.
