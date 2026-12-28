@@ -131,10 +131,30 @@ The scheduled snapshot Worker can use ARCHIVE_DB and REPLICA_DB instead of R2. K
 
 Development only. No automatic deletion. Check storage headroom before scheduling and monitor growth. Same-account copies share quota and administrator risk. The existing R2 monitor does not cover D1. Require an independent recovery copy, missed-run detection and a staging restore before activation. SQLite simulations do not verify Cloudflare Worker CPU or database limits.
 
-D1 monitor · Use the separate scheduled dist-worker/d1Monitor.js with both archive bindings, matching source and key, and no application database. The monitor authenticates the newest dated pair and fails on missing data, mismatched paths or age over 36 hours. Paths within a UTC day sort by random ID, so schedule one snapshot per day. A failed Worker invocation needs a separate alert channel. No live monitoring or paging has been configured. The local Miniflare drill uses synthetic data and removes only its temporary primary copy to exercise replica recovery.
+D1 monitor · Use the separate scheduled dist-worker/d1Monitor.js with both archive bindings, matching source and key, and no application database. The monitor authenticates the newest dated pair and fails on missing data, mismatched paths or age over 36 hours. Within the most recent day, compare marker creation time, then path for ties. Require identical encrypted bytes across both stores. A failed Worker invocation needs a separate alert channel. Cloudflare showed scheduled Workers for 00:15 and 01:30 UTC on December 29. Successful live execution and alert delivery remain unverified. The local Miniflare drill uses synthetic data and removes only its temporary primary copy to exercise replica recovery.
 
 ## Factory archive setup · 28 December 2026
 
 The two production archive databases now exist with empty factory_archive tables. The scheduled configurations are prepared only. The snapshot job runs at 00:15 UTC and the independent check at 01:30 UTC after deployment. Neither exposes a public URL. Only the writer binds the application database. Both use the Workers-scoped FACTORY_PRODUCTION_SNAPSHOT_KEY from Secrets Store. The operator must preserve the same 64 hexadecimal characters outside Cloudflare before saving the secret. Never rotate it without retaining older recovery keys.
 
 Before release, verify the scheduled execution, recover an authenticated copy in isolation, check storage and free-plan limits, and establish independent retention and missed-run alerts. These databases share an account. No live recovery or notification delivery is implied.
+
+### Retaining a D1 recovery point outside Cloudflare
+
+The D1 monitor compares both encrypted files and selects the newest marker by creation time within a day. The local retention tool authenticates one D1 JSON export before writing a new encrypted file. It does not schedule off-account transfers or send alerts. See docs/RECOVERY.md for the procedure. Synthetic evidence is separate from a live recovery.
+
+Choose a verified service snapshot from the dedicated archive or replica. Record its exact UTC creation time and path from trusted run evidence. Export a single read-only D1 query in Wrangler JSON format to a private local file outside the repository. Substitute the exact .nvfs path, without the .verified suffix. Never query the application database for this operation.
+
+```sql
+SELECT path,part,parts,hex(data) AS payload
+FROM factory_archive WHERE path='<exact snapshot path>' ORDER BY part;
+```
+
+Use a protected key file containing only the 64 hexadecimal characters. Keep the key separate from the retained file. Use new output paths in private directories.
+
+```sh
+node --import tsx checks/retainD1.ts "$SOURCE" "$UTC" "$EXPORT_JSON" "$NEW_ARCHIVE" < "$KEY_FILE"
+npm run recover:server -- "$SOURCE" "$NEW_ARCHIVE" "$NEW_ISOLATED_DB" --at "$UTC" < "$KEY_FILE"
+```
+
+The first command accepts one complete ordered result, verifies source and timestamp against authenticated contents, and refuses overwrite. Keep the encrypted file in independently administered storage. The second command creates a plaintext local database for an isolated drill. Never use a live destination. Review site and journal counts and record drill evidence without private rows. A branch export cannot substitute for this archive.

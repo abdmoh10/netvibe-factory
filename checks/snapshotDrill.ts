@@ -4,7 +4,7 @@ import { verifyPair } from "../src/snapshots/d1Monitor";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
+import { readFileSync, existsSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -58,7 +58,13 @@ try {
 		await assert.rejects(verifyPair(bindings, Date.now()));
 		await (await pilot.getWorker()).scheduled();
 		await verifyPair(bindings, Date.now());
-		await verifyPair({ ...bindings, SNAPSHOT_KEY: { get: async () => key } }, Date.now());
+		// A lexically later ID from an earlier run must not replace the latest pair.
+        const earlier = new Date(0).toISOString();
+        const oldPath = source+"/"+new Date().toISOString().slice(0,10)+"/zzzz.nvfs";
+        await d1Archive(primary).write(oldPath+".verified",new TextEncoder().encode(JSON.stringify({
+            created:earlier.slice(0,10)+"T00:00:00.000Z",path:oldPath,
+        })));
+        await verifyPair({ ...bindings, SNAPSHOT_KEY: { get: async () => key } }, Date.now());
 		await assert.rejects(verifyPair({
 			...bindings,
 			SNAPSHOT_KEY: { get: async () => "invalid" },
@@ -69,7 +75,23 @@ try {
 		const name = await secondary.prepare("SELECT path FROM factory_archive WHERE path LIKE '%.nvfs'").first<string>("path");
 		assert(name);
 		const bytes = await d1Archive(secondary).read(name);
-		const result = await recoverServer(bytes, key, source, join(dir, "d1-recovery.sqlite"));
+		const metadata = JSON.parse(new TextDecoder().decode(await d1Archive(secondary).read(name+".verified")));
+        const exportRows = await secondary.prepare(
+            "SELECT path,part,parts,hex(data) AS payload FROM factory_archive WHERE path=? ORDER BY part"
+        ).bind(name).all();
+        const exported = join(dir,"replica.json");
+        const retained = join(dir,"independent.nvfs");
+        const retain = (timestamp:string) => spawnSync(process.execPath,
+            ["--import","tsx","checks/retainD1.ts",source,timestamp,exported,retained],
+            {input:key,encoding:"utf8"});
+        writeFileSync(exported,JSON.stringify([{success:true,results:exportRows.results}]));
+        assert.notEqual(retain(new Date(Date.parse(metadata.created)+1).toISOString()).status,0);
+        assert(!existsSync(retained));
+        const saved = retain(metadata.created);
+        assert.equal(saved.status,0,saved.stderr);
+        assert.notEqual(retain(metadata.created).status,0);
+        assert.deepEqual(new Uint8Array(readFileSync(retained)),bytes);
+        const result = await recoverServer(new Uint8Array(readFileSync(retained)), key, source, join(dir, "d1-recovery.sqlite"),metadata.created);
 		assert.equal(result.sites, 1);
 		console.log("D1-only scheduled archive, stale-copy detection and replica recovery passed");
 	} finally {
