@@ -425,3 +425,11 @@ form button.another[type=submit] {
  border:1px solid #a7c6ec;
 }
 @media print {.workspace-bar {display:none}}
+
+.sale-slip {max-width:28rem;margin:1rem auto;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;line-height:1.6}
+.sale-slip header {display:block;text-align:center;border-bottom:2px solid currentColor;padding-bottom:.5rem;margin-bottom:.6rem}
+.sale-slip header b {font-size:1.25rem}
+.sale-slip h3 {margin:.45rem 0}
+.sale-slip hr {border:0;border-top:1px dashed currentColor}
+@media screen {.sale-slip {border-top:5px solid #075ccd}.sale-slip header{color:#102547}.sale-slip strong{color:#104f92}}
+@media print {.sale-slip {width:100%;margin:0;padding:0;box-sizing:border-box;font-size:10pt;break-inside:avoid}}

@@ -33,7 +33,9 @@ export function allowed(s: Scope, action: string) {
 		action === "skipExpense"
 	)
 		return s.industry === "mill" && s.role === "owner";
-	if (action === "review" || action === "resolve") return s.role === "owner";
+	if(action==="destination"||action==="shopReturn")return s.industry==="mill"&&s.role==="owner";
+ if(action==="transfer")return s.industry==="mill"&&(s.role==="owner"||s.role==="sales");
+ if (action === "review" || action === "resolve") return s.role === "owner";
 	return (
 		Object.keys(grants).includes(s.role) && grants[s.role].includes(action)
 	);

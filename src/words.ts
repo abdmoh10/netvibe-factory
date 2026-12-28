@@ -1,5 +1,12 @@
 export const words: Record<string, [string, string]> = {
-	stopExpense: ["Stopped recurring expense", "ተደጋጋሚ ወጪ ቆሟል"],
+	destination:["Register shop or wholesaler","ሱቅ ወይም ጅምላ ነጋዴ ይመዝግቡ"],
+ ownShop:["Own shop","የራስ ሱቅ"], wholesaler:["Wholesaler","ጅምላ ነጋዴ"],
+ transfer:["Transfer to shop","ወደ ሱቅ ዝውውር"],shopReturn:["Receive shop return","የሱቅ ተመላሽ ይቀበሉ"],
+ phone:["Phone","ስልክ"],contact:["Contact person","ተጠሪ"],address:["Location","አድራሻ"],tin:["TIN","ቲን"],
+ buyerTin:["Customer TIN","የደንበኛ ቲን"],sellerTin:["Factory TIN","የፋብሪካ ቲን"],vatBps:["Included VAT (%)","የተካተተ ተ.እ.ታ (%)"],
+ receiver:["Received by","ተቀባይ"],vehicle:["Plate number","የሰሌዳ ቁጥር"],destinationId:["Destination ID","የመድረሻ መለያ"],dispatchId:["Transfer ID","የዝውውር መለያ"],
+ limitCents:["Credit limit (ETB)","የብድር ገደብ (ብር)"],creditLimit:["Credit limit exceeded. Increase payment.","የብድር ገደብ አልፏል። ክፍያውን ይጨምሩ።"],
+ stopExpense: ["Stopped recurring expense", "ተደጋጋሚ ወጪ ቆሟል"],
 	skipExpense: ["Skipped expense", "የተዘለለ ወጪ"],
 	frequency: ["Repeat", "ድግግሞሽ"],
 	daily: ["Daily", "በየቀኑ"],

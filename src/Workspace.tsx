@@ -1,4 +1,6 @@
 import { FixedExpenses } from "./FixedExpenses";
+import { DestinationHistory } from "./DestinationHistory";
+import { directory, returnable, type Destination, apply, type State as DispatchState } from "./domain";
 import { ActivityDays } from "./ActivityDays";
 import { MillReceipts } from "./MillReceipts";
 import { MillBalances } from "./MillBalances";
@@ -34,7 +36,8 @@ import { words } from "./words";
 import "./style.css";
 
 type View = Scope & {
-	ownSales?: State["events"];
+	destinations?:Array<Pick<Destination,"kind"|"name">&{id:string}>;
+ ownSales?: State["events"];
 	lots: State["lots"];
 	confirmedSales?: string[];
 	today: string;
@@ -161,7 +164,12 @@ export function Workspace({
 	const dirty = useRef(false);
 	const [entry, newEntry] = useState(0);
 	const [receipt, setReceipt] = useState("");
-	const [mode, setMode] = useState("full");
+	const [partyId,setParty]=useState("");
+ const parties=useMemo(()=>view?.events?directory(view.events):view?.destinations??[],[view]);
+ const party=parties.find(d=>d.id===partyId);
+ const internal=action==="sell"&&party?.kind==="ownShop";
+ const [kind,setKind]=useState("ownShop");
+ const [mode, setMode] = useState("full");
 	const [total, setTotal] = useState(0);
 	const [paid, setPaid] = useState(0);
 	const destination = useRef("");
@@ -187,7 +195,7 @@ export function Workspace({
 		element?.scrollIntoView?.({ block: "start" });
 	});
 	function navigate(next: string, target: string, id = "") {
-		setReceipt(id);
+		setReceipt(id);setParty("");setKind("ownShop");
 		setMode("full");
 		setTotal(0);
 		setPaid(0);
@@ -237,7 +245,11 @@ export function Workspace({
 							obj.attachment = await readAttachment(v);
 						continue;
 					}
-					if (k === "frequency" && !v) continue;
+					if(["contact","phone","address","tin","receiver","vehicle","buyerTin","sellerTin","vatBps","limitCents"].includes(k)||(internal&&k==="note")){
+ if(String(v).trim())obj[k]=["vatBps","limitCents"].includes(k)?Math.round(Number(v)*100):String(v);
+ continue;
+ }
+ if (k === "frequency" && !v) continue;
 					if (k === "paidCents") {
 						if (v !== "") obj.paidCents = Math.round(Number(v) * 100);
 						continue;
@@ -280,8 +292,16 @@ export function Workspace({
 					}
 				}
 				if (extras.length) obj.extras = extras;
-				const result = schema.safeParse(scheduled ?? obj);
+				if(action==="sell"&&party){
+ obj.destinationId=party.id;obj.customer=party.name;
+ if(internal)obj.action="transfer";
+ }
+ const result = schema.safeParse(scheduled ?? obj);
 				if (!result.success) return say("fields");
+ if(view?.events&&!device&&(result.data.action==="destination"||result.data.action==="shopReturn"||party)){
+ const snapshot:DispatchState={events:[...view.events],lots:view.lots.map(l=>({...l}))};
+ apply(site,snapshot,{id:"preview",time:new Date().toISOString(),actor:"preview",command:result.data});
+ }
 				if (
 					(result.data.action === "sell" || result.data.action === "receive") &&
 					result.data.paidCents !== undefined &&
@@ -613,7 +633,8 @@ export function Workspace({
 								post={(command) => save(new FormData(), false, command)}
 							/>
 						)}
-					{view.totals && (
+					{view.events&&site.industry==="mill"&&site.role==="owner"&&<DestinationHistory events={view.events} date={date} t={t} money={money} w={w}/>}
+ {view.totals && (
 						<section>
 							{t("Net cash · All time", "የተጣራ ገንዘብ · ለሁሉም ጊዜ")}
 							<h2>{money(view.totals.net)}</h2>
@@ -671,7 +692,11 @@ export function Workspace({
 					)}
 					{(!pending.length || queueSales) && !action && (
 						<nav ref={actionsRef} tabIndex={-1} className="entry-target">
-							{grants[site.role]
+							{site.industry==="mill"&&site.role==="owner"&&!device&&!pending.length&&<>
+ <button type="button" disabled={busy} onClick={()=>navigate("destination","form")}>{w("destination")}</button>
+ {view.events?.some(e=>e.command.action==="transfer")&&<button type="button" disabled={busy} onClick={()=>navigate("shopReturn","form")}>{w("shopReturn")}</button>}
+ </>}
+ {grants[site.role]
 								.filter((a) => !device || deviceActions.includes(a))
 								.filter((a) => !queueSales || a === "sell")
 								.filter((a) => a !== "payment" || !site.company)
@@ -687,7 +712,7 @@ export function Workspace({
 										}}
 									>
 										<ActionIcon name={a} />
-										<span>{w(a)}</span>
+										<span>{a==="sell"&&parties.length?t("Dispatch products","ምርት ይላኩ"):w(a)}</span>
 									</button>
 								))}
 						</nav>
@@ -721,7 +746,7 @@ export function Workspace({
 							}}
 						>
 							<div className="row">
-								<h2>{w(action)}</h2>
+								<h2>{internal?w("transfer"):w(action)}</h2>
 								{(message === "saved" || message === "deviceSaved") && (
 									<span role="status">
 										{message === "saved" ? t("Saved", "ተቀምጧል") : w(message)}
@@ -737,7 +762,18 @@ export function Workspace({
 								</p>
 							) : (
 								<>
-									{action === "pack" && (
+									{action==="destination"&&<>
+ <label>{t("Destination type","የመድረሻ ዓይነት")}<select name="kind" value={kind} onChange={e=>setKind(e.target.value)}><option value="ownShop">{w("ownShop")}</option><option value="wholesaler">{w("wholesaler")}</option></select></label>
+ {field("name",t("Business name","የድርጅት ስም"))}
+ <details><summary>{t("Optional details","ተጨማሪ መረጃ")}</summary>
+ {["contact","phone","address","tin"].map(k=><label key={k}>{w(k)}<input name={k} maxLength={80}/></label>)}
+ {kind==="wholesaler"&&<label>{w("limitCents")}<input name="limitCents" type="number" min="0" step="0.01" max="10000000"/></label>}
+ </details></>}
+ {action==="shopReturn"&&<>
+ <label>{w("transfer")}<select required name="dispatchId"><option value="">—</option>{view.events?.slice().reverse().map(e=>e.command.action==="transfer"&&returnable(view.events??[],e.id)>0?<option key={e.id} value={e.id}>{date(e.time)} · {e.command.customer} · {e.command.lot} · {returnable(view.events??[],e.id)/1000} kg · {e.id.slice(0,8)}</option>:null)}</select></label>
+ {field("lot",t("New return batch code","አዲስ የተመላሽ ምርት ኮድ"))}{field("qty",w("qty"),w("kg"))}
+ <p>{t("Held for inspection before resale.","ከሽያጭ በፊት ለምርመራ ይቆያል።")}</p></>}
+ {action === "pack" && (
 										<>
 											<label>
 												{w("product")}
@@ -978,7 +1014,11 @@ export function Workspace({
 									{["release", "reject"].includes(action) && field("record")}
 									{action === "sell" && (
 										<>
-											{field("customer")}
+											{parties.length>0&&<label>{t("Send to","መድረሻ")}<select value={partyId} onChange={e=>{setParty(e.target.value);setMode("full");setPaid(0)}}>
+ <option value="">{t("Direct customer","ቀጥታ ደንበኛ")}</option>
+ {parties.map(d=><option key={d.id} value={d.id}>{w(d.kind)} · {d.name}</option>)}</select></label>}
+ {!party&&field("customer")}
+ {internal&&<><strong>{t("Internal transfer · no payment or debt","የውስጥ ዝውውር · ክፍያና ዕዳ የለም")}</strong><details><summary>{t("Delivery details (optional)","የመላኪያ መረጃ (አማራጭ)")}</summary>{["receiver","vehicle","note"].map(k=><label key={k}>{w(k)}<input name={k} maxLength={80}/></label>)}</details></>}
 											{!!choices.length && (
 												<label>
 													{w("saleUnit")}
@@ -1174,9 +1214,14 @@ export function Workspace({
 											<p>{t("For manual review only", "ለእጅ ማረጋገጫ ብቻ")}</p>
 										</>
 									)}
-									{["payment", "sell", "receive", "expense"].includes(action) &&
+									{!internal&&["payment", "sell", "receive", "expense"].includes(action) &&
 										field("cents")}
-									{site.industry === "mill" && action === "sell" && (
+									{!internal&&site.industry==="mill"&&action==="sell"&&site.role==="owner"&&!device&&<details key={partyId}><summary>{t("TIN and VAT (optional)","ቲን እና ተ.እ.ታ (አማራጭ)")}</summary>
+ <label>{w("sellerTin")}<input name="sellerTin" maxLength={80}/></label>
+ <label>{w("buyerTin")}<input name="buyerTin" maxLength={80} defaultValue={directory(view.events??[]).find(d=>d.id===partyId)?.tin??""}/></label>
+ <label>{w("vatBps")}<input name="vatBps" type="number" min="0.01" max="100" step="0.01"/></label>
+ <small>{t("Enter the total including VAT. Leave the rate blank for no VAT.","ጠቅላላ ዋጋው ተ.እ.ታን ያካትታል። ግብር ከሌለ ባዶ ይተዉ።")}</small></details>}
+ {!internal&&site.industry === "mill" && action === "sell" && (
 										<>
 											<label>
 												{t("Payment", "ክፍያ")}
@@ -1469,7 +1514,7 @@ export function Workspace({
 																k === "kind" ||
 																k === "frequency"
 															? w(String(v))
-															: k === "cents" || k === "paidCents"
+															: k==="vatBps"?Number(v)/100:k==="limitCents"||k === "cents" || k === "paidCents"
 																? money(Number(v))
 																: k === "loaves" || k === "packs"
 																	? v

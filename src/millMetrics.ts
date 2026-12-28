@@ -1,4 +1,4 @@
-import { batches, businessDay, summary, type State } from "./domain";
+import { vatIncluded, batches, businessDay, summary, type State } from "./domain";
 
 // A monthly schedule covers whole Gregorian months, starting with the first payment month.
 // Round cumulative cents at each boundary so adjacent reports add up exactly.
@@ -78,11 +78,18 @@ export function millReport(state: State, from: string, to: string) {
 		purchases = 0,
 		used = 0;
 	const costs = new Map(batches(state.events).map((b) => [b.lot, b.cost]));
-	const sold = new Map<string, { qty: number; cents: number }>();
+	const movement={flour:{sent:0,returned:0},bran:{sent:0,returned:0}};
+ const origin=new Map<string,string>();
+ const sold = new Map<string, { qty: number; cents: number }>();
 	for (const { command: c } of state.events) {
-		if (c.action !== "sell") continue;
-		const prior = sold.get(c.lot) ?? { qty: 0, cents: 0 };
-		sold.set(c.lot, { qty: prior.qty + c.qty, cents: prior.cents + c.cents });
+		if(c.action==="shopReturn"){
+ const parent=state.lots.find(l=>l.lot===c.lot)?.source;
+ if(parent)origin.set(c.lot,origin.get(parent)??parent);
+ }
+ if (c.action !== "sell") continue;
+ const lot=origin.get(c.lot)??c.lot;
+ const prior = sold.get(lot) ?? { qty: 0, cents: 0 };
+		sold.set(lot, { qty: prior.qty + c.qty, cents: prior.cents + c.cents-vatIncluded(c) });
 	}
 	// Both outputs share a cost pool. Round cumulative allocations to avoid losing cents on split sales.
 	type Pool = { cost: number; output: number; sold: number };
@@ -103,6 +110,11 @@ export function millReport(state: State, from: string, to: string) {
 	const runs = [];
 	for (const entry of state.events) {
 		const c = entry.command;
+ if(c.action==="transfer"||c.action==="shopReturn"){
+ const date=businessDay(entry), item=lots.get(c.lot);
+ if(date>=from&&date<=to&&(item==="flour"||item==="bran"))movement[item][c.action==="transfer"?"sent":"returned"]+=c.qty;
+ continue;
+ }
 		if (c.action === "make") {
 			const pool = {
 				cost: costs.get(c.lot)!,
@@ -121,7 +133,7 @@ export function millReport(state: State, from: string, to: string) {
 			continue;
 		const date = businessDay(entry);
 		if (c.action === "sell") {
-			const pool = pools.get(c.lot);
+			const pool = pools.get(origin.get(c.lot)??c.lot);
 			if (!pool) throw Error("stock");
 			const before = allocated(pool);
 			pool.sold += c.qty;
@@ -167,13 +179,13 @@ export function millReport(state: State, from: string, to: string) {
 			const item = lots.get(c.lot);
 			if (item === "flour" || item === "bran") {
 				products[item].sold += c.qty;
-				products[item].revenue += c.cents;
+				products[item].revenue += c.cents-vatIncluded(c);
 			}
 		}
 	}
 	const revenue = products.flour.revenue + products.bran.revenue;
 	return {
-		cash: summary(state, from, to),
+		movement, cash: summary(state, from, to),
 		revenue,
 		wheatCost,
 		operating,
@@ -273,8 +285,9 @@ export function saleCopies({ events, lots }: State) {
 	return events
 		.flatMap((entry) => {
 			const c = entry.command;
-			if (c.action !== "sell") return [];
-			const paid = c.paidCents ?? c.cents;
+			if (c.action !== "sell" && c.action!=="transfer") return [];
+ const total=c.action==="sell"?c.cents:0;
+ const paid=c.action==="sell"?c.paidCents??total:0;
 			return [
 				{
 					id: entry.id,
@@ -285,9 +298,10 @@ export function saleCopies({ events, lots }: State) {
 					qty: c.qty,
 					packs: c.packs,
 					packName: c.packName,
-					total: c.cents,
-					paid,
-					due: c.cents - paid,
+					total,paid,due:total-paid,
+ transfer:c.action==="transfer"?c:undefined,
+ tax:c.action==="sell"?vatIncluded(c):0,
+ sale:c.action==="sell"?{sellerTin:c.sellerTin,buyerTin:c.buyerTin,vatBps:c.vatBps}:undefined,
 				},
 			];
 		})
