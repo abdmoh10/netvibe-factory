@@ -18,13 +18,11 @@ export function SetupPanel({ user, site, t, w, refresh }: Props) {
 	const [busy, wait] = useState(true);
 	const [uncertain, check] = useState(false);
 	const [checked, mark] = useState(false);
-	const [version, reload] = useState(0);
 	useEffect(() => {
 		let active = true;
 		async function read() {
 			try {
 				const team = await request<{ staff: Team[]; inbox: Team[] }>(user, "/api/setup");
-				const scopes = version ? await request<Scope[]>(user, "/api") : undefined;
 				if (!active) return;
 				setInbox(team.inbox);
 				showRegistration(false);
@@ -32,7 +30,6 @@ export function SetupPanel({ user, site, t, w, refresh }: Props) {
 				check(false);
 				mark(true);
 				say("");
-				if (scopes) refresh(scopes);
 			} catch {
 				if (active) say("retry");
 			} finally {
@@ -43,11 +40,23 @@ export function SetupPanel({ user, site, t, w, refresh }: Props) {
 		return () => {
 			active = false;
 		};
-	}, [user, version]);
-	function recheck() {
+	}, [user]);
+	async function recheck() {
 		wait(true);
-		mark(false);
-		reload((n) => n + 1);
+		try {
+			const team = await request<{ staff: Team[]; inbox: Team[] }>(user, "/api/setup");
+			const scopes = await request<Scope[]>(user, "/api");
+			setInbox(team.inbox);
+			setStaff(team.staff);
+			check(false);
+			mark(true);
+			say("");
+			refresh(scopes);
+		} catch {
+			say("retry");
+		} finally {
+			wait(false);
+		}
 	}
 	async function send(action: string, data: object, form?: HTMLFormElement) {
 		if (busy || uncertain) return;
