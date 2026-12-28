@@ -33,6 +33,7 @@ import { words } from "./words";
 import "./style.css";
 
 type View = Scope & {
+	ownSales?: State["events"];
 	lots: State["lots"];
 	confirmedSales?: string[];
 	today: string;
@@ -415,30 +416,41 @@ export function Workspace({
 						/>
 					)}
 					{site.industry === "mill" &&
+						!device &&
+						(site.role === "owner"
+							? view.events
+							: site.role === "sales"
+								? view.ownSales
+								: undefined) && (
+							<MillReceipts
+								events={
+									(site.role === "owner" ? view.events : view.ownSales) ?? []
+								}
+								lots={view.lots}
+								staff={site.role === "sales"}
+								t={t}
+								w={w}
+								date={date}
+								money={money}
+								branch={[site.company, site.location || site.branch]
+									.filter(Boolean)
+									.join(" · ")}
+							/>
+						)}
+					{site.industry === "mill" &&
 						site.role === "owner" &&
 						view.events &&
 						!device && (
-							<>
-								<MillReceipts
-									events={view.events}
-									lots={view.lots}
-									t={t}
-									w={w}
-									date={date}
-									money={money}
-									branch={site.branch}
-								/>
-								<MillBalances
-									events={view.events}
-									site={site}
-									user={user}
-									t={t}
-									money={money}
-									date={date}
-									blocked={busy || !!pending.length || !!action}
-									refresh={async () => show(await q.read())}
-								/>
-							</>
+							<MillBalances
+								events={view.events}
+								site={site}
+								user={user}
+								t={t}
+								money={money}
+								date={date}
+								blocked={busy || !!pending.length || !!action}
+								refresh={async () => show(await q.read())}
+							/>
 						)}
 					{view.totals && (
 						<section>

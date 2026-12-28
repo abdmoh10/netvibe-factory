@@ -1,5 +1,7 @@
 # Development status · 28 December 2026
 
+Mill sales staff can reprint their latest 20 confirmed branch sales online. Synthetic multi-role shift covers wheat intake, quality release, flour and bran production, two sellers and idempotent retries. Still verify live staging, device printing, production isolation, backups and rollback before release.
+
 Mill owners can search confirmed sales and print individual internal copies with original amounts and lot details. Verify native printing and physical printers separately. No schema change.
 
 Mill owners can now search credit invoices by receipt, party, lot or ID and see each remaining balance after payment, including fully paid invoices. Verify with a mill owner on a small phone. No schema change.
