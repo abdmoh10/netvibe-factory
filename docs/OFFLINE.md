@@ -1,5 +1,7 @@
 # Offline delivery plan
 
+Journal sync requires a positive acknowledgement with the original operation ID and explicit review status. Missing or mismatched confirmations retain encrypted entries. Retry with the same account and branch after the connection recovers. Never re-enter the sale. Upgrade the API before distributing clients. Rolling back to an older API pauses new-client sync until matching responses return. Physical device confirmation remains pending.
+
 All three platforms are required. Track each independently until verified on its target device. Keep the existing lightweight bilingual interface, NetVibe branding and role-specific controls.
 
 | Deliverable | Installation and storage | Evidence needed |

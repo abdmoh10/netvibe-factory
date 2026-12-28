@@ -59,11 +59,16 @@ test("mill bag sale keeps its receipt ID across unlock and lost sync response", 
 		globalThis.fetch = original;
 	});
 	let drop = true;
+	let mismatch = true;
 	globalThis.fetch = async (url, init) => {
 		const res = await api.request(String(url), init);
 		if (drop && init?.method === "POST") {
 			drop = false;
 			throw Error("offline");
+		}
+		if (mismatch && init?.method === "POST") {
+			mismatch = false;
+			return Response.json({ ok: true, id: crypto.randomUUID(), review: false });
 		}
 		return res;
 	};
@@ -92,6 +97,8 @@ test("mill bag sale keeps its receipt ID across unlock and lost sync response", 
 	assert.equal(copy.packs, 2);
 	assert.equal(lots.find((l) => l.lot === "F")?.qty, 25000);
 	await assert.rejects(reconcile(user, scope, pass));
+	assert.equal((await localShift(pass)).pendingSales()[0].id, copy.id);
+	await assert.rejects(reconcile(user, scope, pass), /retry/);
 	assert.equal((await localShift(pass)).pendingSales()[0].id, copy.id);
 	await reconcile(user, scope, pass);
 	const fresh = await localShift(pass);

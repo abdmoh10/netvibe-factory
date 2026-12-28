@@ -66,6 +66,7 @@ test("competing devices preserve one conflict through retries, recall, review an
 	);
 	for (let i = 0; i < 2; i++)
 		assert.deepEqual(await (await post("sales", offline, id)).json(), {
+			id,
 			ok: true,
 			review: true,
 		});

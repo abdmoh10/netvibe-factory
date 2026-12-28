@@ -3,6 +3,17 @@ import type { Scope } from "./access";
 import type { Command } from "./domain";
 import { request, type Session } from "./session";
 
+// A successful HTTP status alone cannot confirm a durable journal write.
+export function confirmedReview(value: unknown, expectedId: string): boolean {
+	if (
+		!value || typeof value !== "object" ||
+		!("ok" in value) || value.ok !== true ||
+		!("id" in value) || value.id !== expectedId ||
+		!("review" in value) || typeof value.review !== "boolean"
+	) throw Error("retry");
+	return value.review;
+}
+
 export function commandId() {
 	if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
 	const bytes = crypto.getRandomValues(new Uint8Array(16));
@@ -131,7 +142,8 @@ export function queue<T>(session: Session, s: Scope) {
 					command.action === "archive" && command.attachment
 						? `${path}?upload=report`
 						: path;
-				await request(session, url, { id, command }, s.role);
+				const response = await request(session, url, { id, command }, s.role);
+				if (confirmedReview(response, id)) throw Error("retry");
 			}
 			const snapshot = await request<T>(session, path, undefined, s.role);
 			await db.pending.bulkDelete(entries.map((p) => p.id));
