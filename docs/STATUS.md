@@ -1,10 +1,14 @@
 # Development status · 28 December 2026
 
+### Offline mill dispatch
+
+After online enrollment or Sync and renew, owners and sales staff can select existing own shops and fully paid wholesalers during an encrypted shift. Only destination names, IDs and types are cached from the directory. Pending transfer notes are provisional. Reconnect and sync with the same account and branch, then check for stock conflicts before relying on a note. Registration, returns and linked credit or partial payments require online access. Existing shifts need renewal to pick up destinations. Physical device checks remain open.
+
 ### Flour mill dispatch
 
 Owners register branch destinations online under **Register shop or wholesaler**. Choose a destination during sale entry. Own shops receive a transfer note and factory stock decreases without cash, sales or customer debt. Returned quantities reference the original note and require a new batch and inspection. Sent less returned is not shop inventory. No shop-side sales are tracked.
 
-Independent wholesalers use normal receipts and collections. Optional credit limits apply to linked invoices only. Direct sales remain separate. Optional VAT is included in the entered price and excluded from mill revenue for margin estimates. These are internal records, not certified tax invoices. Registered dispatch requires an online connection. No remote migration or device verification included.
+Independent wholesalers use normal receipts and collections. Optional credit limits apply to linked invoices only. Direct sales remain separate. Optional VAT is included in the entered price and excluded from mill revenue for margin estimates. These are internal records, not certified tax invoices. Registration requires an online connection. No remote migration or device verification included.
 
 Production web release preparation · 28 December 2026
 

@@ -44,6 +44,7 @@ const destination = z.strictObject({
 export type Destination=z.infer<typeof destination>;
 const dispatchFields={destinationId:z.uuid(), receiver:label.optional(),vehicle:label.optional(),note:label.optional()};
 export const operational = z.discriminatedUnion("action", [
+ z.strictObject({action:z.literal("transfer"), recordedAt:z.iso.datetime().optional(), ...dispatchFields,customer:label,...lot,qty,packName:label.optional(),packs:qty.optional()}),
 	z.strictObject({
 		recordedAt: z.iso.datetime().optional(),
 		action: z.literal("receive"),
@@ -93,7 +94,7 @@ export const operational = z.discriminatedUnion("action", [
 export const schema = z.discriminatedUnion("action", [
 	...operational.options,
  destination,
- z.strictObject({action:z.literal("transfer"), ...dispatchFields,customer:label,...lot,qty,packName:label.optional(),packs:qty.optional()}),
+
  z.strictObject({action:z.literal("shopReturn"),dispatchId:z.uuid(),...lot,qty}),
 	z.strictObject({
 		action: z.literal("stopExpense"),

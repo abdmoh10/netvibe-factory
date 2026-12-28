@@ -1221,7 +1221,8 @@ export function Workspace({
  <label>{w("buyerTin")}<input name="buyerTin" maxLength={80} defaultValue={directory(view.events??[]).find(d=>d.id===partyId)?.tin??""}/></label>
  <label>{w("vatBps")}<input name="vatBps" type="number" min="0.01" max="100" step="0.01"/></label>
  <small>{t("Enter the total including VAT. Leave the rate blank for no VAT.","ጠቅላላ ዋጋው ተ.እ.ታን ያካትታል። ግብር ከሌለ ባዶ ይተዉ።")}</small></details>}
- {!internal&&site.industry === "mill" && action === "sell" && (
+ {device&&party?.kind==="wholesaler"&&action==="sell"&&<p>{t("Full payment","ሙሉ ክፍያ")} · {w("onlineCredit")}</p>}
+ {!internal&&!(device&&party)&&site.industry === "mill" && action === "sell" && (
 										<>
 											<label>
 												{t("Payment", "ክፍያ")}

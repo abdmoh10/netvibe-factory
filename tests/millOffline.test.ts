@@ -9,7 +9,12 @@ import type { State } from "../src/domain";
 test("mill bag sale keeps its receipt ID across unlock and lost sync response", async (t) => {
 	const api = local();
 	const path = "/api/demo/mill";
-	const expiry = "2099-02-01";
+	const destinationId=crypto.randomUUID();
+ const wholesaleId=crypto.randomUUID();
+ for(const [id,kind,name] of [[destinationId,"ownShop","Outlet"],[wholesaleId,"wholesaler","Wholesale"]]){
+ assert.equal((await api.request(path,{method:"POST",headers:{Authorization:"owner"},body:JSON.stringify({id,command:{action:"destination",kind,name,tin:"private"}})})).status,200);
+ }
+ const expiry = "2099-02-01";
 	for (const command of [
 		{
 			action: "receive",
@@ -84,7 +89,9 @@ test("mill bag sale keeps its receipt ID across unlock and lost sync response", 
 		cents: 12500,
 		paidCents: 5000,
 	} as const;
-	const saved = await first.add(command);
+	assert.deepEqual((await first.read()).destinations,[{id:destinationId,kind:"ownShop",name:"Outlet"},{id:wholesaleId,kind:"wholesaler",name:"Wholesale"}]);
+ await assert.rejects(first.add({...command,destinationId:wholesaleId,customer:"Wholesale"}),/onlineCredit/);
+ const saved = await first.add(command);
 	await assert.rejects(first.add(command));
 	const second = await localShift(pass);
 	const events = second.pendingSales();
@@ -96,6 +103,14 @@ test("mill bag sale keeps its receipt ID across unlock and lost sync response", 
 	assert.equal(copy.due, 7500);
 	assert.equal(copy.packs, 2);
 	assert.equal(lots.find((l) => l.lot === "F")?.qty, 25000);
+ const transfer={action:"transfer",destinationId,lot:"F",qty:15000,customer:"Outlet"} as const;
+ await assert.rejects(second.add({...transfer,customer:"Wrong"}));
+ const note=await second.add(transfer);
+ await second.add({action:"sell",destinationId:wholesaleId,customer:"Wholesale",lot:"F",qty:10000,cents:1500});
+ const reopened=await localShift(pass);
+ assert.equal(reopened.pendingSales()[1].id,note);
+ assert.equal((await reopened.read()).lots.find(l=>l.lot==="F")?.qty,0);
+ await assert.rejects(reopened.add(transfer));
 	await assert.rejects(reconcile(user, scope, pass));
 	assert.equal((await localShift(pass)).pendingSales()[0].id, copy.id);
 	await assert.rejects(reconcile(user, scope, pass), /retry/);
@@ -107,6 +122,12 @@ test("mill bag sale keeps its receipt ID across unlock and lost sync response", 
 	const server = (await (
 		await api.request(path, { headers: { Authorization: "owner" } })
 	).json()) as State;
-	assert.deepEqual(saleCopies(server), [copy]);
-	assert.equal(server.lots.find((l) => l.lot === "F")?.qty, 25000);
+	const receipts=saleCopies(server);
+ assert.equal(receipts.length,3);
+ assert.deepEqual(receipts[2],copy);
+ assert.equal(receipts[1].id,note);
+ assert.equal(receipts[1].transfer?.destinationId,destinationId);
+ assert.equal(receipts[1].total,0);
+ assert.equal(receipts[0].paid,1500);
+	assert.equal(server.lots.find((l) => l.lot === "F")?.qty, 0);
 });

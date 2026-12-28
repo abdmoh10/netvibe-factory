@@ -1,5 +1,9 @@
 # Offline delivery plan
 
+### Offline mill dispatch
+
+After online enrollment or Sync and renew, owners and sales staff can select existing own shops and fully paid wholesalers during an encrypted shift. Only destination names, IDs and types are cached from the directory. Pending transfer notes are provisional. Reconnect and sync with the same account and branch, then check for stock conflicts before relying on a note. Registration, returns and linked credit or partial payments require online access. Existing shifts need renewal to pick up destinations. Physical device checks remain open.
+
 Journal sync requires a positive acknowledgement with the original operation ID and explicit review status. Missing or mismatched confirmations retain encrypted entries. Retry with the same account and branch after the connection recovers. Never re-enter the sale. Upgrade the API before distributing clients. Rolling back to an older API pauses new-client sync until matching responses return. Physical device confirmation remains pending.
 
 All three platforms are required. Track each independently until verified on its target device. Keep the existing lightweight bilingual interface, NetVibe branding and role-specific controls.

@@ -1,5 +1,6 @@
 export const words: Record<string, [string, string]> = {
-	destination:["Register shop or wholesaler","ሱቅ ወይም ጅምላ ነጋዴ ይመዝግቡ"],
+	onlineCredit:["Connect to record wholesaler credit or partial payments.","የጅምላ ነጋዴ ብድር ወይም ከፊል ክፍያ ለመመዝገብ ኢንተርኔት ያገናኙ።"],
+ destination:["Register shop or wholesaler","ሱቅ ወይም ጅምላ ነጋዴ ይመዝግቡ"],
  ownShop:["Own shop","የራስ ሱቅ"], wholesaler:["Wholesaler","ጅምላ ነጋዴ"],
  transfer:["Transfer to shop","ወደ ሱቅ ዝውውር"],shopReturn:["Receive shop return","የሱቅ ተመላሽ ይቀበሉ"],
  phone:["Phone","ስልክ"],contact:["Contact person","ተጠሪ"],address:["Location","አድራሻ"],tin:["TIN","ቲን"],
