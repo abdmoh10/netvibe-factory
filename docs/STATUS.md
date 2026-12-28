@@ -1,12 +1,18 @@
 # Development status · 28 December 2026
 
+### Mill recurring costs and salaries · 29 December
+
+Add expense starts a paid schedule. Choose daily or monthly and optionally mark salary. The first payment covers its full Gregorian month or first day. Monthly amounts accrue by calendar day with cumulative cent rounding. Daily plans accrue once per active date. Skip excludes the specified service period and stop excludes periods from its due date. Both can restate earlier estimates. Existing untagged plans remain general expenses.
+
+The owner ledger and mill estimate share the schedule calculation. Payments reduce the obligation through the chosen account. A schedule paid ahead is shown as a prepaid asset separately from unpaid schedules. Journal accruals summarize the selected interval at its end. Prior payments and charges carry into opening balances. No automatic money transfer, payroll deductions, employee tax filing or statutory certification. Period locking and qualified accounting review remain outstanding.
+
 ### Mill payment accounts and opening capital
 
-Owners may record positive opening owner funds once per account, before all trading activity. Do not include loans, invoices or inventory. This affects the opening balance and capital only. The audit history retains entry time. Purchases, sales, settlements and expenses use cash, bank or mobile money. Existing data defaults to cash. No external payment is initiated. Cash flow combines these accounts. Profit and loss still recognizes expenses at payment. Full accruals, noncash opening balances, finance delegation and period closing remain release requirements.
+Owners may record positive opening owner funds once per account, before all trading activity. Do not include loans, invoices or inventory. This affects the opening balance and capital only. The audit history retains entry time. Purchases, sales, settlements and expenses use cash, bank or mobile money. Existing data defaults to cash. No external payment is initiated. Cash flow combines these accounts. Noncash opening balances, finance delegation and period closing remain release requirements.
 
 ### Mill accounting · owner preview
 
-The ledger replays one authorized branch journal in integer cents. Each source ID posts once. Select dates to inspect carried balances, debit and credit totals, cash movement and results. Wheat cost follows input lots and is allocated by combined output weight with cumulative rounding. Shop transfers carry inventory cost only. Returns bring that cost back. Gross invoices include any specified VAT. Collections clear balances. Legacy payments assume cash. Expense timing is payment date, so this preview can differ from the monthly estimate. Historical imports and subscription payments do not post.
+The ledger replays one authorized branch journal in integer cents. Each source ID posts once. Select dates to inspect carried balances, debit and credit totals, cash movement and results. Wheat cost follows input lots and is allocated by combined output weight with cumulative rounding. Shop transfers carry inventory cost only. Returns bring that cost back. Gross invoices include any specified VAT. Collections clear balances. Legacy payments assume cash. One-time expenses use payment date. Historical imports and subscription payments do not post.
 
 Release still requires opening entries, configurable accounts and tax policy, bank and mobile settlement, accruals, period controls, dedicated finance permissions, complete statements and qualified accounting review. No statutory or fiscal certification.
 

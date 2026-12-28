@@ -88,6 +88,7 @@ export const operational = z.discriminatedUnion("action", [
 		recordedAt: z.iso.datetime().optional(),
 		action: z.literal("expense"),
 		funds,
+		salary:z.literal(true).optional(),
 		frequency: z.enum(["daily", "monthly"]).optional(),
 		schedule: z.uuid().optional(),
 		dueDate: z.iso.date().optional(),
@@ -292,6 +293,7 @@ export function apply(s: Scope, state: State, e: Entry) {
 		if (c.paidCents > c.cents) throw Error("fields");
 	}
 	const today = day(new Date(e.time));
+	if(c.action==="expense" && c.salary && (!c.frequency || s.industry!=="mill" || s.role!=="owner"))throw Error("fields");
 	if (c.action === "expense" && (c.frequency || c.schedule || c.dueDate)) {
 		if (s.industry !== "mill" || s.role !== "owner") throw Error("denied");
 		if (

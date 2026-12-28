@@ -1,65 +1,5 @@
+import {recurringCosts} from "./accruals";
 import { vatIncluded, batches, businessDay, summary, type State } from "./domain";
-
-// A monthly schedule covers whole Gregorian months, starting with the first payment month.
-// Round cumulative cents at each boundary so adjacent reports add up exactly.
-function monthIndex(date: string) {
-	return Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7)) - 1;
-}
-function monthlyCosts(events: State["events"], from: string, to: string) {
-	const plans = new Map<
-		string,
-		{
-			note: string;
-			cents: number;
-			start: number;
-			end: number;
-			skipped: number[];
-		}
-	>();
-	const first = monthIndex(from),
-		last = monthIndex(to);
-	for (const entry of events) {
-		const c = entry.command;
-		if (c.action === "expense" && c.frequency === "monthly") {
-			plans.set(entry.id, {
-				note: c.note,
-				cents: c.cents,
-				start: monthIndex(businessDay(entry)),
-				end: last,
-				skipped: [],
-			});
-		} else if (c.action === "stopExpense" || c.action === "skipExpense") {
-			const plan = plans.get(c.schedule);
-			if (!plan) continue;
-			const month = monthIndex(c.dueDate);
-			if (c.action === "stopExpense") plan.end = month - 1;
-			else plan.skipped.push(month);
-		}
-	}
-	function through(date: string, cents: number, before: boolean) {
-		const end = new Date(date);
-		end.setUTCMonth(end.getUTCMonth() + 1, 0);
-		return Math.round(
-			(cents * (Number(date.slice(8, 10)) - (before ? 1 : 0))) /
-				end.getUTCDate(),
-		);
-	}
-	const expenses = new Map<string, number>();
-	let total = 0;
-	for (const { start, end, note, cents, skipped } of plans.values()) {
-		const a = Math.max(first, start),
-			b = Math.min(last, end);
-		if (a > b) continue;
-		const excluded = new Set(skipped.filter((m) => m >= a && m <= b));
-		let amount = (b - a + 1 - excluded.size) * cents;
-		if (a === first && !excluded.has(a)) amount -= through(from, cents, true);
-		if (b === last && !excluded.has(b))
-			amount -= cents - through(to, cents, false);
-		if (amount) expenses.set(note, (expenses.get(note) ?? 0) + amount);
-		total += amount;
-	}
-	return { plans, expenses, total };
-}
 
 export function previousMonth(today: string) {
 	const last = new Date(today);
@@ -97,10 +37,10 @@ export function millReport(state: State, from: string, to: string) {
 	const {
 		plans,
 		expenses,
-		total: monthly,
-	} = monthlyCosts(state.events, from, to);
+		total, monthly,
+	} = recurringCosts(state.events, from, to);
 	let wheatCost = 0,
-		operating = monthly;
+		operating = total;
 	const allocated = (pool: Pool) =>
 		Number(
 			(BigInt(pool.cost) * BigInt(pool.sold) +
@@ -141,7 +81,7 @@ export function millReport(state: State, from: string, to: string) {
 		}
 		if (date < from || date > to) continue;
 		if (c.action === "expense") {
-			if (c.frequency === "monthly" || (c.schedule && plans.has(c.schedule)))
+			if (c.frequency || (c.schedule && plans.has(c.schedule)))
 				continue;
 			operating += c.cents;
 			expenses.set(c.note, (expenses.get(c.note) ?? 0) + c.cents);

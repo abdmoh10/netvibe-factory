@@ -1,3 +1,4 @@
+import {millReport} from "../src/millMetrics";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {ledger} from "../src/ledger";
@@ -60,4 +61,39 @@ test("opening capital and three payment accounts reconcile without inflating tur
  assert.equal(r.trial.cash.closing,2500);
  assert.equal(r.netCash,summary(state).net);
  assert.equal(r.result,-1500);
+});
+test("salary accrual, overdue daily costs and advances reconcile independently",()=>{
+ const scope={tenant:"demo",branch:"mill",industry:"mill",role:"owner"} as const;
+ const state:State={lots:[],events:[]};
+ function post(date:string,command:Command){
+  const id=crypto.randomUUID();
+  apply(scope,state,{id,command,actor:"demo",time:date+"T10:00:00Z"});
+  return id;
+ }
+ const salary=post("2028-01-31",{action:"expense",note:"Wages",salary:true,cents:29000,frequency:"monthly"});
+ const daily=post("2028-02-13",{action:"expense",note:"Rent",cents:100,frequency:"daily"});
+ post("2028-02-14",{action:"skipExpense",schedule:daily,dueDate:"2028-02-14"});
+ post("2028-02-15",{action:"expense",note:"Insurance",frequency:"monthly",cents:2900});
+ const read=(from:string,to:string)=>{
+  const r=ledger(scope,state.events,from,to);
+  assert.equal(r.result,millReport(state,from,to).estimated);
+  assert.equal(r.assets,r.liabilities+r.capital+r.earnings);
+  assert.equal(r.debits,r.credits);
+  return r;
+ };
+ const mid=read("2028-02-01","2028-02-15");
+ assert.equal(mid.trial.wagesDue.closing,-15000);
+ assert.equal(mid.trial.accrued.closing,-100);
+ assert.equal(mid.trial.prepaid.closing,1400);
+ assert.equal(mid.netCash,-3000);
+ const late=read("2028-02-16","2028-02-29");
+ assert.equal(mid.result+late.result,read("2028-02-01","2028-02-29").result);
+ assert.equal(late.trial.prepaid.closing,0);
+ post("2028-03-01",{action:"expense",schedule:salary,dueDate:"2028-02-29",note:"Wages",funds:"bank",cents:29000});
+ post("2028-03-01",{action:"stopExpense",schedule:salary,dueDate:"2028-03-31"});
+ const march=read("2028-03-01","2028-03-01");
+ assert.equal(march.trial.wagesDue.opening,-29000);
+ assert.equal(march.trial.wagesDue.closing,0);
+ assert.equal(march.trial.salary.debit,0);
+ assert.equal(march.netCash,-29000);
 });
