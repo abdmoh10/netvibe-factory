@@ -1,5 +1,7 @@
 # Development status · 28 December 2026
 
+Prepared mill devices can display provisional sale copies while offline. Synthetic two-bag retry test checks the same ID and remaining stock after a lost response. Confirmed history stays outside the encrypted device snapshot.
+
 Mill sales staff can reprint their latest 20 confirmed branch sales online. Synthetic multi-role shift covers wheat intake, quality release, flour and bran production, two sellers and idempotent retries. Still verify live staging, device printing, production isolation, backups and rollback before release.
 
 Mill owners can search confirmed sales and print individual internal copies with original amounts and lot details. Verify native printing and physical printers separately. No schema change.

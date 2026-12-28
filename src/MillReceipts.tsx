@@ -12,6 +12,7 @@ export function MillReceipts({
 	money,
 	branch,
 	staff,
+	pending = false,
 }: State & {
 	t: (en: string, am: string) => string;
 	w: (key: string) => string;
@@ -19,6 +20,7 @@ export function MillReceipts({
 	money: (n: number) => string;
 	branch: string;
 	staff: boolean;
+	pending?: boolean;
 }) {
 	const [query, search] = useState("");
 	const [limit, show] = useState(15);
@@ -40,7 +42,12 @@ export function MillReceipts({
 	}, [row]);
 	const slip = row && (
 		<article className="sale-slip">
-			<strong>NetVibeFactory · {t("Sale copy", "የሽያጭ ቅጂ")}</strong>
+			<strong>
+				NetVibeFactory ·{" "}
+				{pending
+					? t("Pending sync · unconfirmed sale", "ማመሳሰል ይጠብቃል · ያልተረጋገጠ ሽያጭ")
+					: t("Sale copy", "የሽያጭ ቅጂ")}
+			</strong>
 			<div>
 				{t("Branch", "ቅርንጫፍ")} · {branch}
 			</div>
@@ -83,9 +90,11 @@ export function MillReceipts({
 			}}
 		>
 			<summary>
-				{staff
-					? t("My latest receipts (up to 20)", "የቅርብ ጊዜ ደረሰኞቼ (እስከ 20)")
-					: t("Sales receipts", "የሽያጭ ደረሰኞች")}{" "}
+				{pending
+					? t("Sales awaiting sync", "ማመሳሰል የሚጠብቁ ሽያጮች")
+					: staff
+						? t("My latest receipts (up to 20)", "የቅርብ ጊዜ ደረሰኞቼ (እስከ 20)")
+						: t("Sales receipts", "የሽያጭ ደረሰኞች")}{" "}
 				· {copies.length}
 			</summary>
 			<label>

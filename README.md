@@ -2,6 +2,8 @@
 
 Independent web application for bakeries, flour mills and pasteurized dairy businesses. Development build for synthetic data only. See [status and limitations](docs/STATUS.md).
 
+On a prepared mill device, open Sales awaiting sync to check a saved sale before re-entering it. The copy is provisional until the branch accepts it. After sync look for the same ID in sales receipts.
+
 Mill sales staff can open My latest receipts online after synchronization. Only the latest 20 confirmed sales by that account at this branch appear. Ask the owner for older copies.
 
 Mill owners can open Sales receipts, search by customer, lot, displayed date or ID and print a single internal copy. For later collections use Payment history. Copies exclude pending offline sales and do not replace fiscal receipts.

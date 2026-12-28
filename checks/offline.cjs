@@ -1,6 +1,8 @@
 const assert = require("node:assert/strict");
 const http = require("node:http");
 const { readFileSync, existsSync } = require("node:fs");
+const mill = process.argv.includes("--mill");
+const industry = mill ? "mill" : "bakery";
 const persistent = process.argv.includes("--webkit-profile");
 let disconnectApi = false;
 const useWebKit = persistent || process.argv.includes("--webkit");
@@ -16,7 +18,7 @@ let upgrade = "";
 let mismatch = false;
 const server = http.createServer((req, res) => {
 	if (disconnectApi && req.url.startsWith("/api/")) return req.socket.destroy();
-	if (req.url === "/api/synthetic/bakery")
+	if (req.url === "/api/synthetic/" + industry)
 		return res
 			.writeHead(200, {
 				"Content-Type": "application/json",
@@ -25,15 +27,25 @@ const server = http.createServer((req, res) => {
 			.end(
 				JSON.stringify({
 					tenant: "synthetic",
-					branch: "bakery",
-					industry: "bakery",
+					branch: industry,
+					industry,
 					role: "sales",
 					today: "2026-01-01",
+					packOptions: mill
+						? [
+								{
+									action: "pack",
+									packName: "Bag",
+									size: 2000,
+									product: "flour",
+								},
+							]
+						: [],
 					lots: [
 						{
 							lot: "Private-rolls",
-							item: "bread",
-							unit: "pcs",
+							item: mill ? "flour" : "bread",
+							unit: mill ? "kg" : "pcs",
 							qty: 10000,
 							expiry: "2099-01-01",
 							raw: false,
@@ -174,17 +186,19 @@ async function run() {
 			);
 			console.log("Offline file repair and mixed-version rejection passed");
 		}
-		await page.evaluate(() =>
-			window.fixture.enroll(
-				{ uid: "clerk", token: async () => "test" },
-				{
-					tenant: "synthetic",
-					branch: "bakery",
-					industry: "bakery",
-					role: "sales",
-				},
-				"test only password",
-			),
+		await page.evaluate(
+			(industry) =>
+				window.fixture.enroll(
+					{ uid: "clerk", token: async () => "test" },
+					{
+						tenant: "synthetic",
+						branch: industry,
+						industry,
+						role: "sales",
+					},
+					"test only password",
+				),
+			industry,
 		);
 		await page.getByRole("button", { name: "አማርኛ" }).click();
 		await page.getByText("በiPhone ወይም iPad ላይ ይጫኑ").click();
@@ -249,7 +263,10 @@ async function run() {
 		await openCopy();
 		await click("Record sale");
 		await fill("customer", "Market");
-		await fill("qty", "4");
+		if (mill) {
+			await second.getByLabel("Sell by").selectOption("Bag");
+			await fill("packs", "2");
+		} else await fill("qty", "4");
 		await fill("cents", "50");
 		// Simulate a full disk at the encrypted write, after stock validation.
 		await require("./storage.cjs")(second);
@@ -276,10 +293,22 @@ async function run() {
 		assert.equal(await second.getByText(/Private-rolls/).count(), 0);
 		await openCopy();
 		await second
-			.getByText(/6 pieces/)
+			.getByText(mill ? /6 kg/ : /6 pieces/)
 			.first()
 			.waitFor();
 		await second.getByText(/Pending sync · 1/).waitFor();
+		if (mill) {
+			await second.getByText(/Sales awaiting sync/).click();
+			await second.getByRole("button", { name: /Market/ }).click();
+			await second
+				.locator("#root .sale-slip")
+				.getByText(/unconfirmed sale/)
+				.waitFor();
+			await second
+				.locator("#root .sale-slip")
+				.getByText(/2 × Bag/)
+				.waitFor();
+		}
 		await second.evaluate(() => window.dispatchEvent(new Event("pagehide")));
 		const password = second.locator('input[name="unlock"]');
 		await password.waitFor();
@@ -353,7 +382,7 @@ async function run() {
 		await openCopy();
 		await second.getByText(/Pending sync · 1/).waitFor();
 		await second
-			.getByText(/6 pieces/)
+			.getByText(mill ? /6 kg/ : /6 pieces/)
 			.first()
 			.waitFor();
 		console.log(

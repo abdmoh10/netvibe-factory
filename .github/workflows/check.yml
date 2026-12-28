@@ -14,7 +14,7 @@ jobs:
       - run: npm run lint && npm run typecheck && npm test && npm run build
       - run: npm run test:snapshot
       - name: Check Factory Android debug package without publishing
-        if: github.event_name == 'pull_request' && github.head_ref == 'feat/factory-backup-replica'
+        if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'verify/factory-clients-')
         timeout-minutes: 12
         env:
           VITE_FACTORY_API_ORIGIN: https://netvibefactory-staging.synthetic.workers.dev
@@ -34,3 +34,42 @@ jobs:
           node checks/android.cjs "$apk"
           signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
           "$signer" verify "$apk"
+  mill-mobile:
+    if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'verify/factory-clients-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run build
+      - run: CHROME_BIN="$(command -v google-chrome)" node checks/offline.cjs --mill
+      - run: node node_modules/playwright-core/cli.js install --with-deps webkit
+      - run: node checks/offline.cjs --mill --webkit
+      - run: node checks/offline.cjs --mill --webkit-profile
+  windows:
+    if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'verify/factory-clients-')
+    runs-on: windows-latest
+    timeout-minutes: 12
+    env:
+      VITE_FACTORY_API_ORIGIN: https://netvibefactory-staging.synthetic.workers.dev
+      VITE_FIREBASE_PROJECT_ID: netvibefactory-staging
+      VITE_FIREBASE_API_KEY: synthetic
+      VITE_FIREBASE_APP_ID: '1:123:web:abc'
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm ci --prefix native/windows --no-audit --no-fund
+      - run: node native/prepare.cjs
+      - run: npm run installer --prefix native/windows
+      - run: |
+          $setup = @(Get-ChildItem native/windows/dist -Filter *.exe)
+          if ($setup.Count -ne 1 -or $setup[0].Length -lt 1MB) { throw 'Missing installer' }
+          Get-FileHash $setup[0].FullName
+      - run: node --import tsx checks/desktop.cjs
