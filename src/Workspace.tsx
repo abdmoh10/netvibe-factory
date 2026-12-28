@@ -1,3 +1,4 @@
+import { MillReceipts } from "./MillReceipts";
 import { MillBalances } from "./MillBalances";
 import { millStock } from "./millMetrics";
 import { MillReport } from "./MillReport";
@@ -417,16 +418,27 @@ export function Workspace({
 						site.role === "owner" &&
 						view.events &&
 						!device && (
-							<MillBalances
-								events={view.events}
-								site={site}
-								user={user}
-								t={t}
-								money={money}
-								date={date}
-								blocked={busy || !!pending.length || !!action}
-								refresh={async () => show(await q.read())}
-							/>
+							<>
+								<MillReceipts
+									events={view.events}
+									lots={view.lots}
+									t={t}
+									w={w}
+									date={date}
+									money={money}
+									branch={site.branch}
+								/>
+								<MillBalances
+									events={view.events}
+									site={site}
+									user={user}
+									t={t}
+									money={money}
+									date={date}
+									blocked={busy || !!pending.length || !!action}
+									refresh={async () => show(await q.read())}
+								/>
+							</>
 						)}
 					{view.totals && (
 						<section>

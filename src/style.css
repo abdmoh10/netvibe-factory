@@ -368,3 +368,22 @@ form button[value="register"] {
 		min-height: 155px;
 	}
 }
+
+.sale-slip {
+ overflow-wrap: anywhere;
+ word-break: break-word;
+}
+.print-sale { display: none; }
+@media print {
+ body.printing-sale > #root { display: none; }
+ body.printing-sale, .print-sale, .print-sale .sale-slip {
+  display: block;
+  background: white;
+  color: black;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+ }
+ .print-sale .sale-slip * { color: black; }
+}

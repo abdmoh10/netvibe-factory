@@ -2,6 +2,8 @@
 
 Independent web application for bakeries, flour mills and pasteurized dairy businesses. Development build for synthetic data only. See [status and limitations](docs/STATUS.md).
 
+Mill owners can open Sales receipts, search by customer, lot, displayed date or ID and print a single internal copy. For later collections use Payment history. Copies exclude pending offline sales and do not replace fiscal receipts.
+
 In a mill owner account, open Customer and supplier balances → Payment history. Search a receipt to reconcile the original credit invoice, initial payment and later collections or supplier payments. Cash-only transactions are excluded.
 ## Local practice
 
