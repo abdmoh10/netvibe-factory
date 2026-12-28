@@ -252,6 +252,7 @@ export function Workspace({
  continue;
  }
  if (k === "frequency" && !v) continue;
+ if(k==="salary"){if(data.get("frequency"))obj.salary=true;continue;}
 					if (k === "paidCents") {
 						if (v !== "") obj.paidCents = Math.round(Number(v) * 100);
 						continue;
@@ -1201,6 +1202,7 @@ export function Workspace({
 															</option>
 														</select>
 													</label>
+<label><input type="checkbox" name="salary"/>{t("Salary (daily or monthly only)","ደመወዝ (ለዕለታዊ ወይም ወርሃዊ ብቻ)")}</label>
 													<small>
 														{t(
 															"Save records a payment today. Confirm later payments under Fixed expenses.",

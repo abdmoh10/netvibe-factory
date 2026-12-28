@@ -1,12 +1,15 @@
+import {recurringCosts} from "./accruals";
 import {batches,businessDay,vatIncluded,type State} from "./domain";
 import type {Scope} from "./access";
 
 export const chart = {
+ salary:["Salary expense","የደመወዝ ወጪ"],wagesDue:["Salary due","ተከፋይ ደመወዝ"],
+ accrued:["Accrued expenses","ያልተከፈለ ወጪ"],prepaid:["Prepaid expenses","ቅድሚያ የተከፈለ ወጪ"],
  bank:["Bank","ባንክ"],mobile:["Mobile money","የሞባይል ገንዘብ"],capital:["Opening capital","መነሻ ካፒታል"],
  cash:["Cash","ጥሬ ገንዘብ"], receivable:["Customers due","ደንበኞች የሚከፍሉት"],
  wheat:["Wheat","ስንዴ"], goods:["Mill products","የወፍጮ ምርት"], shop:["Stock at shops","በሱቅ ያለ ክምችት"],
  payable:["Suppliers due","ለአቅራቢዎች የሚከፈል"], vat:["VAT payable","ተከፋይ ተ.እ.ታ"],
- revenue:["Net sales","የተጣራ ሽያጭ"], cost:["Cost of sales","የተሸጠ ምርት ወጪ"], expense:["Expenses paid","የተከፈለ ወጪ"]
+ revenue:["Net sales","የተጣራ ሽያጭ"], cost:["Cost of sales","የተሸጠ ምርት ወጪ"], expense:["Other expenses","ሌሎች ወጪዎች"]
 } as const;
 type Account = keyof typeof chart;
 export const accounts=Object.keys(chart) as Account[];
@@ -34,13 +37,14 @@ export function ledger(scope:Scope,events:State["events"],from:string,to:string)
   seen.set(e.id,value);
   return true;
  });
+ const {plans}=recurringCosts(unique,from,to);
  const costs=new Map(batches(unique).map(b=>[b.lot,b.cost]));
  const goods=new Map<string,Pool>(),sent=new Map<string,Pool>();
  const rows:Posting[]=[];
  const trial=Object.fromEntries(accounts.map(a=>[a,{opening:0,debit:0,credit:0,closing:0}])) as Record<Account,{opening:number;debit:number;credit:number;closing:number}>;
  for(const event of unique){
   const {command:c,id}=event;
-  const date=c.action==="openingFunds"?"":businessDay(event);
+  let date=c.action==="openingFunds"?"":businessDay(event);
   const funds=("funds" in c && c.funds)||"cash";
   function post(debit:Account,credit:Account,cents:number){
    if(!Number.isSafeInteger(cents)||cents<0)throw Error("amount");
@@ -94,18 +98,37 @@ export function ledger(scope:Scope,events:State["events"],from:string,to:string)
     if(c.direction==="in")post(funds,"receivable",c.cents);
     else post("payable",funds,c.cents);
     break;
-   case "expense":post("expense",funds,c.cents);break;
+   case "expense":{
+    const plan=plans.get(c.schedule??id);
+    if(!plan){post("expense",funds,c.cents);break;}
+    const due=plan.salary?"wagesDue":"accrued";
+    const charge=plan.salary?"salary":"expense";
+    post(due,funds,c.cents);
+    if(id!==plan.id)break;
+    // Reclassify advances per schedule so one prepayment never hides another liability.
+    const openingAdvance=Math.max(0,plan.paidBefore-plan.opening);
+    const closingAdvance=Math.max(0,plan.paidThrough-plan.opening-plan.period);
+    date="";
+    post(charge,due,plan.opening);
+    post("prepaid",due,openingAdvance);
+    date=to;
+    post(charge,due,plan.period);
+    if(closingAdvance>openingAdvance)post("prepaid",due,closingAdvance-openingAdvance);
+    else post(due,"prepaid",openingAdvance-closingAdvance);
+    break;
+   }
   }
  }
  const sum=(field:"debit"|"credit"|"closing")=>accounts.reduce((n,a)=>n+trial[a][field],0);
  if(sum("closing")!==0||sum("debit")!==sum("credit")||!Number.isSafeInteger(sum("debit")))throw Error("balance");
- const {cash,bank,mobile,capital,receivable,wheat,goods:products,shop,payable,vat,revenue,cost,expense}=trial;
+ rows.sort((a,b)=>a.date.localeCompare(b.date));
+ const {salary,wagesDue,accrued,prepaid,cash,bank,mobile,capital,receivable,wheat,goods:products,shop,payable,vat,revenue,cost,expense}=trial;
  const liquid=[cash,bank,mobile];
  const flow={opening:0,incoming:0,outgoing:0,closing:0};
  for(const a of liquid){flow.opening+=a.opening;flow.incoming+=a.debit;flow.outgoing+=a.credit;flow.closing+=a.closing;}
  if(flow.opening+flow.incoming-flow.outgoing!==flow.closing)throw Error("balance");
  return {flow,capital:-capital.closing,trial,rows,debits:sum("debit"),credits:sum("credit"),
-  result:revenue.credit-cost.debit-expense.debit,netCash:flow.incoming-flow.outgoing,
-  assets:flow.closing+receivable.closing+wheat.closing+products.closing+shop.closing,
-  liabilities:-payable.closing-vat.closing,earnings:-revenue.closing-cost.closing-expense.closing};
+  result:revenue.credit-cost.debit-expense.debit-salary.debit,netCash:flow.incoming-flow.outgoing,
+  assets:prepaid.closing+flow.closing+receivable.closing+wheat.closing+products.closing+shop.closing,
+  liabilities:-accrued.closing-wagesDue.closing-payable.closing-vat.closing,earnings:-revenue.closing-cost.closing-expense.closing-salary.closing};
 }

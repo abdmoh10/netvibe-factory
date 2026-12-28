@@ -1,5 +1,5 @@
 export const words: Record<string, [string, string]> = {
- openingFunds:["Opening funds","መነሻ ገንዘብ"],cash:["Cash","ጥሬ ገንዘብ"],mobile:["Mobile money","የሞባይል ገንዘብ"],funds:["Payment account","የክፍያ ሂሳብ"],
+ salary:["Salary","ደመወዝ"],openingFunds:["Opening funds","መነሻ ገንዘብ"],cash:["Cash","ጥሬ ገንዘብ"],mobile:["Mobile money","የሞባይል ገንዘብ"],funds:["Payment account","የክፍያ ሂሳብ"],
 	onlineCredit:["Connect to record wholesaler credit or partial payments.","የጅምላ ነጋዴ ብድር ወይም ከፊል ክፍያ ለመመዝገብ ኢንተርኔት ያገናኙ።"],
  destination:["Register shop or wholesaler","ሱቅ ወይም ጅምላ ነጋዴ ይመዝግቡ"],
  ownShop:["Own shop","የራስ ሱቅ"], wholesaler:["Wholesaler","ጅምላ ነጋዴ"],
