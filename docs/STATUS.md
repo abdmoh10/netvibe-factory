@@ -1,5 +1,11 @@
 # Development status · 28 December 2026
 
+### Mill month close · 29 December
+
+Online owners can select a completed Gregorian month in General ledger and close through its last day. Reconcile opening balances and all earlier periods, sync every device and resolve pending reviews first. Closing is cumulative and irreversible in this version. A stale journal count rejects the request. The audit event retains the date and actor. There is no automatic year-end equity transfer.
+
+Late timestamped device operations for a closed period are retained for owner review without changing the closed journal balances. Review does not post a correction. Confirm stock and cash before recording any necessary current-period adjustment. Old-period skips, stops and new opening funds are blocked. Paying an existing obligation in the open period is allowed. Historical imports stay separate.
+
 ### Starting unpaid costs · 29 December
 
 Mill owners can choose Add expense → Daily or Monthly → Unpaid while online, including salary schedules. The first installment is due on the entry date. The schedule creates no payment. Fixed expenses shows accrued unpaid costs or advances separately from the installment amount. Mark paid only after paying the full installment. A monthly payment before month end can leave a prepaid balance until the remaining days accrue. No payroll remittance or statutory deductions are performed.
