@@ -1,5 +1,11 @@
 # Development status · 28 December 2026
 
+### Mill accounting · owner preview
+
+The ledger replays one authorized branch journal in integer cents. Each source ID posts once. Select dates to inspect carried balances, debit and credit totals, cash movement and results. Wheat cost follows input lots and is allocated by combined output weight with cumulative rounding. Shop transfers carry inventory cost only. Returns bring that cost back. Gross invoices include any specified VAT. Collections clear balances. Payments assume cash. Expense timing is payment date, so this preview can differ from the monthly estimate. Historical imports and subscription payments do not post.
+
+Release still requires opening entries, configurable accounts and tax policy, bank and mobile settlement, accruals, period controls, dedicated finance permissions, complete statements and qualified accounting review. No statutory or fiscal certification.
+
 ### Dispatch during a connection interruption
 
 The signed-in retry queue reserves both sales and own-shop transfers. Unconfirmed wholesale debt reduces available credit locally. Confirmed IDs prevent double deductions after a lost response. The server remains authoritative. If another tab changes the queue, refresh before trying again and check the pending reference first. This does not reserve stock on other devices. Physical device verification remains pending.

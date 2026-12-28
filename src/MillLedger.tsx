@@ -1,0 +1,41 @@
+import {useState,useMemo} from "react";
+import {accounts,chart,ledger} from "./ledger";
+import type {State} from "./domain";
+import type {Scope} from "./access";
+
+export function MillLedger({site,events,today,t,w,money}:{site:Scope;events:State["events"];today:string;t:(a:string,b:string)=>string;w:(key:string)=>string;money:(n:number)=>string}){
+ const [open,setOpen]=useState(false);
+ const [from,start]=useState(today.slice(0,7)+"-01");
+ const [to,end]=useState(today);
+ const [limit,show]=useState(24);
+ const report=useMemo(()=>{
+  if(!open)return;
+  try{return ledger(site,events,from,to);}catch{return null;}
+ },[open,site,events,from,to]);
+ const dr=t("Debit","ዴቢት"),cr=t("Credit","ክሬዲት");
+ const label=(a:keyof typeof chart)=>t(chart[a][0],chart[a][1]);
+ const amount=(n:number)=>money(Math.abs(n))+(n<0?" "+cr:n>0?" "+dr:"");
+ return <details onToggle={e=>setOpen(e.currentTarget.open)}>
+ <summary>{t("General ledger · preview","ዋና መዝገብ · ቅድመ ዕይታ")}</summary>
+ <p>{t("Confirmed branch entries only. Wheat cost by weight. Expenses on payment. No prior imports, payroll accruals or opening capital.","የተረጋገጡ የቅርንጫፍ መዝገቦች ብቻ። የስንዴ ዋጋ በክብደት፣ ወጪ በክፍያ ቀን። የቀድሞ መዝገብ፣ ያልተከፈለ ደመወዝና መነሻ ካፒታል አልተካተቱም።")}</p>
+ <label>{t("From","ከ")}<input type="date" value={from} max={to} onChange={e=>start(e.target.value)}/></label>
+ <label>{t("Through","እስከ")}<input type="date" value={to} max={today} onChange={e=>end(e.target.value)}/></label>
+ {report===null&&<p role="alert">{t("Check dates and branch records. Ledger unavailable.","ቀንና መዝገቦችን ያረጋግጡ። መዝገቡ አይገኝም።")}</p>}
+ {report&&<>
+ <p>{t("Period result","የጊዜው ውጤት")} · {money(report.result)}</p>
+ <p>{t("Net cash movement","የገንዘብ ለውጥ")} · {money(report.netCash)}</p>
+ <p>{t("Assets","ንብረት")} · {money(report.assets)}<br/>{t("Liabilities","ዕዳ")} · {money(report.liabilities)}<br/>{t("Cumulative result","ድምር ውጤት")} · {money(report.earnings)}</p>
+ <details><summary>{t("Trial balance","የሙከራ ሚዛን")}</summary>
+ <p>{dr} {money(report.debits)} · {cr} {money(report.credits)}</p>
+ {accounts.map(a=>{const row=report.trial[a];return <article key={a}><strong>{label(a)}</strong>
+ <div>{t("Opening","መነሻ")} · {amount(row.opening)}</div>
+ <div>{dr} {money(row.debit)} · {cr} {money(row.credit)}</div>
+ <div>{t("Closing","መዝጊያ")} · {amount(row.closing)}</div></article>})}</details>
+ <details><summary>{t("Journal","የዕለት መዝገብ")} · {report.rows.length}</summary>
+ {report.rows.slice(-limit).reverse().map(r=><article key={r.id+r.debit+r.credit}>
+ <strong>{r.date} · {w(r.action)} · #{r.id.slice(0,8)}</strong>
+ <div>{dr} {label(r.debit)} · {cr} {label(r.credit)}</div>{money(r.cents)}</article>)}
+ {report.rows.length>limit&&<button type="button" onClick={()=>show(limit+24)}>{t("Show more","ተጨማሪ አሳይ")}</button>}
+ </details></>}
+ </details>
+}
