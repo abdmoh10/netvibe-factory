@@ -272,6 +272,7 @@ async function run() {
 			await click("Unlock branch");
 			await second
 				.getByText(/Private-rolls/)
+				.filter({ visible: true })
 				.first()
 				.waitFor();
 			assert.equal(await second.getByText("Approve batch").count(), 0);
@@ -310,6 +311,7 @@ async function run() {
 		await openCopy();
 		await second
 			.getByText(mill ? /6 kg/ : /6 pieces/)
+			.filter({ visible: true })
 			.first()
 			.waitFor();
 		await second.getByText(/Pending sync · 1/).waitFor();
@@ -399,6 +401,7 @@ async function run() {
 		await second.getByText(/Pending sync · 1/).waitFor();
 		await second
 			.getByText(mill ? /6 kg/ : /6 pieces/)
+			.filter({ visible: true })
 			.first()
 			.waitFor();
 		console.log(
