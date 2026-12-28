@@ -122,7 +122,7 @@ test("mill bag sale keeps its receipt ID across unlock and lost sync response", 
 	assert.equal((await localShift(pass)).pendingSales()[0].id, copy.id);
 	await assert.rejects(reconcile(user, scope, pass), /retry/);
 	assert.equal((await localShift(pass)).pendingSales()[0].id, copy.id);
-	assert.equal((await reconcile(user, scope, pass)).reviews,1);
+	assert.equal((await reconcile(user, scope, pass))?.reviews,1);
 	const fresh = await localShift(pass);
 	assert.equal(fresh.pendingSales().length, 0);
 	assert(!("ownSales" in (await fresh.read())));
