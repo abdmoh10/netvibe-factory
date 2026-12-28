@@ -73,3 +73,15 @@ jobs:
           if ($setup.Count -ne 1 -or $setup[0].Length -lt 1MB) { throw 'Missing installer' }
           Get-FileHash $setup[0].FullName
       - run: node --import tsx checks/desktop.cjs
+  staging-read:
+    if: github.event_name == 'pull_request' && github.head_ref == 'verify/mill-staging-health'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node checks/stageHealth.cjs
