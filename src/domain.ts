@@ -98,6 +98,7 @@ export const operational = z.discriminatedUnion("action", [
 ]);
 export const schema = z.discriminatedUnion("action", [
 	...operational.options,
+ z.strictObject({action:z.literal("closePeriod"),through:z.iso.date(),entries:z.int().nonnegative()}),
  z.strictObject({action:z.literal("expensePlan"),frequency:z.enum(["daily","monthly"]),salary:z.literal(true).optional(),note:label,...amount}),
  z.strictObject({action:z.literal("openingFunds"),funds:z.enum(["cash","bank","mobile"]),...amount,note:label}),
  destination,
@@ -124,7 +125,7 @@ export const schema = z.discriminatedUnion("action", [
 	}),
 	z.strictObject({
 		action: z.literal("review"),
-		reason: z.enum(["stock", "expiry", "duplicate", "creditLimit"]),
+		reason: z.enum(["stock", "expiry", "duplicate", "creditLimit", "periodClosed"]),
 		original: operational,
 	}),
 	z.strictObject({
@@ -279,6 +280,20 @@ export function fixedExpenses(events: Entry[]) {
 	}
 	return plans;
 }
+export function closedThrough(events:Entry[]){
+ for(let i=events.length-1;i>=0;i--){
+  const c=events[i].command;
+  if(c.action==="closePeriod")return c.through;
+ }
+ return "";
+}
+
+export function monthEnd(date:string){
+ const end=new Date(date);
+ end.setUTCMonth(end.getUTCMonth()+1,0);
+ return end.toISOString().slice(0,10);
+}
+
 export function apply(s: Scope, state: State, e: Entry) {
 	const c = schema.parse(e.command);
 	if ("funds" in c && c.funds && (s.industry !== "mill" || ("paidCents" in c && c.paidCents === 0))) throw Error("fields");
@@ -294,6 +309,21 @@ export function apply(s: Scope, state: State, e: Entry) {
 		if (c.paidCents > c.cents) throw Error("fields");
 	}
 	const today = day(new Date(e.time));
+ if(s.industry==="mill"){
+  const locked=closedThrough(state.events);
+  if(c.action==="closePeriod"){
+   if(c.entries!==state.events.length)throw Error("changedJournal");
+   if(c.through>=today||c.through<=locked||monthEnd(c.through)!==c.through)throw Error("badPeriod");
+   const resolved=new Set(state.events.flatMap(row=>row.command.action==="resolve"?[row.command.reviewId]:[]));
+   if(state.events.some(row=>row.command.action==="review"&&!resolved.has(row.id)))throw Error("openReview");
+  }else if(locked){
+   // Later payments are allowed. Skips and stops change the original service period.
+   if(c.action==="openingFunds" ||
+      ((c.action==="skipExpense"||c.action==="stopExpense")&&c.dueDate<=locked) ||
+      (["receive","sell","make","transfer","shopReturn","expense","expensePlan","settle"].includes(c.action)&&businessDay(e)<=locked))
+     throw Error("periodClosed");
+  }
+ }
 	if(c.action==="expense" && c.salary && (!c.frequency || s.industry!=="mill" || s.role!=="owner"))throw Error("fields");
 	if (c.action === "expense" && (c.frequency || c.schedule || c.dueDate)) {
 		if (s.industry !== "mill" || s.role !== "owner") throw Error("denied");

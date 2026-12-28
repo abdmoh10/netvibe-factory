@@ -300,7 +300,7 @@ RETURNING seq`,
 			if (
 				"recordedAt" in command &&
 				command.recordedAt &&
-				(error === "stock" || error === "duplicate" || error === "expiry" || error === "creditLimit")
+				(error === "stock" || error === "duplicate" || error === "expiry" || error === "creditLimit" || error === "periodClosed")
 			) {
 				payload = JSON.stringify({
 					action: "review",

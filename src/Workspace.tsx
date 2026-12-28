@@ -32,7 +32,8 @@ import { HistoryTools } from "./HistoryTools";
 import { queue } from "./queue";
 import { ReviewItem, ReviewPanel } from "./ReviewPanel";
 import { checkDispatch, reservedLots } from "./reservations";
-import type { Session } from "./session";
+import {commandId,confirmedReview} from "./queue";
+import {request,type Session } from "./session";
 
 import { words } from "./words";
 import "./style.css";
@@ -224,7 +225,24 @@ export function Workspace({
 		if (action) say("");
 		navigate("", target);
 	}
-	async function save(data?: FormData, another = false, scheduled?: unknown) {
+	async function closeMonth(through:string){
+  if(!view?.events||device||busy||syncing.current||pending.length||action||locked)return;
+  syncing.current=true;
+  wait(true);
+  try{
+   if((await q.list()).length)throw Error("pendingFirst");
+   const id=commandId();
+   const response=await request(user,"/api/"+encodeURIComponent(site.tenant)+"/"+encodeURIComponent(site.branch),
+    {id,command:{action:"closePeriod",through,entries:view.events.length}},site.role);
+   if(confirmedReview(response,id))throw Error("retry");
+   show(await q.read());
+   say("saved");
+  }catch(error){
+   try{show(await q.read());}catch{/* Keep the last confirmed view. */}
+   say(error instanceof Error && Object.hasOwn(words,error.message)?error.message:"retry");
+  }finally{syncing.current=false;wait(false);}
+ }
+ async function save(data?: FormData, another = false, scheduled?: unknown) {
 		let savingLocally = false;
 		let stored = false;
 		let savedId = "";
@@ -305,7 +323,7 @@ export function Workspace({
  if(obj.paidCents===0 || (obj.funds==="cash"&&action!=="openingFunds")) delete obj.funds;
  const result = schema.safeParse(scheduled ?? obj);
 				if (!result.success) return say("fields");
- if(view?.events&&!device&&(result.data.action==="openingFunds"||result.data.action==="destination"||result.data.action==="shopReturn"||party)){
+ if(view?.events&&!device&&(result.data.action==="skipExpense"||result.data.action==="stopExpense"||result.data.action==="openingFunds"||result.data.action==="destination"||result.data.action==="shopReturn"||party)){
  const snapshot:DispatchState={events:[...view.events],lots:view.lots.map(l=>({...l}))};
  apply(site,snapshot,{id:"preview",time:new Date().toISOString(),actor:"preview",command:result.data});
  }
@@ -643,7 +661,7 @@ export function Workspace({
 								post={(command) => save(new FormData(), false, command)}
 							/>
 						)}
-					{view.events&&site.industry==="mill"&&site.role==="owner"&&!device&&<MillLedger events={view.events} site={site} today={view.today} money={money} w={w} t={t}/>}
+					{view.events&&site.industry==="mill"&&site.role==="owner"&&!device&&<MillLedger closeMonth={closeMonth} blocked={busy||locked||!!action||!!pending.length} events={view.events} site={site} today={view.today} money={money} w={w} t={t}/>}
  {view.events&&site.industry==="mill"&&site.role==="owner"&&<DestinationHistory events={view.events} date={date} t={t} money={money} w={w}/>}
  {view.totals && (
 						<section>

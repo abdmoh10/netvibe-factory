@@ -1,5 +1,11 @@
 # Offline delivery plan
 
+### Mill month close · 29 December
+
+Online owners can select a completed Gregorian month in General ledger and close through its last day. Reconcile opening balances and all earlier periods, sync every device and resolve pending reviews first. Closing is cumulative and irreversible in this version. A stale journal count rejects the request. The audit event retains the date and actor. There is no automatic year-end equity transfer.
+
+Late timestamped device operations for a closed period are retained for owner review without changing the closed journal balances. Review does not post a correction. Confirm stock and cash before recording any necessary current-period adjustment. Old-period skips, stops and new opening funds are blocked. Paying an existing obligation in the open period is allowed. Historical imports stay separate.
+
 ### Dispatch during a connection interruption
 
 The signed-in retry queue reserves both sales and own-shop transfers. Unconfirmed wholesale debt reduces available credit locally. Confirmed IDs prevent double deductions after a lost response. The server remains authoritative. If another tab changes the queue, refresh before trying again and check the pending reference first. This does not reserve stock on other devices. Physical device verification remains pending.

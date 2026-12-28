@@ -1,4 +1,10 @@
 export const words: Record<string, [string, string]> = {
+ closePeriod:["Close accounting period","የሂሳብ ጊዜ ዝጋ"],
+ through:["Through","እስከ"],entries:["Journal entries","የመዝገብ ብዛት"],
+ periodClosed:["Accounting period closed. Review this entry.","የሂሳብ ጊዜው ተዘግቷል። መዝገቡን ይፈትሹ።"],
+ changedJournal:["Records changed. Refresh and review before closing.","መዝገቡ ተቀይሯል። ከመዝጋትዎ በፊት ያድሱና ይፈትሹ።"],
+ badPeriod:["Choose a completed month after the last close.","ከመጨረሻው መዝጊያ በኋላ ያለቀ ወር ይምረጡ።"],
+ openReview:["Resolve pending reviews before closing.","ከመዝጋትዎ በፊት የሚጠብቁ ግምገማዎችን ያጠናቅቁ።"],
  expensePlan:["Unpaid expense schedule","ያልተከፈለ የወጪ ዕቅድ"],salary:["Salary","ደመወዝ"],openingFunds:["Opening funds","መነሻ ገንዘብ"],cash:["Cash","ጥሬ ገንዘብ"],mobile:["Mobile money","የሞባይል ገንዘብ"],funds:["Payment account","የክፍያ ሂሳብ"],
 	onlineCredit:["Connect to record wholesaler credit or partial payments.","የጅምላ ነጋዴ ብድር ወይም ከፊል ክፍያ ለመመዝገብ ኢንተርኔት ያገናኙ።"],
  destination:["Register shop or wholesaler","ሱቅ ወይም ጅምላ ነጋዴ ይመዝግቡ"],
