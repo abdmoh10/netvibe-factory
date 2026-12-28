@@ -7,7 +7,12 @@ import {
 	type Command,
 	type State,
 } from "../src/domain";
-import { millReport, millStock } from "../src/millMetrics";
+import {
+	creditStatements,
+	matchesStatement,
+	millReport,
+	millStock,
+} from "../src/millMetrics";
 import { backup, recover } from "../src/backup";
 
 test("mill supplier and customer credit, settlement, margin and encrypted recovery", async () => {
@@ -140,4 +145,19 @@ test("mill supplier and customer credit, settlement, margin and encrypted recove
 	const open = balances(restored.events);
 	assert.equal(open.size, 1);
 	assert.equal(open.get(invoice)?.due, 25000);
+
+	const statements = creditStatements(restored.events);
+	assert.equal(statements.length, 2);
+	const supplier = statements.find((r) => matchesStatement(r, " r1 "));
+	assert.equal(supplier?.initial, 10000);
+	assert.equal(supplier?.due, open.get(invoice)?.due);
+	assert.equal(supplier?.payments[0].remaining, 25000);
+	const closed = statements.find((r) => matchesStatement(r, "R2"));
+	assert.equal(closed?.id, customer);
+	assert.equal(closed?.due, 0);
+	assert.equal(closed?.payments[0].date, "2026-12-28");
+	assert.equal(
+		statements.some((r) => matchesStatement(r, "missing")),
+		false,
+	);
 });

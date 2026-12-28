@@ -2,6 +2,7 @@
 
 Independent web application for bakeries, flour mills and pasteurized dairy businesses. Development build for synthetic data only. See [status and limitations](docs/STATUS.md).
 
+In a mill owner account, open Customer and supplier balances → Payment history. Search a receipt to reconcile the original credit invoice, initial payment and later collections or supplier payments. Cash-only transactions are excluded.
 ## Local practice
 
 Use Node 24. Run `npm ci`, then `npm run dev`. Open the local address Vite prints. The development server provides sample identities and an in-memory SQLite database. Keep it on localhost. Restarting resets server data. Browser retry commands persist encrypted in IndexedDB, so use a dedicated browser profile.
