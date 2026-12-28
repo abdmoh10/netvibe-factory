@@ -1,5 +1,7 @@
 # NetVibeFactory
 
+Open Activity and traceability to see the latest active date first. Tap a date to view its records, or Show older dates for the next 14 active days.
+
 The owner dashboard shows all-time net cash. Expand Daily cash to select a single reporting date and see that day’s receipts, payments and net cash.
 
 Independent web application for bakeries, flour mills and pasteurized dairy businesses. Development build for synthetic data only. See [status and limitations](docs/STATUS.md).

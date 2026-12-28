@@ -1,3 +1,4 @@
+import { ActivityDays } from "./ActivityDays";
 import { MillReceipts } from "./MillReceipts";
 import { MillBalances } from "./MillBalances";
 import { millStock } from "./millMetrics";
@@ -11,7 +12,6 @@ import { DeviceForm } from "./DeviceForm";
 import { deviceActions, type Shift } from "./device";
 import {
 	batches,
-	businessDay,
 	historicalTypes,
 	ingredients,
 	type Pack,
@@ -608,7 +608,8 @@ export function Workspace({
 							{daily && (
 								<details>
 									<summary>
-										{t("Daily cash", "ዕለታዊ ገንዘብ")} · {date(reportDate || view.today)}
+										{t("Daily cash", "ዕለታዊ ገንዘብ")} ·{" "}
+										{date(reportDate || view.today)}
 									</summary>
 									<label>
 										{t("Date (Gregorian)", "ቀን (እ.ኤ.አ.)")}
@@ -1378,66 +1379,62 @@ export function Workspace({
 						</>
 					)}
 					{view.events && (
-						<details>
-							<summary>{t("Activity and traceability", "የሥራ ታሪክ")}</summary>
-							{view.events
-								.slice()
-								.reverse()
-								.map((e) => (
-									<article key={e.id}>
-										<strong>
-											{w(e.command.action)} · {date(businessDay(e))}
-										</strong>
-										{"recordedAt" in e.command && e.command.recordedAt && (
-											<div>
-												{t("Synced", "የተላከበት ቀን")} · {date(e.time)}
-											</div>
-										)}
-										{e.command.action === "review" ? (
-											<ReviewItem
-												id={e.id}
-												command={e.command}
-												lots={view.lots}
-												w={w}
-												t={t}
-											/>
-										) : (
-											Object.entries(e.command)
-												.filter(([k]) => k !== "action" && k !== "attachment")
-												.map(([k, v]) => (
-													<div key={k}>
-														{w(
-															k === "record" && e.command.action === "make"
+						<ActivityDays events={view.events} date={date} t={t}>
+							{(e) => (
+								<article key={e.id}>
+									<strong>{w(e.command.action)}</strong>
+									{"recordedAt" in e.command && e.command.recordedAt && (
+										<div>
+											{t("Synced", "የተላከበት ቀን")} · {date(e.time)}
+										</div>
+									)}
+									{e.command.action === "review" ? (
+										<ReviewItem
+											id={e.id}
+											command={e.command}
+											lots={view.lots}
+											w={w}
+											t={t}
+										/>
+									) : (
+										Object.entries(e.command)
+											.filter(([k]) => k !== "action" && k !== "attachment")
+											.map(([k, v]) => (
+												<div key={k}>
+													{w(
+														k === "paidCents"
+															? t("Paid now", "አሁን የተከፈለ")
+															: k === "record" && e.command.action === "make"
 																? "process"
 																: k,
-														)}{" "}
-														·{" "}
-														{Array.isArray(v)
-															? v
-																	.map(
-																		(i) =>
-																			`${i.source} · ${i.used / 1000} ${w("kg")}`,
-																	)
-																	.join(", ")
-															: k === "ingredient" ||
-																	k === "product" ||
-																	k === "kind"
-																? w(String(v))
-																: k === "cents"
-																	? money(Number(v))
-																	: k === "loaves" || k === "packs"
-																		? v
-																		: typeof v === "number"
-																			? v / 1000
-																			: k === "method"
-																				? w(v)
-																				: v}
-													</div>
-												))
-										)}
-									</article>
-								))}
-						</details>
+													)}{" "}
+													·{" "}
+													{Array.isArray(v)
+														? v
+																.map(
+																	(i) =>
+																		`${i.source} · ${i.used / 1000} ${w("kg")}`,
+																)
+																.join(", ")
+														: k === "ingredient" ||
+																k === "product" ||
+																k === "kind"
+															? w(String(v))
+															: k === "cents" || k === "paidCents"
+																? money(Number(v))
+																: k === "loaves" || k === "packs"
+																	? v
+																	: typeof v === "number"
+																		? v / 1000
+																		: k === "method"
+																			? w(v)
+																			: v}
+												</div>
+											))
+									)}
+								</article>
+							)}
+						</ActivityDays>
 					)}
 				</>
 			)}
