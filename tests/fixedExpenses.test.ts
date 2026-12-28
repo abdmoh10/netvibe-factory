@@ -38,7 +38,7 @@ test("month-end salary keeps its anchor, prevents duplicates, and survives encry
 	const payment = { ...salary, schedule, dueDate: "2028-02-29" };
 	assert.throws(() => record("2028-02-28", payment));
 	assert.throws(() => record("2028-02-29", { ...payment, cents: 1 }));
-	assert.equal(millReport(state, "2028-02-01", "2028-02-29").operating, 0);
+	assert.equal(millReport(state, "2028-02-01", "2028-02-29").operating, 500000);
 	record("2028-02-29", payment);
 	assert.throws(() => record("2028-02-29", payment), /duplicate/);
 	assert.equal(next(), "2028-03-31");
@@ -86,4 +86,52 @@ test("one time, skip, late daily confirmation and stop only count actual payment
 			}),
 		/denied/,
 	);
+});
+test("30,000 ETB monthly salary costs 1,000 a day while cash follows payday", () => {
+	const { state, record } = setup();
+	const pay = { ...salary, cents: 3000000 };
+	const schedule = record("2026-04-25", { ...pay, frequency: "monthly" });
+	const report = (from: string, to = from) => millReport(state, from, to);
+	assert.equal(report("2026-04-01").estimated, -100000);
+	assert.equal(report("2026-04-25").estimated, -100000);
+	assert.equal(report("2026-04-01", "2026-04-15").monthly, 1500000);
+	assert.equal(summary(state, "2026-04-01").costs, 0);
+	assert.equal(summary(state, "2026-04-25").costs, 3000000);
+	record("2026-06-02", { ...pay, schedule, dueDate: "2026-05-25" });
+	assert.equal(summary(state, "2026-06-02").costs, 3000000);
+	assert.equal(report("2026-06-02").operating, 100000);
+	assert.equal(report("2026-04-01", "2026-05-31").operating, 6000000);
+	record("2026-06-25", {
+		action: "skipExpense",
+		schedule,
+		dueDate: "2026-06-25",
+	});
+	record("2026-06-26", {
+		action: "stopExpense",
+		schedule,
+		dueDate: "2026-07-25",
+	});
+	assert.equal(report("2026-06-02", "2026-08-03").operating, 0);
+	assert.equal(report("2026-04-16", "2026-06-02").operating, 4500000);
+});
+test("daily portions reconcile for 28, 29, 30 and 31 days with same-name one-time costs", () => {
+	const { state, record } = setup();
+	record("2027-02-20", { ...salary, frequency: "monthly" });
+	record("2027-02-21", salary);
+	for (const [month, count] of [
+		["2027-02", 28],
+		["2027-03", 31],
+		["2027-04", 30],
+		["2028-02", 29],
+	] as const) {
+		let sum = 0;
+		for (let i = 1; i <= count; i++) {
+			const day = month + "-" + String(i).padStart(2, "0");
+			sum += millReport(state, day, day).monthly;
+		}
+		assert.equal(sum, salary.cents);
+	}
+	assert.deepEqual(millReport(state, "2027-02-01", "2027-02-28").expenses, [
+		["Salary", 1000000],
+	]);
 });
