@@ -489,11 +489,14 @@ export function businessDay({
 	return day(accepted);
 }
 
-export function summary(state: Pick<State, "events">, date?: string) {
+export function summary(state: Pick<State, "events">, date?: string, through = date) {
 	let sales = 0,
 		costs = 0;
 	for (const entry of state.events) {
-		if (date && businessDay(entry) !== date) continue;
+		if (date && through) {
+			const day = businessDay(entry);
+			if (day < date || day > through) continue;
+		}
 		const c = entry.command;
 		if (c.action === "sell") sales += c.paidCents ?? c.cents;
 		if (c.action === "settle") {

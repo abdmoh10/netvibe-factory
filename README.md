@@ -1,5 +1,7 @@
 # NetVibeFactory
 
+Mill owners can select Last month (Gregorian) or a custom range and expand Net cash for this period. Cash includes payments and collections on their actual dates. Estimated operating profit includes invoiced sales and monthly allocations. Synthetic coverage includes leap February and late salary payments. Physical phone verification remains pending.
+
 Mill owners can use Add expense → One time, Daily or Monthly online. Saving records the first payment today. Use distinct notes for separate schedules. Fixed expenses shows the next unpaid date per schedule. Refresh after midnight. Confirm each payment once, skip an unpaid occurrence or stop future repeats. No automatic debit or cash entry. Gregorian months use the original day or the last available day. Daily cash follows payment dates in Ethiopia. Estimated operating profit spreads monthly costs across every day of each Gregorian month from the first payment month, including days before payday. This month includes only elapsed days through today. A full month counts exactly once. Late payments affect cash only. Skip excludes that month and Stop ends allocations from the next unpaid month. These actions can revise historical estimates. One-time and daily expenses still count on payment dates. Offline expenses remain one-time. Physical device verification pending.
 
 Tap Stock to show or hide batches. It starts collapsed online and expanded on an unlocked offline device. The count includes all listed batches.

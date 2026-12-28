@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import type { State } from "./domain";
-import { millReport } from "./millMetrics";
+import { millReport, previousMonth } from "./millMetrics";
 
 export function MillReport({
 	state,
@@ -59,6 +59,13 @@ export function MillReport({
 							{t("This month (Gregorian)", "ይህ ወር (እ.ኤ.አ.)")}
 						</button>
 					</div>
+					<button type="button" onClick={() => {
+						const period = previousMonth(today);
+						setStart(period.start);
+						setEnd(period.end);
+					}}>
+						{t("Last month (Gregorian)", "ያለፈው ወር (እ.ኤ.አ.)")}
+					</button>
 					<label>
 						{t("From (Gregorian)", "ከ (እ.ኤ.አ.)")}
 						<input
@@ -127,6 +134,12 @@ export function MillReport({
 									)}
 								</small>
 							</article>
+							<details>
+								<summary>{t("Net cash for this period", "የዚህ ጊዜ የተጣራ ገንዘብ")} · {money(report.cash.net)}</summary>
+								<p>{t("Cash received", "የገባ ገንዘብ")} · {money(report.cash.sales)}</p>
+								<p>{t("Cash paid", "የተከፈለ ገንዘብ")} · {money(report.cash.costs)}</p>
+								<p>{t("Includes collections and supplier payments on the payment date. Unpaid balances are excluded.", "የተሰበሰበ ዕዳና ለአቅራቢ የተከፈለው በክፍያው ቀን ይቆጠራል። ያልተከፈለ ቀሪ ሂሳብ አይካተትም።")}</p>
+							</details>
 							<strong>
 								{t("Flour extraction", "የዱቄት ምርት መጠን")} ·{" "}
 								{yieldText(report.products.flour.made, report.used)}

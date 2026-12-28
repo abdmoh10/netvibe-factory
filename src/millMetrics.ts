@@ -1,4 +1,4 @@
-import { batches, businessDay, type State } from "./domain";
+import { batches, businessDay, summary, type State } from "./domain";
 
 // A monthly schedule covers whole Gregorian months, starting with the first payment month.
 // Round cumulative cents at each boundary so adjacent reports add up exactly.
@@ -59,6 +59,13 @@ function monthlyCosts(events: State["events"], from: string, to: string) {
 		total += amount;
 	}
 	return { plans, expenses, total };
+}
+
+export function previousMonth(today: string) {
+	const last = new Date(today);
+	last.setUTCDate(0);
+	const end = last.toISOString().slice(0, 10);
+	return { start: end.slice(0, 8) + "01", end };
 }
 
 export function millReport(state: State, from: string, to: string) {
@@ -166,6 +173,7 @@ export function millReport(state: State, from: string, to: string) {
 	}
 	const revenue = products.flour.revenue + products.bran.revenue;
 	return {
+		cash: summary(state, from, to),
 		revenue,
 		wheatCost,
 		operating,
