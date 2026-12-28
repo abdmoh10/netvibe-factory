@@ -58,6 +58,11 @@ try {
 		await assert.rejects(verifyPair(bindings, Date.now()));
 		await (await pilot.getWorker()).scheduled();
 		await verifyPair(bindings, Date.now());
+		await verifyPair({ ...bindings, SNAPSHOT_KEY: { get: async () => key } }, Date.now());
+		await assert.rejects(verifyPair({
+			...bindings,
+			SNAPSHOT_KEY: { get: async () => "invalid" },
+		}, Date.now()), /Invalid snapshot key/);
 		await assert.rejects(verifyPair(bindings, Date.now() + 37 * 3600000));
 		await primary.prepare("DELETE FROM factory_archive WHERE path LIKE '%.nvfs'").run();
 		await assert.rejects(verifyPair(bindings, Date.now()));

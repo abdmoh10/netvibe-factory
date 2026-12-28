@@ -220,3 +220,9 @@ The scheduled snapshot Worker can use ARCHIVE_DB and REPLICA_DB instead of R2. K
 Development only. No automatic deletion. Check storage headroom before scheduling and monitor growth. Same-account copies share quota and administrator risk. The existing R2 monitor does not cover D1. Require an independent recovery copy, missed-run detection and a staging restore before activation. SQLite simulations do not verify Cloudflare Worker CPU or database limits.
 
 D1 monitor · Use the separate scheduled dist-worker/d1Monitor.js with both archive bindings, matching source and key, and no application database. The monitor authenticates the newest dated pair and fails on missing data, mismatched paths or age over 36 hours. Paths within a UTC day sort by random ID, so schedule one snapshot per day. A failed Worker invocation needs a separate alert channel. No live monitoring or paging has been configured. The local Miniflare drill uses synthetic data and removes only its temporary primary copy to exercise replica recovery.
+
+## Factory archive setup · 28 December 2026
+
+The two production archive databases now exist with empty factory_archive tables. The scheduled configurations are prepared only. The snapshot job runs at 00:15 UTC and the independent check at 01:30 UTC after deployment. Neither exposes a public URL. Only the writer binds the application database. Both use the Workers-scoped FACTORY_PRODUCTION_SNAPSHOT_KEY from Secrets Store. The operator must preserve the same 64 hexadecimal characters outside Cloudflare before saving the secret. Never rotate it without retaining older recovery keys.
+
+Before release, verify the scheduled execution, recover an authenticated copy in isolation, check storage and free-plan limits, and establish independent retention and missed-run alerts. These databases share an account. No live recovery or notification delivery is implied.

@@ -115,7 +115,7 @@ type Env = {
 	ARCHIVE_DB?: D1Database;
 	REPLICA_DB?: D1Database;
 	FACTORY_SOURCE: string;
-	SNAPSHOT_KEY: string;
+	SNAPSHOT_KEY: string | { get(): Promise<string> };
 };
 export default {
 	async scheduled(_event: ScheduledController, env: Env) {
@@ -137,7 +137,7 @@ export default {
 				},
 				primary ? d1Archive(primary) : destination(env.ARCHIVE!),
 				env.FACTORY_SOURCE,
-				env.SNAPSHOT_KEY,
+				typeof env.SNAPSHOT_KEY === "string" ? env.SNAPSHOT_KEY : await env.SNAPSHOT_KEY.get(),
 				secondary ? d1Archive(secondary) : env.REPLICA ? destination(env.REPLICA) : undefined,
 			);
 			console.info("Factory snapshot verified", marker.verified, marker.bytes);

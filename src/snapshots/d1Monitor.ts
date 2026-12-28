@@ -5,14 +5,14 @@ type Env = {
 	ARCHIVE_DB: D1Database;
 	REPLICA_DB: D1Database;
 	FACTORY_SOURCE: string;
-	SNAPSHOT_KEY: string;
+	SNAPSHOT_KEY: string | { get(): Promise<string> };
 };
 
 export async function verifyPair(env: Env, now: number) {
 	const source = env.FACTORY_SOURCE;
 	if (!/^netvibe-factory-[a-z0-9-]+$/.test(source) ||
 		env.ARCHIVE_DB === env.REPLICA_DB) throw Error("Invalid archive configuration");
-	const key = await loadKey(env.SNAPSHOT_KEY);
+	const key = await loadKey(typeof env.SNAPSHOT_KEY === "string" ? env.SNAPSHOT_KEY : await env.SNAPSHOT_KEY.get());
 	let path = "";
 	for (const db of [env.ARCHIVE_DB, env.REPLICA_DB]) {
 		const latest = await db.prepare(
