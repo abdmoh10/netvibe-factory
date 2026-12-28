@@ -57,11 +57,17 @@ test("offline sales stay ordered and isolated through partial replay and reconne
 	);
 	const confirmed = new Set<string>();
 	let offline = true;
+	let invalid = "";
+
 	globalThis.fetch = async (_, init) => {
 		if (init?.body) {
 			const { command, id } = JSON.parse(String(init.body));
 			if (offline && command.customer === "two") throw Error("offline");
 			confirmed.add(id);
+			if (invalid === "missing") return Response.json({ ok: true });
+			if (invalid === "wrong") return Response.json({ ok: true, id: "other", review: false });
+			if (invalid === "negative") return Response.json({ ok: false, id, review: false });
+			return Response.json({ ok: true, id, review: false });
 		}
 		return Response.json({ ok: true });
 	};
@@ -69,6 +75,11 @@ test("offline sales stay ordered and isolated through partial replay and reconne
 	assert.deepEqual([...confirmed], [entries[0].id]);
 	assert.equal((await q.list()).length, 2);
 	offline = false;
+	for (invalid of ["missing", "wrong", "negative"]) {
+		await assert.rejects(q.sync(), /retry/);
+		assert.deepEqual(await q.list(), entries);
+	}
+	invalid = "";
 	await q.sync();
 	assert.deepEqual(
 		[...confirmed],

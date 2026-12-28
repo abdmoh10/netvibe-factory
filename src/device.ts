@@ -10,7 +10,7 @@ import {
 	type Recipe,
 	type State,
 } from "./domain";
-import { commandId, queue } from "./queue";
+import { commandId, confirmedReview, queue } from "./queue";
 import { request, type Session } from "./session";
 
 export const shift = 12 * 3600000;
@@ -252,7 +252,7 @@ export async function reconcile(
 				},
 				site.role,
 			);
-			if (response.review) reviews++;
+			if (confirmedReview(response, id)) reviews++;
 		}
 		const replacement = data.pending.length ? await fresh(user, site) : initial;
 		await write(replacement, key, locked.salt, locked.rev);

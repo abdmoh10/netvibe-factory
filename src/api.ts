@@ -288,7 +288,7 @@ RETURNING seq`,
 			const prior = JSON.stringify(stored);
 			return previous.actor === uid &&
 				(prior === payload || prior === withoutTime)
-				? c.json({ ok: true, review: previous.command.action === "review" })
+				? c.json({ id, ok: true, review: previous.command.action === "review" })
 				: c.json({ error: "duplicate" }, 409);
 		}
 		const time = new Date().toISOString();
@@ -326,7 +326,7 @@ SELECT ?,?,?,?,?,?,? WHERE EXISTS (${membership} AND tenant=? AND branch=? AND r
 			s.industry,
 		);
 		return result.length
-			? c.json({ ok: true, review })
+			? c.json({ id, ok: true, review })
 			: c.json({ error: "retry" }, 409);
 	});
 	return app;
