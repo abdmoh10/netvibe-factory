@@ -8,7 +8,7 @@ import {
 	type State,
 	type Command,
 } from "../src/domain";
-import { millReport } from "../src/millMetrics";
+import { millReport, previousMonth } from "../src/millMetrics";
 const site = {
 	industry: "mill",
 	role: "owner",
@@ -134,4 +134,20 @@ test("daily portions reconcile for 28, 29, 30 and 31 days with same-name one-tim
 	assert.deepEqual(millReport(state, "2027-02-01", "2027-02-28").expenses, [
 		["Salary", 1000000],
 	]);
+});
+
+test("previous month reconciles cash separately from accrued salary", () => {
+	assert.deepEqual(previousMonth("2028-01-01"), { start: "2027-12-01", end: "2027-12-31" });
+	const { start, end } = previousMonth("2028-03-31");
+	assert.equal(end, "2028-02-29");
+	const { record, state } = setup();
+	const schedule = record("2028-01-31", { ...salary, frequency: "monthly" });
+	record(start, { ...salary, cents: 120 });
+	record(end, { ...salary, cents: 300 });
+	record("2028-03-01", { ...salary, schedule, dueDate: end });
+	const feb = millReport(state, start, end);
+	assert.deepEqual(feb.cash, { sales: 0, costs: 420, net: -420 });
+	assert.equal(feb.estimated, -500420);
+	assert.equal(summary(state, end).net, -300);
+	assert.equal(millReport(state, "2028-03-01", "2028-03-01").cash.net, -500000);
 });
