@@ -1,5 +1,11 @@
 # NetVibeFactory
 
+Production web release preparation · 28 December 2026
+
+The dedicated production D1 schema was initialized with migrations 0001–0003 and verified empty with eight tables, three triggers and three application indexes. Firebase Spark password authentication is enabled. The Worker configuration is prepared only. Keep staging on its current configuration.
+
+Use npm run build:production for production Workers Builds on main. Set the production Firebase web client variables in the build environment. Verify the app ID and public client key against the production console separately. Pin FACTORY_RELEASE_SHA to the reviewed main commit only after verifying staging, independent encrypted recovery, alerts and rollback. Run node checks/production.cjs again immediately before deploying with wrangler.production.json. The guard checks configuration and commit identity only. It cannot verify operational evidence. Do not enable unattended deployment or use staging native builds for production.
+
 Journal sync requires a positive acknowledgement with the original operation ID and explicit review status. Missing or mismatched confirmations retain encrypted entries. Retry with the same account and branch after the connection recovers. Never re-enter the sale. Upgrade the API before distributing clients. Rolling back to an older API pauses new-client sync until matching responses return. Physical device confirmation remains pending.
 
 Mill owners can select Last month (Gregorian) or a custom range and expand Net cash for this period. Cash includes payments and collections on their actual dates. Estimated operating profit includes invoiced sales and monthly allocations. Synthetic coverage includes leap February and late salary payments. Physical phone verification remains pending.
