@@ -5,7 +5,7 @@ import { derive } from "./backup";
 import {
 	apply,
 	type Command,
-	directory,
+	shiftDirectory,
 	type Destination,
 	day,
 	type Pack,
@@ -19,7 +19,7 @@ export const shift = 12 * 3600000;
 export const deviceActions = ["receive", "make", "sell", "transfer", "expense"];
 type Sheet = Scope & {
 	lots: State["lots"];
- destinations?: Array<Pick<Destination,"name"|"kind">&{id:string}>;
+ destinations?: Array<Pick<Destination,"name"|"kind">&{id:string;availableCents?:number|null}>;
 	presets?: Recipe[];
 	packOptions?: Pack[];
 	today: string;
@@ -111,7 +111,7 @@ async function fresh(user: Session, site: Scope): Promise<Data> {
 			...scopeOf(v),
 			lots: v.lots,
  ...(site.industry==="mill" && (site.role==="sales"||site.role==="owner") ? {
- destinations:(v.events?directory(v.events):v.destinations??[]).map(({id,kind,name})=>({id,kind,name})),
+ destinations:(v.events?shiftDirectory(v.events):v.destinations??[]).map(({id,kind,name,availableCents})=>({id,kind,name,availableCents})),
  } : {}),
 			presets: v.presets,
 			packOptions: v.packOptions,
@@ -195,9 +195,11 @@ export async function localShift(password: string) {
 		count: () => data.pending.length,
 		async add(command: Command) {
 			if (!deviceActions.includes(command.action)) throw Error("denied");
-			// Outstanding credit may change on another device during the shift.
- if(command.action==="sell" && command.destinationId && command.paidCents!==undefined && command.paidCents<command.cents)throw Error("onlineCredit");
- const base = await read();
+			const base = await read();
+ // Pre-upgrade shifts lack a credit policy. Require renewal before taking credit.
+ if(command.action==="sell" && command.destinationId && command.paidCents!==undefined &&
+    command.paidCents<command.cents && base.destinations?.find(d=>d.id===command.destinationId)?.availableCents===undefined)
+    throw Error("onlineCredit");
 			const expected = rev;
 			const state: State = {
 				lots: base.lots.map((l) => ({ ...l })),
@@ -210,8 +212,12 @@ export async function localShift(password: string) {
 					}),
 				),
 			};
-			for(const {id,name,kind} of base.destinations??[]){
- state.events.push({id,actor:data.uid,time:new Date(data.created).toISOString(),command:{action:"destination",name,kind}});
+			for(const {id,name,kind,availableCents} of base.destinations??[]){
+ state.events.push({id,actor:data.uid,time:new Date(data.created).toISOString(),command:{action:"destination",name,kind,limitCents:availableCents??undefined}});
+ }
+ // Subtract earlier unpaid amounts once, without replaying their stock movements.
+ for(const pending of data.pending){
+  if(pending.command.action==="sell" && pending.command.destinationId)state.events.push(pending);
  }
  const event = {
 				id: commandId(),
