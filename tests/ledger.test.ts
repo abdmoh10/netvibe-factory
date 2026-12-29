@@ -1,7 +1,7 @@
 import {millReport} from "../src/millMetrics";
 import test from "node:test";
 import assert from "node:assert/strict";
-import {ledger} from "../src/ledger";
+import {ledger,countedDifference} from "../src/ledger";
 import {fixedExpenses,apply,balances,summary,type State,type Command} from "../src/domain";
 
 test("mill journal reconciles cash, inventory, VAT, open invoices and internal returns",()=>{
@@ -24,6 +24,15 @@ test("mill journal reconciles cash, inventory, VAT, open invoices and internal r
  record("o",{action:"settle",direction:"out",invoice:"w",before:6000,cents:1000,reference:"out"},"02");
  record("x",{action:"expense",note:"Transport",cents:500},"02");
  const report=read();
+ assert.equal(report.reconciled,true);
+ const first=ledger(site,events,"2026-12-01","2026-12-01");
+ assert.equal(first.reconciled,true);
+ assert.equal(first.checks.find(c=>c.account==="payable")?.expected,-6000);
+ assert.equal(first.checks.find(c=>c.account==="receivable")?.expected,0);
+ assert.equal(report.checks.find(c=>c.account==="receivable")?.expected,4000);
+ assert.equal(report.checks.find(c=>c.account==="payable")?.expected,-5000);
+ const orphan:State["events"][number]={id:"extra",time:"2026-12-03T10:00:00Z",actor:"demo",command:{action:"settle",direction:"in",invoice:"missing",before:100,cents:100,reference:"missing"}};
+ assert.equal(ledger(site,[...events,orphan],"2026-12-01","2026-12-31").reconciled,false);
  assert.equal(report.debits,report.credits);
  assert.equal(report.assets,report.liabilities+report.earnings);
  assert.equal(report.netCash,summary({events}).net);
@@ -127,4 +136,13 @@ test("first unpaid payroll is a liability until confirmed and cannot be paid twi
  assert.equal(paid.debits,paid.credits);
  assert.equal(fixedExpenses(state.events).get(schedule)?.dueDate,"2028-03-10");
  assert.deepEqual(read(dueDate),ledger(scope,state.events.slice(0,1),"2028-02-01",dueDate));
+});
+test("optional statement comparison preserves cents and rejects invalid precision",()=>{
+ assert.equal(countedDifference("",10),undefined);
+ assert.equal(countedDifference("0",10),-10);
+ assert.equal(countedDifference("10,2",1019),1);
+ assert.equal(countedDifference("-0.01",-1),0);
+ assert.equal(countedDifference("2.003",200),null);
+ assert.equal(countedDifference("1e3",0),null);
+ assert.equal(countedDifference("9999999999999999",0),null);
 });

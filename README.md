@@ -1,5 +1,9 @@
 # NetVibeFactory
 
+### Mill closing checks · 29 December 2026
+
+Open General ledger → Check closing balances. The owner can compare cash, bank and mobile balances with actual amounts in ETB, including cents. These optional inputs are temporary and never post adjustments. The screen blocks closing for entered differences or a mismatch between the ledger and the branch payment and invoice records through the selected date. This UI check cannot verify external statements, missing transactions or unsynced devices. Sync before closing. Synthetic coverage includes partial payments, date cutoffs, unmatched collections and decimal input. Next verify staging, recovery and physical devices separately.
+
 ### Mill account transfers · 29 December 2026
 
 Sync all devices first. The online owner records a completed cash, bank or mobile money transfer with a unique branch reference. This records no external payment instruction. Fees require a separate expense. Book balances exclude pending work. The server rejects duplicate references, identical accounts and transfers above the recorded source balance. The journal debits the destination and credits the source. Cash flow excludes both legs. Synthetic check in ETB starts with 100 cash, deposits 80 and moves 30 from bank to mobile. Expect 20 cash, 50 bank, 30 mobile and zero profit or net flow. Live recovery and device checks remain separate.

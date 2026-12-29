@@ -1,9 +1,10 @@
 import {useState,useMemo} from "react";
-import {accounts,chart,ledger} from "./ledger";
+import {countedDifference,accounts,chart,ledger} from "./ledger";
 import {closedThrough,monthEnd,type State} from "./domain";
 import type {Scope} from "./access";
 
 export function MillLedger({site,events,today,t,w,money,closeMonth,blocked}:{blocked:boolean;closeMonth:(date:string)=>void;site:Scope;events:State["events"];today:string;t:(a:string,b:string)=>string;w:(key:string)=>string;money:(n:number)=>string}){
+ const [counts,setCounts]=useState<Record<string,string>>({});
  const [open,setOpen]=useState(false);
  const [from,start]=useState(today.slice(0,7)+"-01");
  const [to,end]=useState(today);
@@ -12,6 +13,15 @@ export function MillLedger({site,events,today,t,w,money,closeMonth,blocked}:{blo
   if(!open)return;
   try{return ledger(site,events,from,to);}catch{return null;}
  },[open,site,events,from,to]);
+ const funds=["cash","bank","mobile"] as const;
+ const prefix=JSON.stringify([site.tenant,site.branch,from,to,events.length,events[events.length-1]?.id]);
+ const comparisons=funds.map(account=>{
+  const key=prefix+account;
+  const input=counts[key]??"";
+  const closing=report?.trial[account].closing??0;
+  return {account,key,input,closing,diff:countedDifference(input,closing)};
+ });
+ const discrepancy=comparisons.some(c=>c.diff!==undefined&&c.diff!==0);
  const locked=closedThrough(events);
  const previous=new Date(today);
  previous.setUTCDate(0);
@@ -28,6 +38,18 @@ export function MillLedger({site,events,today,t,w,money,closeMonth,blocked}:{blo
  <label>{t("Through","እስከ")}<input type="date" value={to} max={today} onChange={e=>end(e.target.value)}/></label>
  {report===null&&<p role="alert">{t("Check dates and branch records. Ledger unavailable.","ቀንና መዝገቦችን ያረጋግጡ። መዝገቡ አይገኝም።")}</p>}
  {report&&<>
+ <details>
+ <summary>{t("Check closing balances","የመዝጊያ ሂሳቦችን ያረጋግጡ")} · {to}</summary>
+ <p>{t("Ledger compared with payments and outstanding invoices. Credit balances show as negative.","ዋናው መዝገብ ከክፍያዎችና ከቀሪ ሂሳቦች ጋር ተነጻጽሯል። ክሬዲት በአሉታዊ ቁጥር ይታያል።")}</p>
+ {report.checks.map(c=><div key={c.account}>{label(c.account)} · {money(c.expected)} · {c.difference===0?t("Matches","ይዛመዳል"):money(c.difference)}</div>)}
+ <p>{t("Optional. Compare with counted cash or a statement at the end of this day. Entries stay on this screen only.","አማራጭ። በዚህ ቀን መጨረሻ ከተቆጠረ ገንዘብ ወይም ከሂሳብ መግለጫ ጋር ያነጻጽሩ። መረጃው እዚህ ማያ ገጽ ላይ ብቻ ይቆያል።")}</p>
+ {comparisons.map(({account,key,input,closing,diff})=><label key={key}>
+ {label(account)} · {money(closing)} · {t("Actual ETB","ትክክለኛ ብር")}
+ <input inputMode="decimal" autoComplete="off" maxLength={18} value={input} onChange={e=>setCounts({...counts,[key]:e.target.value})}/>
+ <span aria-live="polite">{diff===undefined?"":diff===null?w("fields"):diff===0?t("Matches","ይዛመዳል"):(diff>0?t("Over","ትርፍ"):t("Short","ጉድለት"))+" · "+money(Math.abs(diff))}</span>
+ </label>)}
+ </details>
+ {(!report.reconciled||discrepancy)&&<p role="alert">{t("Review differences before closing. Check dates and sync devices.","ከመዝጋትዎ በፊት ልዩነቶችንና ቀኖችን ያረጋግጡ። መሣሪያዎችን ያመሳስሉ።")}</p>}
  <h3>{t("Profit and loss","ትርፍና ኪሳራ")}</h3>
  <p>{label("revenue")} · {money(report.trial.revenue.credit)}<br/>{label("cost")} · {money(report.trial.cost.debit)}<br/>{label("salary")} · {money(report.trial.salary.debit)}<br/>{label("expense")} · {money(report.trial.expense.debit)}</p>
  <p>{t("Period result","የጊዜው ውጤት")} · {money(report.result)}</p>
@@ -55,7 +77,7 @@ export function MillLedger({site,events,today,t,w,money,closeMonth,blocked}:{blo
  {to>locked&&to<=last&&monthEnd(to)===to&&from===to.slice(0,7)+"-01"&&<details>
  <summary>{w("closePeriod")}</summary>
  <p>{t("Sync every device and check all earlier months first. Closing locks opening balances and all months through this date. Late entries go to review. This cannot be undone.","ሁሉንም መሣሪያዎች ያመሳስሉና ያለፉትን ወራት ይፈትሹ። መነሻ ሂሳብና እስከዚህ ቀን ያሉት ወራት ይዘጋሉ። የዘገዩ መዝገቦች ለግምገማ ይቀርባሉ። ማደስ አይቻልም።")}</p>
- <button type="button" disabled={blocked} onClick={()=>{
+ <button type="button" disabled={blocked||!report.reconciled||discrepancy} onClick={()=>{
  if(window.confirm(t("Permanently close all periods through ","እስከዚህ ቀን ያሉትን ሁሉንም ጊዜያት በቋሚነት ይዝጉ ")+to+"?"))closeMonth(to);
  }}>{w("closePeriod")} · {to}</button>
  </details>}
