@@ -1,5 +1,6 @@
 import {Funds} from "./Funds";
 import {latestRates,rateFor,type Rates} from "./domain";
+import {fundBalances} from "./domain";
 import {MillLedger} from "./MillLedger";
 import { FixedExpenses } from "./FixedExpenses";
 import { DestinationHistory } from "./DestinationHistory";
@@ -327,12 +328,13 @@ export function Workspace({
  obj.destinationId=party.id;obj.customer=party.name;
  if(internal)obj.action="transfer";
  }
+ if(action==="moveFunds"&&obj.fromFund===obj.toFund)return say("fields");
  if(action==="openingDebt"&&!confirm(t("Save this balance before all recorded activity?","ይህን ቀሪ ሂሳብ ከሁሉም መዝገቦች በፊት ላስቀምጥ?")))return;
  if(action==="openingFunds"&&!confirm(t("Confirm opening capital before all recorded activity. One entry per account.","ከሁሉም መዝገቦች በፊት ያለውን መነሻ ካፒታል ያረጋግጡ። በአንድ ሂሳብ አንድ ጊዜ ብቻ።")))return;
  if(obj.paidCents===0 || (obj.funds==="cash"&&action!=="openingFunds")) delete obj.funds;
  const result = schema.safeParse(scheduled ?? obj);
 				if (!result.success) return say("fields");
- if(view?.events&&!device&&(result.data.action==="skipExpense"||result.data.action==="stopExpense"||result.data.action==="openingDebt"||result.data.action==="openingFunds"||result.data.action==="destination"||result.data.action==="shopReturn"||party)){
+ if(view?.events&&!device&&(result.data.action==="skipExpense"||result.data.action==="stopExpense"||result.data.action==="moveFunds"||result.data.action==="openingDebt"||result.data.action==="openingFunds"||result.data.action==="destination"||result.data.action==="shopReturn"||party)){
  const snapshot:DispatchState={events:[...view.events],lots:view.lots.map(l=>({...l}))};
  apply(site,snapshot,{id:"preview",time:new Date().toISOString(),actor:"preview",command:result.data});
  }
@@ -734,6 +736,7 @@ export function Workspace({
  <button type="button" disabled={busy} onClick={()=>navigate("taxRates","form")}>{w("taxRates")}</button>
  <button type="button" disabled={busy} onClick={()=>navigate("openingFunds","form")}>{w("openingFunds")}</button>
  <button type="button" disabled={busy} onClick={()=>navigate("openingDebt","form")}>{w("openingDebt")}</button>
+ <button type="button" disabled={busy} onClick={()=>navigate("moveFunds","form")}>{w("moveFunds")}</button>
  <button type="button" disabled={busy} onClick={()=>navigate("destination","form")}>{w("destination")}</button>
  {view.events?.some(e=>e.command.action==="transfer")&&<button type="button" disabled={busy} onClick={()=>navigate("shopReturn","form")}>{w("shopReturn")}</button>}
  </>}
@@ -807,6 +810,14 @@ export function Workspace({
  <p>{t("Included in the price on future sales. Enter 0 for no VAT. Sync all devices before changing rates.","ለቀጣይ ሽያጮች በዋጋው ውስጥ ይካተታል። ተ.እ.ታ ከሌለ 0 ያስገቡ። ከለውጥ በፊት መሣሪያዎችን ያመሳስሉ።")}</p>
  {(["flourRate","branRate"] as const).map(k=><label key={k}>{w(k)}<input type="number" required name={k} min="0" max="100" step="0.01" defaultValue={rates?rates[k]/100:""}/></label>)}
  {field("note")}</>}
+ {action==="moveFunds"&&view?.events&&<>
+ <p>{t("Record a completed transfer only. This does not send money. Record fees separately as expenses.","የተጠናቀቀ ዝውውር ብቻ ይመዝግቡ። ይህ ገንዘብ አይልክም። የአገልግሎት ክፍያን እንደ ወጪ ይመዝግቡ።")}</p>
+ {Object.entries(fundBalances(view.events)).map(([key,value])=><div key={key}>{w(key)} · {(value/100).toFixed(2)} ETB</div>)}
+ {["fromFund","toFund"].map(key=><label key={key}>{w(key)}
+ <select name={key} required defaultValue=""><option value="">{t("Choose","ይምረጡ")}</option>
+ {["cash","bank","mobile"].map(account=><option key={account} value={account}>{w(account)}</option>)}</select></label>)}
+ {field("cents",w("cents"),"ETB")}{field("reference")}
+ </>}
  {action==="openingDebt"&&<>
  <p>{t("Only enter unpaid amounts from before setup. Skip invoices already recorded. Wholesale credit limits exclude these balances.","ከምዝገባ በፊት ያልተከፈለውን ብቻ ያስገቡ። የተመዘገቡ ደረሰኞችን አይድገሙ። ይህ በጅምላ ነጋዴ የብድር ገደብ አይካተትም።")}</p>
  <label>{t("Balance type","የሂሳብ ዓይነት")}<select required name="direction" defaultValue="">

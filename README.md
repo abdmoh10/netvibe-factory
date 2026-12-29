@@ -1,5 +1,9 @@
 # NetVibeFactory
 
+### Mill account transfers · 29 December 2026
+
+Sync all devices first. The online owner records a completed cash, bank or mobile money transfer with a unique branch reference. This records no external payment instruction. Fees require a separate expense. Book balances exclude pending work. The server rejects duplicate references, identical accounts and transfers above the recorded source balance. The journal debits the destination and credits the source. Cash flow excludes both legs. Synthetic check in ETB starts with 100 cash, deposits 80 and moves 30 from bank to mobile. Expect 20 cash, 50 bank, 30 mobile and zero profit or net flow. Live recovery and device checks remain separate.
+
 ### Mill opening balances
 
 Before first close, the online owner can enter the outstanding part of each legacy customer or supplier document once per direction and branch. Use unique references. Exclude transactions already captured. Entry date is the statement registration date. The ledger offsets opening receivables and payables against opening capital without sales, VAT, purchases or cash movement. Settle through balances. These unlinked amounts do not count toward registered wholesale limits. Synthetic example in ETB: 100 due in, 30 due out, collect 40 and pay 30 via bank. Expect 60 due in, 10 bank, 70 capital and zero profit. Device and live recovery verification remain separate.
