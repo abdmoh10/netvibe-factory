@@ -5,7 +5,7 @@ import { derive } from "./backup";
 import {
 	apply,
 	type Command,
-	shiftDirectory,
+	shiftDirectory,latestRates,type Rates,
 	type Destination,
 	day,
 	type Pack,
@@ -19,6 +19,7 @@ export const shift = 12 * 3600000;
 export const deviceActions = ["receive", "make", "sell", "transfer", "expense"];
 type Sheet = Scope & {
 	lots: State["lots"];
+ rates?:Rates;
  destinations?: Array<Pick<Destination,"name"|"kind">&{id:string;availableCents?:number|null}>;
 	presets?: Recipe[];
 	packOptions?: Pack[];
@@ -111,6 +112,7 @@ async function fresh(user: Session, site: Scope): Promise<Data> {
 			...scopeOf(v),
 			lots: v.lots,
  ...(site.industry==="mill" && (site.role==="sales"||site.role==="owner") ? {
+ rates:v.events?latestRates(v.events):v.rates,
  destinations:(v.events?shiftDirectory(v.events):v.destinations??[]).map(({id,kind,name,availableCents})=>({id,kind,name,availableCents})),
  } : {}),
 			presets: v.presets,
@@ -212,7 +214,8 @@ export async function localShift(password: string) {
 					}),
 				),
 			};
-			for(const {id,name,kind,availableCents} of base.destinations??[]){
+			if(base.rates)state.events.push({id:"policy",actor:data.uid,time:new Date(data.created).toISOString(),command:base.rates});
+ for(const {id,name,kind,availableCents} of base.destinations??[]){
  state.events.push({id,actor:data.uid,time:new Date(data.created).toISOString(),command:{action:"destination",name,kind,limitCents:availableCents??undefined}});
  }
  // Subtract earlier unpaid amounts once, without replaying their stock movements.

@@ -1,4 +1,5 @@
 import {Funds} from "./Funds";
+import {latestRates,rateFor,type Rates} from "./domain";
 import {MillLedger} from "./MillLedger";
 import { FixedExpenses } from "./FixedExpenses";
 import { DestinationHistory } from "./DestinationHistory";
@@ -39,7 +40,8 @@ import { words } from "./words";
 import "./style.css";
 
 type View = Scope & {
-	destinations?:Array<Pick<Destination,"kind"|"name">&{id:string;availableCents?:number|null}>;
+	rates?:Rates;
+ destinations?:Array<Pick<Destination,"kind"|"name">&{id:string;availableCents?:number|null}>;
  ownSales?: State["events"];
 	lots: State["lots"];
 	confirmedSales?: string[];
@@ -168,6 +170,7 @@ export function Workspace({
 	const [entry, newEntry] = useState(0);
 	const [receipt, setReceipt] = useState("");
 	const [partyId,setParty]=useState("");
+ const rates=view?.events?latestRates(view.events):view?.rates;
  const parties=useMemo(()=>view?.events?shiftDirectory(view.events):view?.destinations??[],[view]);
  const party=parties.find(d=>d.id===partyId);
  const internal=action==="sell"&&party?.kind==="ownShop";
@@ -271,6 +274,7 @@ export function Workspace({
  if(String(v).trim())obj[k]=["vatBps","limitCents"].includes(k)?Math.round(Number(v)*100):String(v);
  continue;
  }
+ if(k==="flourRate"||k==="branRate"){obj[k]=Math.round(Number(v)*100);continue;}
  if (k === "frequency" && !v) continue;
  if(k==="salary"){if(data.get("frequency"))obj.salary=true;continue;}
 					if (k === "paidCents") {
@@ -315,7 +319,11 @@ export function Workspace({
 					}
 				}
 				if (extras.length) obj.extras = extras;
-				if(action==="sell"&&party){
+				if(action==="sell"&&!internal&&rates){
+ const rate=rateFor(rates,activeLot?.item);
+ if(rate)obj.vatBps=rate;
+ }
+ if(action==="sell"&&party){
  obj.destinationId=party.id;obj.customer=party.name;
  if(internal)obj.action="transfer";
  }
@@ -722,6 +730,7 @@ export function Workspace({
 					{(!pending.length || queueSales) && !action && (
 						<nav ref={actionsRef} tabIndex={-1} className="entry-target">
 							{site.industry==="mill"&&site.role==="owner"&&!device&&!pending.length&&<>
+ <button type="button" disabled={busy} onClick={()=>navigate("taxRates","form")}>{w("taxRates")}</button>
  <button type="button" disabled={busy} onClick={()=>navigate("openingFunds","form")}>{w("openingFunds")}</button>
  <button type="button" disabled={busy} onClick={()=>navigate("destination","form")}>{w("destination")}</button>
  {view.events?.some(e=>e.command.action==="transfer")&&<button type="button" disabled={busy} onClick={()=>navigate("shopReturn","form")}>{w("shopReturn")}</button>}
@@ -792,7 +801,11 @@ export function Workspace({
 								</p>
 							) : (
 								<>
-									{action==="openingFunds"&&<><p>{t("Owner capital before the first record. Exclude loans and sales.","ከመጀመሪያው መዝገብ በፊት የነበረ የባለቤት ካፒታል። ብድርና ሽያጭ አይካተቱም።")}</p><Funds t={t}/>{field("cents",w("cents"),"ETB")}{field("note")}</>}
+									{action==="taxRates"&&<>
+ <p>{t("Included in the price on future sales. Enter 0 for no VAT. Sync all devices before changing rates.","ለቀጣይ ሽያጮች በዋጋው ውስጥ ይካተታል። ተ.እ.ታ ከሌለ 0 ያስገቡ። ከለውጥ በፊት መሣሪያዎችን ያመሳስሉ።")}</p>
+ {(["flourRate","branRate"] as const).map(k=><label key={k}>{w(k)}<input type="number" required name={k} min="0" max="100" step="0.01" defaultValue={rates?rates[k]/100:""}/></label>)}
+ {field("note")}</>}
+ {action==="openingFunds"&&<><p>{t("Owner capital before the first record. Exclude loans and sales.","ከመጀመሪያው መዝገብ በፊት የነበረ የባለቤት ካፒታል። ብድርና ሽያጭ አይካተቱም።")}</p><Funds t={t}/>{field("cents",w("cents"),"ETB")}{field("note")}</>}
  {action==="destination"&&<>
  <label>{t("Destination type","የመድረሻ ዓይነት")}<select name="kind" value={kind} onChange={e=>setKind(e.target.value)}><option value="ownShop">{w("ownShop")}</option><option value="wholesaler">{w("wholesaler")}</option></select></label>
  {field("name",t("Business name","የድርጅት ስም"))}
@@ -1252,10 +1265,11 @@ export function Workspace({
 									{!internal&&["payment", "sell", "receive", "expense"].includes(action) &&
 										field("cents")}
 									{site.industry==="mill"&&!internal&&((action==="expense"&&!unpaid)||action==="receive"||(action==="sell"&&mode!=="credit"))&&<Funds t={t}/>}
+ {action==="sell"&&!internal&&rates&&activeLot&&<p>{w("vatBps")} · {(rateFor(rates,activeLot.item)??0)/100}%</p>}
  {!internal&&site.industry==="mill"&&action==="sell"&&site.role==="owner"&&!device&&<details key={partyId}><summary>{t("TIN and VAT (optional)","ቲን እና ተ.እ.ታ (አማራጭ)")}</summary>
  <label>{w("sellerTin")}<input name="sellerTin" maxLength={80}/></label>
  <label>{w("buyerTin")}<input name="buyerTin" maxLength={80} defaultValue={directory(view.events??[]).find(d=>d.id===partyId)?.tin??""}/></label>
- <label>{w("vatBps")}<input name="vatBps" type="number" min="0.01" max="100" step="0.01"/></label>
+ {!rates&&<label>{w("vatBps")}<input name="vatBps" type="number" min="0.01" max="100" step="0.01"/></label>}
  <small>{t("Enter the total including VAT. Leave the rate blank for no VAT.","ጠቅላላ ዋጋው ተ.እ.ታን ያካትታል። ግብር ከሌለ ባዶ ይተዉ።")}</small></details>}
  {device&&party?.kind==="wholesaler"&&action==="sell"&&<p>{t("Credit is provisional until sync. Check for conflicts before dispatch.","ብድር የሚረጋገጠው ከማመሳሰል በኋላ ነው። ከመላክዎ በፊት ግጭት ካለ ያረጋግጡ።")}</p>}
  {!internal&&site.industry === "mill" && action === "sell" && (
@@ -1551,7 +1565,7 @@ export function Workspace({
 																k === "kind" ||
 																k === "frequency"
 															? w(String(v))
-															: k==="vatBps"?Number(v)/100:k==="limitCents"||k === "cents" || k === "paidCents"
+															: ["vatBps","flourRate","branRate"].includes(k)?Number(v)/100:k==="limitCents"||k === "cents" || k === "paidCents"
 																? money(Number(v))
 																: k === "loaves" || k === "packs"
 																	? v

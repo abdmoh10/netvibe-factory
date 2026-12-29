@@ -8,13 +8,17 @@ import {
 	apply,
 	day,
 	type State,
-	savedPacks, shiftDirectory,
+	savedPacks, shiftDirectory, latestRates,
 	savedRecipes,
 	schema,
 	summary,
 } from "./domain";
 import { preview } from "./history";
 import { setup } from "./setup";
+function publicRates(events:State["events"]){
+ const rates=latestRates(events);
+ return rates?{...rates,note:"policy"}:undefined;
+}
 export interface Store {
 	query(
 		sql: string,
@@ -202,7 +206,8 @@ export function api(
 						: state.lots,
 				...(s.industry === "mill" && s.role === "sales"
 					? {
-							destinations:shiftDirectory(state.events),
+							rates:publicRates(state.events),
+ destinations:shiftDirectory(state.events),
 ownSales: state.events
 								.filter((e) => e.actor === uid && (e.command.action === "sell" || e.command.action==="transfer"))
 								.slice(-20),
@@ -300,7 +305,7 @@ RETURNING seq`,
 			if (
 				"recordedAt" in command &&
 				command.recordedAt &&
-				(error === "stock" || error === "duplicate" || error === "expiry" || error === "creditLimit" || error === "periodClosed")
+				(error === "stock" || error === "duplicate" || error === "expiry" || error === "creditLimit" || error === "periodClosed" || error === "taxChanged")
 			) {
 				payload = JSON.stringify({
 					action: "review",
