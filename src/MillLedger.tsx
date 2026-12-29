@@ -8,11 +8,17 @@ export function MillLedger({site,events,today,t,w,money,closeMonth,blocked}:{blo
  const [open,setOpen]=useState(false);
  const [from,start]=useState(today.slice(0,7)+"-01");
  const [to,end]=useState(today);
+ const [stockLimit,moreStock]=useState(20);
+ const [stockQuery,searchStock]=useState("");
  const [limit,show]=useState(24);
  const report=useMemo(()=>{
   if(!open)return;
   try{return ledger(site,events,from,to);}catch{return null;}
  },[open,site,events,from,to]);
+ const stock=useMemo(()=>{
+  const query=stockQuery.trim().toLowerCase();
+  return report?.inventory.filter(r=>[r.lot,r.source,r.id,...(r.bran?[r.lot+"-B"]:[])].some(v=>v.toLowerCase().includes(query)))??[];
+ },[report,stockQuery]);
  const funds=["cash","bank","mobile"] as const;
  const prefix=JSON.stringify([site.tenant,site.branch,from,to,events.length,events[events.length-1]?.id]);
  const comparisons=funds.map(account=>{
@@ -57,6 +63,20 @@ export function MillLedger({site,events,today,t,w,money,closeMonth,blocked}:{blo
  {report.transferred>0&&<small>{t("Internal transfers excluded","የውስጥ ዝውውር አልተካተተም")} · {money(report.transferred)}</small>}
  <p>{t("Opening","መነሻ")} · {money(report.flow.opening)}<br/>{t("Received","የተቀበሉት")} · {money(report.flow.incoming)}<br/>{t("Paid","የተከፈለ")} · {money(report.flow.outgoing)}<br/>{t("Closing","መዝጊያ")} · {money(report.flow.closing)}</p>
  <p>{t("Net cash movement","የገንዘብ ለውጥ")} · {money(report.netCash)}</p>
+ <details>
+ <summary>{t("Stock at cost","የክምችት ዋጋ")} · {money(report.trial.wheat.closing+report.trial.goods.closing+report.trial.shop.closing)}</summary>
+ <p>{to} · {t("Material cost only. Flour and bran share the batch cost by weight. Shop stock remains a factory asset.","የጥሬ ዕቃ ዋጋ ብቻ። ዱቄትና ፉርሽካ ወጪውን በክብደት ይጋራሉ። በሱቅ ያለ ክምችት የፋብሪካው ንብረት ነው።")}</p>
+ {!report.stockValid&&<p role="alert">{t("Check stock dates and quantities before closing.","ከመዝጋትዎ በፊት የክምችት ቀናትና መጠን ያረጋግጡ።")}</p>}
+ <label>{t("Find lot, supplier or shop","ሎት፣ አቅራቢ ወይም ሱቅ ይፈልጉ")}<input type="search" value={stockQuery} onChange={e=>{searchStock(e.target.value);moreStock(20)}}/></label>
+ <p>{stock.length} · {money(stock.reduce((n,r)=>n+r.cents,0))}</p>
+ {stock.slice(0,stockLimit).map(r=><article key={r.id}>
+ <strong>{label(r.account)} · {r.lot}</strong>
+ <div>{r.source}</div>
+ <div>{(r.qty-r.bran)/1000} kg {r.bran!==0&&<> + {r.lot}-B · {r.bran/1000} kg</>}</div>
+ <strong>{money(r.cents)}</strong>
+ </article>)}
+ {stock.length>stockLimit&&<button type="button" onClick={()=>moreStock(stockLimit+20)}>{t("Show more","ተጨማሪ አሳይ")}</button>}
+ </details>
  <h3>{t("Balance sheet","የሂሳብ ሚዛን")}</h3>
  {(["cash","bank","mobile","receivable","wheat","goods","shop","prepaid"] as const).map(a=><div key={a}>{label(a)} · {money(report.trial[a].closing)}</div>)}
  {(["payable","vat","accrued","wagesDue"] as const).map(a=><div key={a}>{label(a)} · {money(-report.trial[a].closing)}</div>)}

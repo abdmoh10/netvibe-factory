@@ -39,6 +39,10 @@ test("mill journal reconciles cash, inventory, VAT, open invoices and internal r
  assert.equal(report.result,5500);
  assert.equal(report.trial.vat.closing,-1500);
  assert.equal(report.trial.goods.closing,4000);
+ assert.deepEqual(report.inventory.map(r=>[r.lot,r.account,r.qty,r.bran,r.cents]),[
+  ["F","goods",30000,20000,3000],["F","shop",20000,0,2000],["R","goods",10000,0,1000]
+ ]);
+ assert.equal(first.inventory.find(r=>r.account==="goods")?.cents,7000);
  assert.equal(report.trial.receivable.closing,balances(events).get("s")?.due);
  assert.equal(-report.trial.payable.closing,balances(events).get("w")?.due);
  assert.equal(read("2026-12-02").trial.cash.opening,-4000);
@@ -145,4 +149,25 @@ test("optional statement comparison preserves cents and rejects invalid precisio
  assert.equal(countedDifference("2.003",200),null);
  assert.equal(countedDifference("1e3",0),null);
  assert.equal(countedDifference("9999999999999999",0),null);
+});
+
+test("partial wheat lots and bran draws preserve the final cent across cutoffs",()=>{
+ const site={tenant:"demo",branch:"mill",industry:"mill",role:"owner"} as const;
+ const expiry="2027-01-01";
+ const commands:Command[]=[
+  {action:"receive",supplier:"Farm",lot:"W",qty:3000,cents:101,expiry},
+  {action:"make",source:"W",lot:"A",used:2000,qty:1500,bran:500,expiry},
+  {action:"sell",lot:"A-B",qty:500,customer:"Buyer",cents:30},
+  {action:"sell",lot:"A",qty:1500,customer:"Buyer",cents:90}
+ ];
+ const events=commands.map((command,i)=>({command,id:String(i),actor:"demo",time:"2026-12-0"+(i+1)+"T10:00:00Z"}));
+ const read=(d:number)=>ledger(site,events,"2026-12-01","2026-12-0"+d);
+ assert.equal(read(1).inventory[0]?.cents,101);
+ assert.equal(read(2).trial.wheat.closing,34);
+ assert.equal(read(3).inventory[1]?.bran,0);
+ assert.equal(read(3).inventory[1]?.cents,50);
+ assert.equal(read(4).inventory.length,1);
+ assert.equal(read(4).trial.cost.debit,67);
+ assert.equal(read(4).result,53);
+ assert.equal(read(4).reconciled,true);
 });

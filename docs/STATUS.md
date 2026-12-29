@@ -1,5 +1,9 @@
 # Development status · 28 December 2026
 
+### Mill stock at cost · 29 December 2026
+
+Owner → General ledger → Stock at cost shows closing quantities and material values for wheat, combined flour and bran batches, dispatched stock and returns. Search by lot, supplier, shop or event ID. Filtering keeps the full batch value. Staff screens are unchanged. Cost follows accepted journal order with cumulative rounding and business-day cutoffs. Production overhead is excluded. Reconcile with physical stock before close. Impossible negative positions flag the closing screen. Synthetic example uses 101 cents for 3 kg, consumes 2 kg, then sells 0.5 kg bran and 1.5 kg flour. Expect 34 cents wheat and 67 cents cost of sales. Staging, physical devices and live recovery remain separate checks.
+
 ### Mill closing checks · 29 December 2026
 
 Open General ledger → Check closing balances. The owner can compare cash, bank and mobile balances with actual amounts in ETB, including cents. These optional inputs are temporary and never post adjustments. The screen blocks closing for entered differences or a mismatch between the ledger and the branch payment and invoice records through the selected date. This UI check cannot verify external statements, missing transactions or unsynced devices. Sync before closing. Synthetic coverage includes partial payments, date cutoffs, unmatched collections and decimal input. Next verify staging, recovery and physical devices separately.
