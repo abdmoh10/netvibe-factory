@@ -4,7 +4,11 @@ import {reconcilePeriod} from "../src/reconcilePeriod";
 // Only call after replaying a complete isolated branch. Never log private rows.
 export function reconcileMill(tenant:string,branch:string,state:State,asOf:string){
  const scope={tenant,branch,industry:"mill",role:"owner"} as const;
- const fail=()=>{throw Error("Mill recovery reconciliation failed");};
+ const fail=():never=>{throw Error("Mill recovery reconciliation failed");};
+ function checked(events:State["events"],end:string){
+  try{return reconcilePeriod(scope,{lots:state.lots,events},end);}
+  catch{return fail();}
+ }
  const shop=new Map<string,number>();
  let closes=0;
  for(const [index,event] of state.events.entries()){
@@ -19,11 +23,11 @@ export function reconcileMill(tenant:string,branch:string,state:State,asOf:strin
   if(c.action==="closePeriod"){
    // Recheck the journal that the owner had when closing, before later entries.
    if(c.entries!==index)fail();
-   reconcilePeriod(scope,{lots:state.lots,events:state.events.slice(0,index)},c.through);
+   checked(state.events.slice(0,index),c.through);
    closes++;
   }
  }
- const report=reconcilePeriod(scope,state,asOf);
+ const report=checked(state.events,asOf);
  const stock=new Map(state.lots.map(l=>[l.lot,l.qty]));
  if(stock.size!==state.lots.length)fail();
  function match(map:Map<string,number>,key:string,qty:number){
