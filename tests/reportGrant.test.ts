@@ -19,7 +19,7 @@ test("a lost permission response requires the owner's exact current branch entry
  assert.ok(financeConfirmed(demoSite,{...view,events:[first,second]},"owner","second",revoke));
 });
 test("confirm active staff separately after a grant or removal",()=>{
- const active={id:"staff",previous:"first",enabled:true};
+ const active:{id:string;previous:string|null;enabled:boolean}={id:"staff",previous:"first",enabled:true};
  assert.equal(activePermission([active],"first",grant),active);
  for(const team of [[],[active,active],[{...active,id:"other"}],[{...active,previous:null}],[{...active,enabled:false}]]){
   assert.equal(activePermission(team,"first",grant),undefined);
