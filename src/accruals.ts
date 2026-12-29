@@ -62,3 +62,29 @@ export function recurringCosts(events:State["events"],from:string,to:string){
  }
  return {plans,expenses,total,monthly};
 }
+
+// Positive balances are amounts owed. Negative balances are advances.
+// Keep each schedule separate even when the names or categories match.
+export function scheduleBalances(plans:Map<string,Plan>){
+ const opening={wagesDue:0,accrued:0,prepaid:0};
+ const closing={...opening};
+ let wages=0,other=0,paidWages=0,paidOther=0;
+ const lines=[];
+ for(const plan of plans.values()){
+  const before=plan.opening-plan.paidBefore;
+  const paid=plan.paidThrough-plan.paidBefore;
+  const after=before+plan.period-paid;
+  if(![before,paid,after,plan.period].every(Number.isSafeInteger)||paid<0)throw Error("amount");
+  if(!before&&!paid&&!plan.period)continue;
+  const account=plan.salary?"wagesDue":"accrued";
+  opening[account]-=Math.max(before,0);
+  closing[account]-=Math.max(after,0);
+  opening.prepaid+=Math.max(-before,0);
+  closing.prepaid+=Math.max(-after,0);
+  if(plan.salary){wages+=plan.period;paidWages+=paid;}
+  else{other+=plan.period;paidOther+=paid;}
+  lines.push({id:plan.id,note:plan.note,salary:plan.salary,frequency:plan.frequency,
+   before,charge:plan.period,paid,after});
+ }
+ return {opening,closing,wages,other,paidWages,paidOther,lines};
+}

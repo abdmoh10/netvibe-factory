@@ -1,7 +1,8 @@
 import {millReport} from "../src/millMetrics";
 import test from "node:test";
 import assert from "node:assert/strict";
-import {ledger,countedDifference} from "../src/ledger";
+import {reconcilePeriod} from "../src/reconcilePeriod";
+import {ledger,countedDifference,staffStatement} from "../src/ledger";
 import {fixedExpenses,apply,balances,summary,type State,type Command} from "../src/domain";
 
 test("mill journal reconciles cash, inventory, VAT, open invoices and internal returns",()=>{
@@ -316,4 +317,46 @@ test("late offline sales preserve journal rounding and VAT uses each receipt at 
  assert.equal(all.taxes[0].net,50);
  assert.equal(all.direct.sales,150);
  assert.equal(all.reconciled,true);
+});
+
+test("month close separates prepaid rent, unpaid salary and one-time payments without leaking names",()=>{
+ const scope={tenant:"sample",branch:"a",role:"owner",industry:"mill"} as const;
+ const state:State={lots:[],events:[]};
+ function post(date:string,command:Command){
+  const id=crypto.randomUUID();
+  apply(scope,state,{id,actor:"owner",time:date+"T10:00:00Z",command});
+  return id;
+ }
+ post("2028-02-01",{action:"openingFunds",funds:"cash",cents:50000,note:"Opening"});
+ const note="Private contract";
+ const salary=post("2028-02-01",{action:"expensePlan",note,salary:true,frequency:"monthly",cents:29000});
+ const rent=post("2028-02-01",{action:"expense",note,frequency:"monthly",cents:2900});
+ post("2028-02-10",{action:"expense",note:"Delivery",cents:350});
+ const invitation=crypto.randomUUID();
+ post("2028-02-11",{action:"financeAccess",invitation,previous:null,enabled:true});
+ const first=reconcilePeriod(scope,state,"2028-02-10");
+ assert.equal(first.oneTime,350);
+ assert.equal(first.result,-11350);
+ assert.equal(first.operatingCash,-3250);
+ assert.equal(first.scheduleMatch,true);
+ assert.deepEqual(first.schedules.closing,{wagesDue:-10000,accrued:0,prepaid:1900});
+ assert.deepEqual(first.schedules.lines.map(l=>[l.id,l.charge,l.paid,l.after]),
+  [[salary,10000,0,10000],[rent,1000,2900,-1900]]);
+ const second=ledger(scope,state.events,"2028-02-11","2028-02-29");
+ assert.deepEqual(second.schedules.opening,first.schedules.closing);
+ assert.equal(second.oneTime,0);
+ assert.equal(second.reconciled,true);
+ assert.equal(second.schedules.lines[1].after,0);
+ post("2028-03-01",{action:"expense",schedule:salary,dueDate:"2028-02-01",note,cents:29000});
+ const end=reconcilePeriod(scope,state,"2028-02-29");
+ assert.equal(first.result+second.result,end.result);
+ assert.equal(end.schedules.paidWages,0);
+ const march=ledger(scope,state.events,"2028-03-01","2028-03-01");
+ assert.equal(march.schedules.paidWages,29000);
+ assert.equal(march.schedules.lines[0].before,29000);
+ assert.equal(march.schedules.lines[0].after,Math.round(29000/31));
+ assert.equal(march.reconciled,true);
+ const staff=staffStatement({...scope,role:"sales"},state.events,invitation,"2028-02-01","2028-02-29");
+ assert.equal(staff.result,end.result);
+ assert.doesNotMatch(JSON.stringify(staff),/Private contract|schedules|Delivery/);
 });

@@ -1,5 +1,7 @@
 # Historical records and branch recovery
 
+Mill owners can expand Salary and fixed expenses under Profit and loss. Each schedule carries its own opening amount, cost for the period, payment and closing advance or unpaid amount. One-time expenses stay separate. Scheduled payments can settle prior costs without reducing profit again. Close and isolated recovery compare schedule movements against wages, operating expenses, payments, advances and unpaid balances. Delegated reports exclude names and schedule detail. No change to posting dates, saved entries or staff input.
+
 New mill closes and isolated recovery compare ledger balances with the production report for sales after VAT, flour and bran cost of sales, profit, depreciation, paid interest and both cash directions. A disagreement blocks acceptance. Synthetic API coverage combines the demo with equipment, loan and owner flows, retries, two closing dates and an encrypted in-memory restore. Live signed-in acceptance and independent backup evidence remain outstanding.
 
 ### Paired archive drill

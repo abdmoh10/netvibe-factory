@@ -17,6 +17,7 @@ export function MillLedger({site,events,today,t,w,money,closeMonth,saveCode,bloc
  const [from,start]=useState(today.slice(0,7)+"-01");
  const [to,end]=useState(today);
  const [party,searchParty]=useState("");
+ const [scheduleLimit,moreSchedules]=useState(12);
  const [invoiceLimit,moreInvoices]=useState(15);
  const [stockLimit,moreStock]=useState(20);
  const [stockQuery,searchStock]=useState("");
@@ -98,6 +99,21 @@ export function MillLedger({site,events,today,t,w,money,closeMonth,saveCode,bloc
  <h3>{t("Profit and loss","ትርፍና ኪሳራ")}</h3>
  <p>{label("revenue")} · {money(report.trial.revenue.credit)}<br/>{label("cost")} · {money(report.trial.cost.debit)}<br/>{t("Gross profit","ጠቅላላ ትርፍ")} · {money(report.gross)}<br/>{label("salary")} · {money(report.trial.salary.debit)}<br/>{label("expense")} · {money(report.trial.expense.debit-report.interestPaid)}<br/>{w("interestCents")} · {money(report.interestPaid)}<br/>{label("depreciation")} · {money(report.trial.depreciation.debit)}<br/>{label("disposal")} · {money(report.gain)}</p>
  <p>{t("Period result","የጊዜው ውጤት")} · {money(report.result)}</p>
+ {report.schedules.lines.length>0&&<details>
+ <summary>{t("Salary and fixed expenses","ደመወዝና ቋሚ ወጪዎች")} · {report.schedules.lines.length}</summary>
+ <p>{t("Charged to profit","ከትርፍ የተቀነሰ")} · {money(report.schedules.wages+report.schedules.other)}<br/>
+ {t("Paid this period","በዚህ ጊዜ የተከፈለ")} · {money(report.schedules.paidWages+report.schedules.paidOther)}</p>
+ <p>{t("One-time expenses shown separately","የአንድ ጊዜ ወጪዎች ለብቻ")} · {money(report.oneTime)}</p>
+ {!report.scheduleMatch&&<p role="alert">{w("closeMismatch")}</p>}
+ {report.schedules.lines.slice(0,scheduleLimit).map(line=><article key={line.id}>
+ <strong>{line.note} · #{line.id.slice(0,8)}</strong>
+ <div>{line.salary?label("salary"):label("expense")} · {line.frequency==="daily"?t("Daily","በየቀኑ"):t("Monthly","በየወሩ")}</div>
+ <div>{line.before<0?t("Opening advance","መነሻ ቅድመ ክፍያ"):t("Opening unpaid","መነሻ ያልተከፈለ")} · {money(Math.abs(line.before))}</div>
+ <div>{t("Expense","ወጪ")} · {money(line.charge)}<br/>{t("Paid","የተከፈለ")} · {money(line.paid)}</div>
+ <strong>{line.after<0?t("Closing advance","መዝጊያ ቅድመ ክፍያ"):t("Closing unpaid","መዝጊያ ያልተከፈለ")} · {money(Math.abs(line.after))}</strong>
+ </article>)}
+ {report.schedules.lines.length>scheduleLimit&&<button type="button" onClick={()=>moreSchedules(scheduleLimit+12)}>{t("Show more","ተጨማሪ አሳይ")}</button>}
+ </details>}
  <h3>{t("Cash flow","የገንዘብ ፍሰት")}</h3>
  {report.transferred>0&&<small>{t("Internal transfers excluded","የውስጥ ዝውውር አልተካተተም")} · {money(report.transferred)}</small>}
  <p>{t("Opening","መነሻ")} · {money(report.flow.opening)}<br/>{t("Received","የተቀበሉት")} · {money(report.flow.incoming)}<br/>{t("Paid","የተከፈለ")} · {money(report.flow.outgoing)}<br/>{t("Closing","መዝጊያ")} · {money(report.flow.closing)}</p>
