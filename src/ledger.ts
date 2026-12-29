@@ -1,6 +1,6 @@
 import {recurringCosts} from "./accruals";
 import {balances,fundBalances,businessDay,vatIncluded,type State} from "./domain";
-import type {Scope} from "./access";
+import {millFinance,type Scope} from "./access";
 
 export const chart = {
  salary:["Salary expense","የደመወዝ ወጪ"],wagesDue:["Salary due","ተከፋይ ደመወዝ"],
@@ -25,7 +25,7 @@ function draw(pool:Pool|undefined,qty:number){
 
 // Rebuild only from a single authenticated branch journal, never from queued forms.
 export function ledger(scope:Scope,events:State["events"],from:string,to:string){
- if(scope.industry!=="mill"||scope.role!=="owner")throw Error("denied");
+ if(!millFinance(scope))throw Error("denied");
  if(!from||!to||from>to)throw Error("period");
  const seen=new Map<string,string>();
  const unique=events.filter(e=>{
@@ -40,6 +40,7 @@ export function ledger(scope:Scope,events:State["events"],from:string,to:string)
  const {plans}=recurringCosts(unique,from,to);
  type StockAccount="wheat"|"goods"|"shop";
  type Holding={account:StockAccount;lot:string;source:string;id:string;qty:number;cents:number;bran:number};
+ const production=new Map<string,Pool>();
  const wheatLots=new Map<string,Pool>();
  const holdings=new Map<Pool,Holding>();
  const goods=new Map<string,Pool>(),sent=new Map<string,Pool>();
@@ -96,9 +97,20 @@ export function ledger(scope:Scope,events:State["events"],from:string,to:string)
     const inputs=[c,...(c.extras??[])];
     const cost=inputs.reduce((n,i)=>n+take(wheatLots.get(i.source),i.used,i.source),0);
     const pool=add("goods",c.lot,inputs.map(i=>i.source).join(", "),c.qty+(c.bran??0),cost,c.bran);
+    production.set(id,pool);
     goods.set(c.lot,pool);
     if(c.bran)goods.set(c.lot+"-B",pool);
     post("goods","wheat",cost);
+    break;
+   }
+   case "batchCost":{
+    const pool=production.get(c.batchId);
+    if(!pool||pool.used)throw Error("stock");
+    const row=holdings.get(pool);
+    if(!row)throw Error("stock");
+    pool.cost+=c.cents;
+    if(date<=to)row.cents+=c.cents;
+    post("goods",funds,c.cents);
     break;
    }
    case "transfer":{

@@ -26,6 +26,9 @@ export const grants = {
 	quality: ["release", "reject"],
 	sales: ["sell"],
 };
+export function millFinance(s:Scope){
+ return s.industry==="mill"&&s.role==="owner";
+}
 export function allowed(s: Scope, action: string) {
 	if (
 		action === "settle" ||
@@ -33,7 +36,7 @@ export function allowed(s: Scope, action: string) {
 		action === "skipExpense"
 	)
 		return s.industry === "mill" && s.role === "owner";
-	if(action==="taxRates"||action==="closePeriod"||action==="expensePlan"||action==="moveFunds"||action==="openingDebt"||action==="openingFunds"||action==="destination"||action==="shopReturn")return s.industry==="mill"&&s.role==="owner";
+	if(action==="batchCost"||action==="taxRates"||action==="closePeriod"||action==="expensePlan"||action==="moveFunds"||action==="openingDebt"||action==="openingFunds"||action==="destination"||action==="shopReturn")return millFinance(s);
  if(action==="transfer")return s.industry==="mill"&&(s.role==="owner"||s.role==="sales");
  if (action === "review" || action === "resolve") return s.role === "owner";
 	return (
