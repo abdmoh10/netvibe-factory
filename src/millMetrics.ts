@@ -1,3 +1,4 @@
+import {batchMovement} from "./batchMovement";
 import {equipmentRegister} from "./equipment";
 import {draw,type Pool} from "./inventoryCost";
 import {recurringCosts} from "./accruals";
@@ -38,7 +39,8 @@ export function millReport(state: State, from: string, to: string) {
  const prior = sold.get(lot) ?? { qty: 0, cents: 0 };
 		sold.set(lot, { qty: prior.qty + c.qty, cents: prior.cents + c.cents-vatIncluded(c) });
 	}
-	const pools = new Map<string, Pool>();
+	const flow=batchMovement(from,to);
+ const pools = new Map<string, Pool>();
 	const dispatches = new Map<string, Pool>();
 	const {
 		plans,
@@ -54,10 +56,14 @@ export function millReport(state: State, from: string, to: string) {
  // Replay earlier movements too. A returned lot carries its dispatch's rounded cost.
  if(c.action==="transfer"){
   const cost=draw(pools.get(c.lot),c.qty);
-  dispatches.set(entry.id,{qty:c.qty,cost,used:0});
+  const next={qty:c.qty,cost,used:0};
+  flow.move(pools.get(c.lot),businessDay(entry),cost,"sent",next);
+  dispatches.set(entry.id,next);
  }else{
   const cost=draw(dispatches.get(c.dispatchId),c.qty);
-  pools.set(c.lot,{qty:c.qty,cost,used:0});
+  const next={qty:c.qty,cost,used:0};
+  flow.move(dispatches.get(c.dispatchId),businessDay(entry),cost,"returned",next);
+  pools.set(c.lot,next);
  }
  const date=businessDay(entry), item=lots.get(c.lot);
  if(date>=from&&date<=to&&(item==="flour"||item==="bran"))movement[item][c.action==="transfer"?"sent":"returned"]+=c.qty;
@@ -69,7 +75,8 @@ export function millReport(state: State, from: string, to: string) {
 				qty: c.qty + (c.bran ?? 0),
 				used: 0,
 			};
-			pools.set(c.lot, pool);
+			flow.make(pool,c.lot,businessDay(entry),costs.get(c.lot)??0,shares.get(entry.id)??[]);
+   pools.set(c.lot, pool);
 			pools.set(c.lot + "-B", pool);
 		}
 		if (
@@ -82,6 +89,7 @@ export function millReport(state: State, from: string, to: string) {
 		const date = businessDay(entry);
 		if (c.action === "sell") {
 			const cost = draw(pools.get(c.lot), c.qty);
+   flow.move(pools.get(c.lot),date,cost,"sold",undefined,c.cents-vatIncluded(c));
 			if (date >= from && date <= to) {
 				wheatCost += cost;
 				const item = lots.get(c.lot);
@@ -149,7 +157,7 @@ export function millReport(state: State, from: string, to: string) {
  }
  const revenue = products.flour.revenue + products.bran.revenue;
 	return {
-		movement, cash: summary(state, from, to),
+		batchFlow:flow.finish(),movement, cash: summary(state, from, to),
 		revenue,
 		productCost,
 		wheatCost,
