@@ -1,5 +1,7 @@
 # Development status · 29 December 2026
 
+Mill owners can split a single paid production overhead across up to 50 held batches in Paid batch cost. Total flour and bran weight determines each share, with cumulative rounding in production order. The payment reduces funds once. Do not also record it as an expense. Unpaid overhead and allocation of existing expenses are excluded. Update clients before using shared costs so older readers cannot assign all cost to the first batch. Statement access ignores duplicate grants after revocation.
+
 Paired service archive exports can now be compared and restored in memory before retention. See the paired archive drill in docs/RECOVERY.md. Live evidence remains pending.
 
 ### Factory release evidence · 29 December 2026, 16:10 EAT
@@ -68,7 +70,7 @@ After recording production, sync and use Paid batch cost as the online mill owne
 
 ### Mill release checklist · 29 December 2026
 
-- [x] Development includes opening debt, payment accounts, internal transfers, stock valuation, accruals and owner statements. Direct payments are optional. Indirect overhead is excluded.
+- [x] Development includes opening debt, payment accounts, internal transfers, stock valuation, accruals and owner statements. Direct payments are optional. Only newly paid production overhead can be split.
 - [ ] Verify month close on staging with synced synthetic records. The API checks the selected closing date for stock, payments, outstanding invoices and the balance sheet before append. Optional physical counts remain local. Check earlier months individually.
 - [ ] Complete finance permissions, account configuration and production cost review. Reconcile the customer scenario including taxes and returns before release.
 - [ ] Verify signed installer availability and disconnected startup, retry and reconnect on iOS, Android and Windows separately.

@@ -1,6 +1,6 @@
 import {draw,type Pool} from "./inventoryCost";
 import {recurringCosts} from "./accruals";
-import {financePermissions,balances,fundBalances,businessDay,vatIncluded,type State} from "./domain";
+import {splitPayment,financePermissions,balances,fundBalances,businessDay,vatIncluded,type State} from "./domain";
 import {millFinance,type Scope} from "./access";
 
 import {accounts,type Account} from "./chart";
@@ -12,21 +12,21 @@ type Posting={id:string;date:string;action:string;debit:Account;credit:Account;c
 // Rebuild only from a single authenticated branch journal, never from queued forms.
 export function ledger(scope:Scope,events:State["events"],from:string,to:string){
  if(!millFinance(scope))throw Error("denied");
- return calculate(events,from,to);
+ return calculate(distinct(events),from,to);
 }
 
 export function staffStatement(scope:Scope,events:State["events"],activeInvitation:string,from:string,to:string){
- if(scope.industry!=="mill"||!financePermissions(events).get(activeInvitation)?.enabled)throw Error("denied");
- const r=calculate(events,from,to);
+ const unique=distinct(events);
+ if(scope.industry!=="mill"||!financePermissions(unique).get(activeInvitation)?.enabled)throw Error("denied");
+ const r=calculate(unique,from,to);
  if(!r.reconciled)throw Error("closeMismatch");
  return {from,to,codes:r.codes,trial:r.trial,flow:r.flow,gross:r.gross,result:r.result,
   assets:r.assets,liabilities:r.liabilities,equity:r.closingEquity};
 }
 
-function calculate(events:State["events"],from:string,to:string){
- if(!from||!to||from>to)throw Error("period");
+function distinct(events:State["events"]){
  const seen=new Map<string,string>();
- const unique=events.filter(e=>{
+ return events.filter(e=>{
   const value=JSON.stringify(e);
   if(seen.has(e.id)){
    if(seen.get(e.id)!==value)throw Error("duplicate");
@@ -35,9 +35,13 @@ function calculate(events:State["events"],from:string,to:string){
   seen.set(e.id,value);
   return true;
  });
+}
+function calculate(unique:State["events"],from:string,to:string){
+ if(!from||!to||from>to)throw Error("period");
  const {plans}=recurringCosts(unique,from,to);
  type StockAccount="wheat"|"goods"|"shop";
  type Holding={account:StockAccount;lot:string;source:string;id:string;qty:number;cents:number;bran:number};
+ const weights=new Map<string,number>();
  const production=new Map<string,Pool>();
  const wheatLots=new Map<string,Pool>();
  const holdings=new Map<Pool,Holding>();
@@ -97,18 +101,21 @@ function calculate(events:State["events"],from:string,to:string){
     const cost=inputs.reduce((n,i)=>n+take(wheatLots.get(i.source),i.used,i.source),0);
     const pool=add("goods",c.lot,inputs.map(i=>i.source).join(", "),c.qty+(c.bran??0),cost,c.bran);
     production.set(id,pool);
+    weights.set(id,pool.qty);
     goods.set(c.lot,pool);
     if(c.bran)goods.set(c.lot+"-B",pool);
     post("goods","wheat",cost);
     break;
    }
    case "batchCost":{
-    const pool=production.get(c.batchId);
+    for(const [batch,amount] of splitPayment(c,weights)){
+    const pool=production.get(batch);
     if(!pool||pool.used)throw Error("stock");
     const row=holdings.get(pool);
     if(!row)throw Error("stock");
-    pool.cost+=c.cents;
-    if(date<=to)row.cents+=c.cents;
+    pool.cost+=amount;
+    if(date<=to)row.cents+=amount;
+    }
     post("goods",funds,c.cents);
     break;
    }
