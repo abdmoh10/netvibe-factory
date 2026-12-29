@@ -11,6 +11,16 @@ import { words } from "./words";
 import "./style.css";
 
 type T = (en: string, am: string) => string;
+const MillDemo=import.meta.env.VITE_FIREBASE_PROJECT_ID==="netvibefactory-staging"?lazy(async()=>{
+ try{
+  const {default:Demo}=await import("./MillDemo");
+  const {demoMill}=await import("./demoMill");
+  const examples=await Promise.all([demoMill(false),demoMill(true)]);
+  return {default:(props:{t:T;w:(key:string)=>string;close:()=>void})=><Demo {...props} examples={examples}/>};
+ }catch{
+  return {default:({t,close}:{t:T;w:(key:string)=>string;close:()=>void})=><button type="button" onClick={close}>{t("Demo unavailable. Back to sign in","ማሳያው አይገኝም። ወደ መግቢያ ይመለሱ")}</button>};
+ }
+}):null;
 const Offline = lazy(async () => {
 	try {
 		return await import("./Offline");
@@ -35,7 +45,8 @@ function preferredLanguage() {
 	}
 }
 function App() {
-	const [local, openLocal] = useState(false);
+	const [demo,openDemo]=useState(false);
+ const [local, openLocal] = useState(false);
 	const [am, set] = useState(preferredLanguage);
 	const t: T = (en, et) => (am ? et : en);
 	const w = (name: string) => words[name]?.[am ? 1 : 0] ?? name;
@@ -133,7 +144,7 @@ function App() {
 		};
 	}, [user, sites]);
 	return (
-		<main className={user ? "inside" : "entry"} lang={t("en", "am")}>
+		<main className={user || demo ? "inside" : "entry"} lang={t("en", "am")}>
 			<header>
 				<strong>
 					<span className="mark">
@@ -192,13 +203,14 @@ function App() {
 					)}
 				</p>
 			)}
-			{local ? (
+			{demo&&MillDemo&&!user ? <Suspense fallback={<p>{t("Loading…","በመጫን ላይ…")}</p>}><MillDemo t={t} w={w} close={()=>openDemo(false)}/></Suspense> : local ? (
 				<Suspense fallback={<p>{t("Loading…", "በመጫን ላይ…")}</p>}>
 					<Offline t={t} w={w} close={() => openLocal(false)} />
 				</Suspense>
 			) : !user ? (
 				<div className="gate">
 					<Brand title={t("Factory workspace", "የፋብሪካ የሥራ ቦታ")} />
+     {MillDemo&&<div style={{padding:"16px 20px 0"}}><button type="button" disabled={loading} style={{width:"100%"}} onClick={()=>openDemo(true)}>{t("Try the flour mill demo","የዱቄት ፋብሪካ ማሳያን ይሞክሩ")}</button></div>}
 					<form
 						onSubmit={async (e) => {
 							e.preventDefault();
