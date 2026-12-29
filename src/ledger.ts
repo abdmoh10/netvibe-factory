@@ -1,6 +1,6 @@
 import {equipmentRegister} from "./equipment";
 import {draw,type Pool} from "./inventoryCost";
-import {recurringCosts} from "./accruals";
+import {recurringCosts,scheduleBalances} from "./accruals";
 import {salesVatDue,openLoans,splitPayment,financePermissions,balances,fundBalances,businessDay,vatIncluded,type State} from "./domain";
 import {millFinance,type Scope} from "./access";
 
@@ -272,7 +272,16 @@ function calculate(unique:State["events"],from:string,to:string){
   if(c.action==="capitalFlow"&&c.kind==="draw")return balance+c.cents;
   return balance;
  },0);
- const expected={...fundBalances(through),vat:0-salesVatDue(through),capital:capitalControl,loan:Array.from(loans.values()).reduce((n,l)=>n-l.due,0),
+ const schedules=scheduleBalances(plans);
+ const oneTime=through.reduce((sum,event)=>{
+  const c=event.command;
+  return c.action==="expense"&&!c.schedule&&!c.frequency&&businessDay(event)>=from?sum+c.cents:sum;
+ },0);
+ const scheduleMatch=trial.wagesDue.opening===schedules.opening.wagesDue&&
+  trial.accrued.opening===schedules.opening.accrued&&trial.prepaid.opening===schedules.opening.prepaid&&
+  salary.debit===schedules.wages&&expense.debit===oneTime+schedules.other+interestPaid&&
+  direct.wages===schedules.paidWages&&direct.expenses===oneTime+schedules.paidOther;
+ const expected={...schedules.closing,...fundBalances(through),vat:0-salesVatDue(through),capital:capitalControl,loan:Array.from(loans.values()).reduce((n,l)=>n-l.due,0),
   equipment:assetsHeld.reduce((n,a)=>n+a.cost,0),accumulated:assetsHeld.reduce((n,a)=>n+a.book-a.cost,0),receivable:0,payable:0,wheat:0,goods:0,shop:0};
  const inventory=Array.from(holdings.values()).filter(r=>r.qty||r.cents||r.bran);
  for(const r of inventory)expected[r.account]+=r.cents;
@@ -312,8 +321,8 @@ function calculate(unique:State["events"],from:string,to:string){
  const closingEquity=0-capital.closing-revenue.closing-cost.closing-expense.closing-salary.closing-depreciation.closing-trial.disposal.closing;
  const statementsMatch=Number.isSafeInteger(operatingCash)&&operatingCash+investing+financing===flow.incoming-flow.outgoing&&
   Number.isSafeInteger(closingEquity)&&openingEquity+ownerMovement+result===closingEquity;
- const reconciled=vat.closing<=0&&breakdownValid&&settlementsValid&&statementsMatch&&stockValid&&checks.every(row=>Number.isSafeInteger(row.expected)&&row.difference===0);
- return {retired,proceeds,gain,vatPayments,ownerMovement,interestPaid,assetsHeld,loans,investing,financing,taxes,direct,invoices,aging,settlementsValid,codes:branchCodes(through),inventory,stockValid,checks,reconciled,flow,transferred,capital:0-capital.closing,trial,rows,debits:sum("debit"),credits:sum("credit"),
+ const reconciled=scheduleMatch&&vat.closing<=0&&breakdownValid&&settlementsValid&&statementsMatch&&stockValid&&checks.every(row=>Number.isSafeInteger(row.expected)&&row.difference===0);
+ return {schedules,oneTime,scheduleMatch,retired,proceeds,gain,vatPayments,ownerMovement,interestPaid,assetsHeld,loans,investing,financing,taxes,direct,invoices,aging,settlementsValid,codes:branchCodes(through),inventory,stockValid,checks,reconciled,flow,transferred,capital:0-capital.closing,trial,rows,debits:sum("debit"),credits:sum("credit"),
   gross,result,adjustments,operatingCash,openingEquity,closingEquity,statementsMatch,netCash:flow.incoming-flow.outgoing,
   assets:equipment.closing+accumulated.closing+prepaid.closing+flow.closing+receivable.closing+wheat.closing+products.closing+shop.closing,
   liabilities:0-loan.closing-accrued.closing-wagesDue.closing-payable.closing-vat.closing,earnings:0-revenue.closing-cost.closing-expense.closing-salary.closing-depreciation.closing-trial.disposal.closing};

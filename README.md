@@ -1,5 +1,7 @@
 # NetVibeFactory
 
+Mill owners can expand Salary and fixed expenses under Profit and loss. Each schedule carries its own opening amount, cost for the period, payment and closing advance or unpaid amount. One-time expenses stay separate. Scheduled payments can settle prior costs without reducing profit again. Close and isolated recovery compare schedule movements against wages, operating expenses, payments, advances and unpaid balances. Delegated reports exclude names and schedule detail. No change to posting dates, saved entries or staff input.
+
 The 320px mill browser drill exercises the owner ledger in English and Amharic on the local synthetic shell. It checks a one-gram bran shortage, filters the row out, confirms closing stays blocked, corrects the count, checks 175 ETB cash and captures the December close date without submitting it. Run with `node checks/offline.cjs --mill` and separately with `--mill --webkit`. API tests cover the actual close. Signed-in staging, physical devices and production remain separate gates.
 
 Mill sync checks the Ethiopian business day of wheat use, sale or own-shop dispatch against the lot's approval day. Earlier dates go to owner stock review once, with no stock or financial posting. Check the device date and original documents before resolving. Same-day processing still requires a released lot. Historical entries remain unchanged.
