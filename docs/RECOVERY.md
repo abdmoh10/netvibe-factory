@@ -1,5 +1,15 @@
 # Historical records and branch recovery
 
+### Paired archive drill
+
+For the read-only SQL under “Operator recovery” in docs/RECOVERY.md, export the same object separately from archive and replica. On a trusted private host outside the account run:
+
+```sh
+node --import tsx checks/drillPair.ts "$SOURCE" "$UTC" "$PRIMARY_JSON" "$REPLICA_JSON" "$PRIVATE_DIRECTORY/${UTC%%T*}.nvfs" < "$KEY_FILE"
+```
+
+Record both database identities independently. Distinct files cannot prove origin. The drill checks path and byte equality, authenticates the exact UTC instant, restores once in memory and retains only ciphertext at an unused path. Record the digest and counts privately. Use checkRetention for ongoing coverage. Synthetic checks do not establish live restore, off-account custody or alert delivery.
+
 ### Factory release evidence · 29 December 2026, 16:10 EAT
 
 Owner dashboard evidence confirms scheduled production archive and replica objects at the same path (237 bytes each plus 177-byte markers), one successful invocation each for snapshot and monitor, and staging build 6ddb4ca1be7c with staging D1. Public walkthrough balances matched. Independent retention, isolated restore of a real copy, failure notification delivery, signed clients, physical devices and authenticated staging remain unverified. The production web Worker netvibefactory-production is absent. Do not create services or deploy to the snapshot, monitor or staging Worker as a substitute. Confirm the dedicated web target, current schema, Firebase settings and first-release rollback before publishing.

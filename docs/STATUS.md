@@ -1,5 +1,7 @@
 # Development status · 29 December 2026
 
+Paired service archive exports can now be compared and restored in memory before retention. See the paired archive drill in docs/RECOVERY.md. Live evidence remains pending.
+
 ### Factory release evidence · 29 December 2026, 16:10 EAT
 
 Owner dashboard evidence confirms scheduled production archive and replica objects at the same path (237 bytes each plus 177-byte markers), one successful invocation each for snapshot and monitor, and staging build 6ddb4ca1be7c with staging D1. Public walkthrough balances matched. Independent retention, isolated restore of a real copy, failure notification delivery, signed clients, physical devices and authenticated staging remain unverified. The production web Worker netvibefactory-production is absent. Do not create services or deploy to the snapshot, monitor or staging Worker as a substitute. Confirm the dedicated web target, current schema, Firebase settings and first-release rollback before publishing.
