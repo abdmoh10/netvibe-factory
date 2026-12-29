@@ -1,5 +1,9 @@
 # NetVibeFactory
 
+### Mill sales and cash reconciliation · 29 December 2026
+
+Owner → General ledger → Sales by VAT rate groups sales including credit by the recorded rate, rounding per receipt. No recorded VAT implies no tax classification. This is an internal summary only. Receipts and payments separates collections, supplier settlements, purchases, batch costs, wages and other payments across cash, bank and mobile. Internal movements are excluded. Closing checks compare both breakdowns with the journal. The mill report retains journal allocation order for late offline entries while filtering sales by business day. Verify on staging with sample records before release.
+
 ### Mill invoice reconciliation · 29 December 2026
 
 Owner → General ledger → Balance sheet → Open customer and supplier balances. The selected end date determines remaining amounts after partial payments. Age uses elapsed days since purchase or sale, not overdue days. Opening debt stays separate because the original invoice date is unknown. Search filters detail only. A missing invoice, wrong direction, stale prior balance or excess settlement blocks reconciliation and new closes. Staff statements remain aggregate only. Verify with synthetic staging accounts before release.

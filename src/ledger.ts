@@ -43,6 +43,7 @@ function calculate(events:State["events"],from:string,to:string){
  const holdings=new Map<Pool,Holding>();
  const goods=new Map<string,Pool>(),sent=new Map<string,Pool>();
  const rows:Posting[]=[];
+ const byRate=new Map<number,{rate:number;count:number;gross:number;tax:number;net:number}>();
  const trial=Object.fromEntries(accounts.map(a=>[a,{opening:0,debit:0,credit:0,closing:0}])) as Record<Account,{opening:number;debit:number;credit:number;closing:number}>;
  for(const event of unique){
   const {command:c,id}=event;
@@ -128,8 +129,18 @@ function calculate(events:State["events"],from:string,to:string){
    }
    case "sell":{
     const paid=c.paidCents??c.cents;
-    post("receivable","revenue",c.cents-vatIncluded(c));
-    post("receivable","vat",vatIncluded(c));
+    const tax=vatIncluded(c);
+    if(date>=from&&date<=to){
+     const rate=c.vatBps??0;
+     const group=byRate.get(rate)??{rate,count:0,gross:0,tax:0,net:0};
+     group.count++;
+     group.gross+=c.cents;
+     group.tax+=tax;
+     group.net+=c.cents-tax;
+     byRate.set(rate,group);
+    }
+    post("receivable","revenue",c.cents-tax);
+    post("receivable","vat",tax);
     post(funds,"receivable",paid);
     post("cost","goods",take(goods.get(c.lot),c.qty,c.lot));
     break;
@@ -172,6 +183,26 @@ function calculate(events:State["events"],from:string,to:string){
  flow.incoming-=transferred;
  flow.outgoing-=transferred;
  if(flow.opening+flow.incoming-flow.outgoing!==flow.closing)throw Error("balance");
+ // Classify actual payments separately from accrued costs and internal movements.
+ const direct={sales:0,collections:0,wheat:0,suppliers:0,production:0,wages:0,expenses:0};
+ for(const row of rows){
+  if(row.credit==="receivable"){
+   if(row.action==="sell")direct.sales+=row.cents;
+   else direct.collections+=row.cents;
+  }
+  if(row.credit!=="cash"&&row.credit!=="bank"&&row.credit!=="mobile")continue;
+  if(row.action==="receive")direct.wheat+=row.cents;
+  if(row.action==="settle")direct.suppliers+=row.cents;
+  if(row.action==="batchCost")direct.production+=row.cents;
+  if(row.action==="expense"){
+   if(row.debit==="wagesDue")direct.wages+=row.cents;
+   else direct.expenses+=row.cents;
+  }
+ }
+ const taxes=Array.from(byRate.values()).sort((a,b)=>a.rate-b.rate);
+ const breakdownValid=direct.sales+direct.collections===flow.incoming&&
+  direct.wheat+direct.suppliers+direct.production+direct.wages+direct.expenses===flow.outgoing&&
+  taxes.reduce((n,g)=>n+g.tax,0)===vat.credit&&taxes.reduce((n,g)=>n+g.net,0)===revenue.credit;
  const through=unique.filter(e=>e.command.action==="openingFunds"||e.command.action==="openingDebt"||businessDay(e)<=to);
  const expected={...fundBalances(through),receivable:0,payable:0,wheat:0,goods:0,shop:0};
  const inventory=Array.from(holdings.values()).filter(r=>r.qty||r.cents||r.bran);
@@ -212,8 +243,8 @@ function calculate(events:State["events"],from:string,to:string){
  const closingEquity=0-capital.closing-revenue.closing-cost.closing-expense.closing-salary.closing;
  const statementsMatch=Number.isSafeInteger(operatingCash)&&operatingCash===flow.incoming-flow.outgoing&&
   Number.isSafeInteger(closingEquity)&&openingEquity+result===closingEquity;
- const reconciled=settlementsValid&&statementsMatch&&stockValid&&checks.every(row=>Number.isSafeInteger(row.expected)&&row.difference===0);
- return {invoices,aging,settlementsValid,codes:branchCodes(through),inventory,stockValid,checks,reconciled,flow,transferred,capital:0-capital.closing,trial,rows,debits:sum("debit"),credits:sum("credit"),
+ const reconciled=breakdownValid&&settlementsValid&&statementsMatch&&stockValid&&checks.every(row=>Number.isSafeInteger(row.expected)&&row.difference===0);
+ return {taxes,direct,invoices,aging,settlementsValid,codes:branchCodes(through),inventory,stockValid,checks,reconciled,flow,transferred,capital:0-capital.closing,trial,rows,debits:sum("debit"),credits:sum("credit"),
   gross,result,adjustments,operatingCash,openingEquity,closingEquity,statementsMatch,netCash:flow.incoming-flow.outgoing,
   assets:prepaid.closing+flow.closing+receivable.closing+wheat.closing+products.closing+shop.closing,
   liabilities:0-accrued.closing-wagesDue.closing-payable.closing-vat.closing,earnings:0-revenue.closing-cost.closing-expense.closing-salary.closing};

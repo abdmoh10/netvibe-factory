@@ -30,6 +30,8 @@ test("mill customer demonstration through the API reconciles the ledger and limi
  assert.equal(r.trial.shop.closing,1200);
  assert.equal(r.trial.vat.closing,-1200);
  assert.equal(r.trial.cost.debit,4800);
+ assert.deepEqual(r.taxes,[{rate:1500,count:1,net:8000,tax:1200,gross:9200}]);
+ assert.deepEqual(r.direct,{sales:5000,collections:2000,wheat:4000,suppliers:1000,production:2000,wages:0,expenses:500});
  assert.equal(r.result,2700);
  assert.equal(r.flow.closing,19500);
  assert.equal(r.operatingCash,-500);
