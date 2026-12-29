@@ -38,7 +38,7 @@ test("delegated report clears on hide, disconnect or late response after closing
  try{
   await act(async()=>root.render(createElement(FinanceAccess,{
    site,user:{uid:"reader",token:async()=>"sample",logout:async()=>{}},
-   today:demoDay,t:en=>en,w:key=>key,money:String,blocked:false,refresh:async()=>{}
+   today:demoDay,t:en=>en,w:key=>key,money:String,blocked:false,changeAccess:async()=>undefined
   })));
   const panel=main.querySelector("details");
   const button=main.querySelector("button");

@@ -37,7 +37,7 @@ import { HistoryTools } from "./HistoryTools";
 import { queue } from "./queue";
 import { ReviewItem, ReviewPanel } from "./ReviewPanel";
 import { checkDispatch, reservedLots } from "./reservations";
-import {financeConfirmed} from "./financeConfirmation";
+import {financeConfirmed,type AccessChange} from "./financeConfirmation";
 import {commandId,confirmedReview} from "./queue";
 import {request,type Session } from "./session";
 
@@ -236,11 +236,11 @@ export function Workspace({
 		if (action) say("");
 		navigate("", target);
 	}
-	async function saveFinance(command:{action:'closePeriod';through:string}|{action:'accountCode';account:Account;code:string;previousCode:string}){
+	async function saveFinance(command:AccessChange|{action:'closePeriod';through:string}|{action:'accountCode';account:Account;code:string;previousCode:string}){
   if(!view?.events||device||busy||syncing.current||pending.length||action||locked)return;
   syncing.current=true;
   wait(true);
-  const change=command.action==="accountCode"?command:{...command,entries:view.events.length};
+  const change=command.action==="closePeriod"?{...command,entries:view.events.length}:command;
   let id="";
   try{
    if((await q.list()).length)throw Error("pendingFirst");
@@ -250,13 +250,20 @@ export function Workspace({
    if(confirmedReview(response,id))throw Error("retry");
    const updated=await q.read();
    show(updated);
-   say(financeConfirmed(site,updated,user.uid,id,change)?"saved":"checkFinance");
+   if(financeConfirmed(site,updated,user.uid,id,change)){
+    if(change.action!=="financeAccess")say("saved");
+    return id;
+   }
+   say("checkFinance");
   }catch(error){
    if(id){
     try{
      const updated=await q.read();
      show(updated);
-     if(financeConfirmed(site,updated,user.uid,id,change)){say("saved");return;}
+     if(financeConfirmed(site,updated,user.uid,id,change)){
+      if(change.action!=="financeAccess")say("saved");
+      return id;
+     }
     }catch{/* Keep the last confirmed view. */}
    }
    say(error instanceof Error && Object.hasOwn(words,error.message)&&error.message!=="retry"
@@ -725,7 +732,7 @@ export function Workspace({
 						)}
 					{!device&&site.industry==="mill"&&(site.role==="owner"||view.financeRead)&&
  <FinanceAccess key={JSON.stringify([user.uid,site.tenant,site.branch,site.role])} site={site} user={user} t={t} w={w} money={money} today={view.today}
- blocked={busy||!!action||!!pending.length||locked} refresh={async()=>show(await q.read())}/>}
+ blocked={busy||!!action||!!pending.length||locked} changeAccess={saveFinance}/>}
  {view.events&&site.industry==="mill"&&site.role==="owner"&&!device&&<MillLedger lots={view.lots} closeMonth={through=>saveFinance({action:"closePeriod",through})} saveCode={change=>saveFinance({action:"accountCode",...change})} blocked={busy||locked||!!action||!!pending.length} events={view.events} site={site} today={view.today} money={money} w={w} t={t}/>}
  {view.events&&site.industry==="mill"&&site.role==="owner"&&<DestinationHistory events={view.events} date={date} t={t} money={money} w={w}/>}
  {view.totals && (
