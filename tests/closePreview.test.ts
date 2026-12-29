@@ -1,0 +1,51 @@
+import {financeConfirmed} from "../src/financeConfirmation";
+import test from "node:test";
+import assert from "node:assert/strict";
+import {demoMill,demoSite} from "../src/demoMill";
+import {unresolvedReviews} from "../src/domain";
+import {periodChecks} from "../src/reconcilePeriod";
+import {ledger} from "../src/ledger";
+
+test("owner close checks isolate differences and unresolved reviews",async()=>{
+ const demo=await demoMill(false);
+ const state=demo[demo.length-1].snapshot;
+ const end="2026-12-31";
+ const book=ledger(demoSite,state.events,"2026-12-01",end);
+ const preview=()=>periodChecks(book,state,end);
+ assert.deepEqual(preview(),{closeBalances:true,closeProduction:true,closeIncome:true,closeFlows:true});
+ book.flow.incoming++;
+ assert.equal(preview().closeFlows,false);
+ book.flow.incoming--;
+ book.trial.shop.closing++;
+ assert.equal(preview().closeProduction,false);
+ book.trial.shop.closing--;
+ book.result++;
+ assert.equal(preview().closeIncome,false);
+ book.result--;
+ book.assets++;
+ assert.equal(preview().closeBalances,false);
+ const row={id:crypto.randomUUID(),actor:"sales",time:"2026-12-30T10:00:00Z"};
+ state.events.push({...row,command:{action:"review",reason:"stock",original:{action:"sell",lot:"F",qty:500,cents:300,customer:"Demo"}}});
+ assert.equal(unresolvedReviews(state.events),1);
+ state.events.push({...row,id:crypto.randomUUID(),actor:"owner",command:{action:"resolve",reviewId:row.id,note:"Duplicate sale confirmed"}});
+ assert.equal(unresolvedReviews(state.events),0);
+});
+
+test("owner close and chart receipts require the same actor, action, branch and revision",()=>{
+ const close={action:"closePeriod",entries:11,through:"2026-12-31"} as const;
+ const code={action:"accountCode",account:"cash",code:"0123",previousCode:"1010"} as const;
+ const row={id:"attempt",actor:"owner",time:"2027-01-01T09:00:00Z",command:close};
+ const view={...demoSite,events:[row]};
+ const confirm=(v:Parameters<typeof financeConfirmed>[1])=>financeConfirmed(demoSite,v,"owner",row.id,close);
+ assert.equal(confirm(view),true);
+ assert.equal(confirm({...view,events:[]}),false);
+ assert.equal(confirm({...view,branch:"other"}),false);
+ assert.equal(confirm({...view,tenant:"other"}),false);
+ assert.equal(confirm({...view,events:[{...row,actor:"another"}]}),false);
+ assert.equal(confirm({...view,events:[{...row,id:"another"}]}),false);
+ assert.equal(confirm({...view,events:[{...row,command:{...close,entries:10}}]}),false);
+ const changed={...view,events:[{...row,command:code}]};
+ assert.equal(confirm(changed),false);
+ assert.equal(financeConfirmed(demoSite,changed,"owner",row.id,code),true);
+ assert.equal(financeConfirmed(demoSite,changed,"owner",row.id,{...code,previousCode:"9999"}),false);
+});
