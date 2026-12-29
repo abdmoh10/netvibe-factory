@@ -1,7 +1,26 @@
 const assert = require("node:assert/strict");
 const { createHash } = require("node:crypto");
 const staging = "https://netvibefactory-staging.netvibefactory.workers.dev";
-async function checkStage(send) {
+// Read the public staging banner from the already digest-checked JS.
+function stageRevision(bytes){
+ const js=bytes.toString("utf8");
+ if(!js.includes("Testing only. Use sample data."))return;
+ const matches=Array.from(js.matchAll(/["']Build["'][^;]{0,140}?["']([0-9a-f]{12})["']/g),m=>m[1]);
+ assert(new Set(matches).size<=1,"Conflicting banner revisions");
+ return matches[0];
+}
+function verifyRevision(revisions,expected){
+ assert.equal(revisions.size,1,"Missing or conflicting staging banner revisions");
+ const [actual]=revisions;
+ console.log("Staging banner revision",actual);
+ if(expected!==undefined){
+  assert.match(expected,/^(?:[0-9a-f]{12}|[0-9a-f]{40})$/,"Expected a 12 or 40 digit commit");
+  assert.equal(actual,expected.slice(0,12),"Unexpected staging revision");
+ }
+ return actual;
+}
+async function checkStage(send,expected) {
+ const revisions=new Set();
 	for (const path of ["/api", "/api/demo/mill"]) {
 		const denied = await send(path);
 		assert.equal(denied.status, 401, path);
@@ -70,7 +89,11 @@ async function checkStage(send) {
 			digests[path],
 			path,
 		);
-		if (path === "/factory.webmanifest") {
+		if(path.endsWith(".js")){
+   const revision=stageRevision(bytes);
+   if(revision)revisions.add(revision);
+  }
+  if (path === "/factory.webmanifest") {
 			const manifest = JSON.parse(bytes.toString());
 			assert.equal(manifest.display, "standalone");
 			assert.equal(manifest.start_url, "/");
@@ -85,15 +108,18 @@ async function checkStage(send) {
 	}
 	console.log("Public shell verified", match[1], files.length);
 	assert(workspace && mill, "Missing pending mill receipt screen on this build");
+ if(expected!==undefined||require.main===module)return verifyRevision(revisions,expected);
 }
 module.exports = checkStage;
+module.exports.stageRevision=stageRevision;
+module.exports.verifyRevision=verifyRevision;
 if (require.main === module)
 	checkStage((path, init) =>
 		fetch(staging + path, {
 			...init,
 			redirect: "error",
 			signal: AbortSignal.timeout(15000),
-		}),
+		}),process.argv[2],
 	).catch((error) => {
 		console.error(error.message);
 		process.exitCode = 1;
