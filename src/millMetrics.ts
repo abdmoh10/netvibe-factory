@@ -1,7 +1,7 @@
 import {equipmentSchedule} from "./equipment";
 import {draw,type Pool} from "./inventoryCost";
 import {recurringCosts} from "./accruals";
-import { vatIncluded, batches, businessDay, summary, type State } from "./domain";
+import { type BatchShare,vatIncluded, batches, businessDay, summary, type State } from "./domain";
 
 export function previousMonth(today: string) {
 	const last = new Date(today);
@@ -23,7 +23,8 @@ export function millReport(state: State, from: string, to: string) {
 	const productCost = {flour:0, bran:0};
 	// Preserve journal-order rounding for out-of-order offline sync, matching ledger().
 	const allocation = new Map(batches(state.events).map(b => [b.lot, b.cost]));
-	const costs = new Map(batches(state.events.filter(e => e.command.action !== "batchCost" || businessDay(e) <= to)).map((b) => [b.lot, b.cost]));
+	const shares=new Map<string,BatchShare[]>();
+ const costs = new Map(batches(state.events.filter(e => e.command.action !== "batchCost" || businessDay(e) <= to),shares).map((b) => [b.lot, b.cost]));
 	const movement={flour:{sent:0,returned:0},bran:{sent:0,returned:0}};
  const origin=new Map<string,string>();
  const sold = new Map<string, { qty: number; cents: number }>();
@@ -106,13 +107,17 @@ export function millReport(state: State, from: string, to: string) {
 			const flourSales = sold.get(c.lot);
 			const branSales = sold.get(c.lot + "-B");
 			const cost = costs.get(c.lot);
+   const payments=shares.get(entry.id)??[];
+   const paid=payments.reduce((n,p)=>n+p.cents,0);
+   const material=cost===undefined?undefined:cost-paid;
+   const perKg=cost===undefined?undefined:Math.round(cost*1000/(c.qty+bran));
 			const margin =
 				cost !== undefined &&
 				flourSales?.qty === c.qty &&
 				(branSales?.qty ?? 0) === bran
 					? flourSales.cents + (branSales?.cents ?? 0) - cost
 					: null;
-			runs.push({
+			runs.push({material,perKg,payments,
 				cost,
 				margin,
 				date,

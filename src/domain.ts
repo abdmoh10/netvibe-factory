@@ -808,13 +808,35 @@ export function splitPayment(c:BatchPayment,weights:Map<string,number>){
  return lots.map(([id,weight])=>[id,draw(pool,weight)] as const);
 }
 
-export function batches(events: State["events"]) {
+export type BatchShare={reference:string;note:string;date:string;cents:number;total:number};
+export function previewShares(events:Entry[],payment:BatchPayment){
+ const lots=new Map<string,string>(),weights=new Map<string,number>();
+ for(const {id,command:c} of events){
+  if(c.action!=="make")continue;
+  lots.set(id,c.lot);
+  weights.set(id,c.qty+(c.bran??0));
+ }
+ return splitPayment(payment,weights).map(([id,cents])=>{
+  const lot=lots.get(id),grams=weights.get(id);
+  if(!lot||!grams)throw Error("stock");
+  return {lot,grams,cents};
+ });
+}
+
+export function batches(events: State["events"],shares?:Map<string,BatchShare[]>) {
  const direct=new Map<string,number>();
  const weights=new Map<string,number>();
- for(const {id,command:c} of events){
+ for(const event of events){
+  const {id,command:c}=event;
   if(c.action==="make")weights.set(id,c.qty+(c.bran??0));
-  if(c.action==="batchCost")for(const [batch,amount] of splitPayment(c,weights))
+  if(c.action==="batchCost")for(const [batch,amount] of splitPayment(c,weights)){
    direct.set(batch,(direct.get(batch)??0)+amount);
+   if(shares){
+    const lines=shares.get(batch)??[];
+    lines.push({reference:c.reference,note:c.note,date:businessDay(event),cents:amount,total:c.cents});
+    shares.set(batch,lines);
+   }
+  }
  }
 	const inventory = new Map<
 		string,

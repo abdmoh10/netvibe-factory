@@ -195,7 +195,14 @@ export function MillReport({
 									</strong>
 									<div>
 										{w("wheat")} · {weight(r.used)} ·{" "}
-										{r.cost !== undefined && money(r.cost)}
+										{r.material!==undefined&&money(r.material)}
+ {r.cost!==undefined&&r.perKg!==undefined&&<details>
+ <summary>{t("Batch cost","የሎት ወጪ")} · {money(r.cost)} · {money(r.perKg)} / {w("kg")}</summary>
+ <p>{t("Average per kg of flour and bran, rounded for display.","የዱቄትና የፉርሽካ አማካይ ወጪ በኪሎ ግራም።")}</p>
+ {r.payments.map(p=><p key={p.reference}>{date(p.date)} · {p.reference} · {p.note}<br/>
+ {t("Batch share","የሎቱ ድርሻ")} · {money(p.cents)}<br/>
+ {t("Original payment","ጠቅላላ ክፍያ")} · {money(p.total)}</p>)}
+ </details>}
 										{r.margin !== null && (
 											<div>
 												{t("Sales less production cost", "ሽያጭ ሲቀነስ የምርት ወጪ")} ·{" "}
