@@ -1,3 +1,4 @@
+import {startSession} from "./startSession";
 import { bundled } from "./native";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -231,23 +232,21 @@ function App() {
 									fail("verify");
 									return;
 								}
-								const [scopes, workspace] = await Promise.all([
-									request<Scope[]>(u, "/api"),
-									import("./Workspace"),
-								]);
-								await (await import("./device")).checkEnrollment(u.uid, scopes);
-								if (u.staff && !scopes.length) {
-									await u.logout();
-									throw Error("denied");
-								}
-								setWorkspace(() => workspace.Workspace);
+								const {scopes,workspace}=await startSession(
+         u,()=>request<Scope[]>(u,"/api"),()=>import("./Workspace"),
+         async(uid,branches)=>(await import("./device")).checkEnrollment(uid,branches)
+        );
+        setWorkspace(() => workspace.Workspace);
 
 								load(scopes);
 								pick(0);
 								sign(u);
 								fail("");
-							} catch {
-								fail(navigator.onLine === false ? "retry" : "signin");
+							} catch (reason) {
+        const code=reason instanceof Error?reason.message:"";
+        const network=reason instanceof TypeError||code.includes("auth/network-request-failed");
+        fail(["denied","workspaceUnavailable","sessionCleanup","retry"].includes(code)?code:
+         navigator.onLine===false||network?"retry":"signin");
 							} finally {
 								busy(false);
 							}
@@ -350,6 +349,8 @@ function App() {
 								</details>
 							)}
 						<span role="alert">{w(error)}</span>
+       {error==="workspaceUnavailable"&&<button type="button" disabled={loading}
+        onClick={()=>window.location.reload()}>{t("Reload sign-in","መግቢያውን ያድሱ")}</button>}
 					</form>
 				</div>
 			) : (

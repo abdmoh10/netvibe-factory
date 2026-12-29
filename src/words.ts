@@ -188,7 +188,9 @@ export const words: Record<string, [string, string]> = {
 		"Could not create the login. Check the connection and try a new username.",
 		"መለያው አልተፈጠረም። ግንኙነቱን ያረጋግጡና ሌላ ስም ይሞክሩ።",
 	],
-	signin: [
+ workspaceUnavailable:["Workspace files unavailable. Reconnect and reload before signing in again.","የሥራ ቦታ ፋይሎች አልተገኙም። እንደገና ከመግባትዎ በፊት ኢንተርኔት ያገናኙና ያድሱ።"],
+ sessionCleanup:["Sign-out failed. Close this tab or app before sharing the device.","መውጣት አልተቻለም። መሣሪያውን ለሌላ ሰው ከመስጠትዎ በፊት ገጹን ወይም መተግበሪያውን ይዝጉ።"],
+ signin: [
 		"Check username and password. Owners must verify their email.",
 		"ስምና የይለፍ ቃል ያረጋግጡ። ባለቤቶች ኢሜይላቸውን ያረጋግጡ።",
 	],

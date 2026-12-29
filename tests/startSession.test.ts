@@ -1,0 +1,30 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {startSession} from "../src/startSession";
+
+const sites=[{tenant:"synthetic",branch:"mill",role:"sales",industry:"mill"}] as const;
+test("workspace startup cleans up partial sign-ins and still checks revoked offline access",async()=>{
+ let exits=0,checks=0;
+ const user={uid:"demo",staff:true,logout:async()=>{exits++;}};
+ const read=async()=>[...sites];
+ const check=async(uid:string)=>{assert.equal(uid,user.uid);checks++;};
+ const chunk=async()=>({ready:true});
+ const missing=async()=>{throw new TypeError("load failure");};
+ await assert.rejects(startSession(user,read,missing,check),/workspaceUnavailable/);
+ assert.equal(checks,1);
+ await assert.rejects(startSession(user,async()=>[],missing,check),/denied/);
+ assert.equal(checks,2);
+ await assert.rejects(startSession(user,missing,chunk,check),/retry/);
+ assert.equal(checks,2);
+ await assert.rejects(startSession(user,read,chunk,missing),/retry/);
+ await assert.rejects(startSession(user,async()=>{throw Error("signin");},chunk,check),/signin/);
+ assert.equal(exits,5);
+ const resumed=await startSession(user,read,chunk,check);
+ assert.deepEqual(resumed.scopes,sites);
+ assert.equal(resumed.workspace.ready,true);
+ assert.equal(exits,5);
+ const owner=await startSession({...user,staff:false},async()=>[],chunk,check);
+ assert.equal(owner.scopes.length,0);
+ assert.equal(exits,5);
+ await assert.rejects(startSession({...user,logout:missing},read,missing,check),/sessionCleanup/);
+});
