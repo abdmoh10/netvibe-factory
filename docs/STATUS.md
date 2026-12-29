@@ -1,5 +1,9 @@
 # Development status · 29 December 2026
 
+### Mill chart of accounts · 29 December 2026
+
+Online owner → General ledger → Through today → Account code. Select the account and enter a unique 3–8 digit code. Changes apply to reports ending on or after the business day of entry, including authorized staff statements. Earlier reports retain their codes. Only codes change. Fixed account classifications and posting rules protect past amounts. Pending offline operations must sync first. Validate live staging and physical devices separately.
+
 ### Mill recovery acceptance · 29 December 2026
 
 The isolated encrypted D1 drill uses the same sample transactions as the customer demonstration. After simulated primary loss, retain the secondary archive and restore into a new local database. Verify exact journal order, actor, identifiers, amounts and the whole ledger. Expected ETB totals include 27 profit, 195 liquid funds, 22 receivable, 50 supplier debt, 12 VAT, 60 mill stock and 12 shop stock. This exercise does not establish live backup execution, independent storage, alert delivery or device recovery. A manual branch export cannot restore the service.

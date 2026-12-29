@@ -1,3 +1,4 @@
+import {chart,defaultCodes} from "./chart";
 import { z } from "zod";
 import { allowed, type Scope } from "./access";
 import { attachment } from "./attachment";
@@ -98,6 +99,7 @@ export const operational = z.discriminatedUnion("action", [
 ]);
 export const schema = z.discriminatedUnion("action", [
 	...operational.options,
+ z.strictObject({action:z.literal("accountCode"),account:z.enum(Object.keys(chart) as [keyof typeof chart,...(keyof typeof chart)[]]),code:z.string().regex(/^[0-9]{3,8}$/),previousCode:z.string().regex(/^[0-9]{3,8}$/)}),
  z.strictObject({action:z.literal("financeAccess"),invitation:z.uuid(),enabled:z.boolean(),previous:z.uuid().nullable()}),
  z.strictObject({action:z.literal("batchCost"),batchId:z.uuid(),reference:label,note:label,funds,...amount}),
  z.strictObject({action:z.literal("moveFunds"),fromFund:funds.unwrap(),toFund:funds.unwrap(),reference:label,...amount}),
@@ -360,7 +362,7 @@ export function apply(s: Scope, state: State, e: Entry) {
    // Later payments are allowed. Skips and stops change the original service period.
    if(c.action==="openingDebt" || c.action==="openingFunds" ||
       ((c.action==="skipExpense"||c.action==="stopExpense")&&c.dueDate<=locked) ||
-      (["receive","sell","make","transfer","shopReturn","expense","expensePlan","settle","moveFunds","batchCost"].includes(c.action)&&businessDay(e)<=locked))
+      (["receive","sell","make","transfer","shopReturn","expense","expensePlan","settle","moveFunds","batchCost","accountCode"].includes(c.action)&&businessDay(e)<=locked))
      throw Error("periodClosed");
   }
  }
@@ -574,7 +576,13 @@ export function apply(s: Scope, state: State, e: Entry) {
  }
 			break;
 		}
-		case "financeAccess":{
+		case "accountCode":{
+   const codes=branchCodes(state.events);
+   if(c.previousCode!==codes[c.account])throw Error("changedJournal");
+   if(Object.values(codes).includes(c.code))throw Error("duplicate");
+   break;
+  }
+  case "financeAccess":{
    const prior=financePermissions(state.events).get(c.invitation);
    if((prior?.id??null)!==c.previous||(prior?.enabled??false)===c.enabled)throw Error("changedJournal");
    break;
@@ -714,6 +722,11 @@ export function recalledSales({ lots, events }: State) {
 }
 
 // Allocate cents by cumulative consumption so a fully used lot reconciles exactly.
+export function branchCodes(events:Entry[]){
+ const codes={...defaultCodes};
+ for(const {command:c} of events)if(c.action==="accountCode")codes[c.account]=c.code;
+ return codes;
+}
 export function financePermissions(events:Entry[]){
  const permissions=new Map<string,{enabled:boolean;id:string}>();
  for(const {command:c,id} of events){

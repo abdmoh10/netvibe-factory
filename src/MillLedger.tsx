@@ -1,9 +1,12 @@
+import type {Account} from "./chart";
 import {useState,useMemo} from "react";
 import {countedDifference,accounts,chart,ledger} from "./ledger";
 import {closedThrough,monthEnd,type State} from "./domain";
 import type {Scope} from "./access";
 
-export function MillLedger({site,events,today,t,w,money,closeMonth,blocked}:{blocked:boolean;closeMonth:(date:string)=>void;site:Scope;events:State["events"];today:string;t:(a:string,b:string)=>string;w:(key:string)=>string;money:(n:number)=>string}){
+export function MillLedger({site,events,today,t,w,money,closeMonth,saveCode,blocked}:{blocked:boolean;closeMonth:(date:string)=>void;saveCode:(change:{account:Account;code:string;previousCode:string})=>void;site:Scope;events:State["events"];today:string;t:(a:string,b:string)=>string;w:(key:string)=>string;money:(n:number)=>string}){
+ const [selected,select]=useState<Account>("cash");
+ const [code,change]=useState("");
  const [counts,setCounts]=useState<Record<string,string>>({});
  const [open,setOpen]=useState(false);
  const [from,start]=useState(today.slice(0,7)+"-01");
@@ -33,7 +36,7 @@ export function MillLedger({site,events,today,t,w,money,closeMonth,blocked}:{blo
  previous.setUTCDate(0);
  const last=previous.toISOString().slice(0,10);
  const dr=t("Debit","ዴቢት"),cr=t("Credit","ክሬዲት");
- const label=(a:keyof typeof chart)=>t(chart[a][0],chart[a][1]);
+ const label=(a:keyof typeof chart)=>[report?.codes[a],t(chart[a][0],chart[a][1])].join(" ");
  const amount=(n:number)=>money(Math.abs(n))+(n<0?" "+cr:n>0?" "+dr:"");
  return <details onToggle={e=>setOpen(e.currentTarget.open)}>
  <summary>{t("General ledger · preview","ዋና መዝገብ · ቅድመ ዕይታ")}</summary>
@@ -97,6 +100,20 @@ export function MillLedger({site,events,today,t,w,money,closeMonth,blocked}:{blo
  <strong>{t("Closing equity","መዝጊያ የባለቤት ድርሻ")} · {money(report.closingEquity)}</strong></p>
  <p>{label("capital")} · {money(report.capital)}</p>
  <p>{t("Assets","ንብረት")} · {money(report.assets)}<br/>{t("Liabilities","ዕዳ")} · {money(report.liabilities)}<br/>{t("Cumulative result","ድምር ውጤት")} · {money(report.earnings)}</p>
+ {to===today&&<details>
+ <summary>{w("accountCode")}</summary>
+ <p>{t("Change this branch’s code from today. Earlier reports keep their codes. Posting rules stay the same.","የቅርንጫፉን መለያ ከዛሬ ጀምሮ ይቀይሩ። የቀድሞ ሪፖርቶችና የሂሳብ አመዘጋገብ አይለወጡም።")}</p>
+ <label>{t("Account","ሂሳብ")}<select value={selected} onChange={e=>{select(e.target.value as Account);change("")}}>
+ {accounts.map(a=><option value={a} key={a}>{label(a)}</option>)}</select></label>
+ <label>{t("New code · 3 to 8 digits","አዲስ መለያ · ከ3 እስከ 8 አሃዞች")}
+ <input value={code} maxLength={8} inputMode="numeric" onChange={e=>change(e.target.value)}/></label>
+ {code&&Object.values(report.codes).includes(code)&&<p role="alert">{w("duplicate")}</p>}
+ <button type="button" disabled={blocked||!/^\d{3,8}$/.test(code)||Object.values(report.codes).includes(code)} onClick={()=>{
+  if(confirm(label(selected)+" → "+code+"?")){
+   saveCode({account:selected,code,previousCode:report.codes[selected]});change("");
+  }
+ }}>{t("Save code","መለያ አስቀምጥ")}</button>
+ </details>}
  <details><summary>{t("Trial balance","የሙከራ ሚዛን")}</summary>
  <p>{dr} {money(report.debits)} · {cr} {money(report.credits)}</p>
  {accounts.map(a=>{const row=report.trial[a];return <article key={a}><strong>{label(a)}</strong>

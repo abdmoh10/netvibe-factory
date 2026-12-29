@@ -1,5 +1,9 @@
 # Offline delivery plan
 
+### Mill chart of accounts · 29 December 2026
+
+Online owner → General ledger → Through today → Account code. Select the account and enter a unique 3–8 digit code. Changes apply to reports ending on or after the business day of entry, including authorized staff statements. Earlier reports retain their codes. Only codes change. Fixed account classifications and posting rules protect past amounts. Pending offline operations must sync first. Validate live staging and physical devices separately.
+
 ### Delegated mill statements · 29 December 2026
 
 Owner → Financial report access → Show staff. Enable monthly totals for an accepted branch invitation. Refresh the staff workspace to view reports. Access includes prior months, salary totals, profit, trial movements and balances. No journal, attachments, close or posting privileges are granted. Removing permission blocks subsequent requests, not information already viewed. Reinvitation requires a fresh grant. Changes require a current revision and use the existing branch journal. Only use online. Never store delegated reports in shift data. Verify with two signed-in staging accounts and a separate branch before release.

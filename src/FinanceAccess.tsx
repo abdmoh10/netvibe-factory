@@ -46,7 +46,7 @@ export function FinanceAccess({site,user,t,w,money,today,blocked,refresh}:{
  <p>{t("Assets","ንብረት")} · {money(report.assets)}<br/>{t("Liabilities","ዕዳ")} · {money(report.liabilities)}<br/>{t("Equity","የባለቤት ድርሻ")} · {money(report.equity)}</p>
  <p>{t("Cash received","የገባ ገንዘብ")} · {money(report.flow.incoming)}<br/>{t("Paid","የተከፈለ")} · {money(report.flow.outgoing)}</p>
  <details><summary>{t("Trial balance","የሙከራ ሚዛን")}</summary>
- {accounts.map(a=><article key={a}>{t(chart[a][0],chart[a][1])}<br/>{t("Debit","ዴቢት")} {money(report.trial[a].debit)} · {t("Credit","ክሬዲት")} {money(report.trial[a].credit)}</article>)}
+ {accounts.map(a=><article key={a}>{report.codes[a]} · {t(chart[a][0],chart[a][1])}<br/>{t("Debit","ዴቢት")} {money(report.trial[a].debit)} · {t("Credit","ክሬዲት")} {money(report.trial[a].credit)}</article>)}
  </details></>}
  </details>
 }

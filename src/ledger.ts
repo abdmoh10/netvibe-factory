@@ -2,17 +2,9 @@ import {recurringCosts} from "./accruals";
 import {financePermissions,balances,fundBalances,businessDay,vatIncluded,type State} from "./domain";
 import {millFinance,type Scope} from "./access";
 
-export const chart = {
- salary:["Salary expense","የደመወዝ ወጪ"],wagesDue:["Salary due","ተከፋይ ደመወዝ"],
- accrued:["Accrued expenses","ያልተከፈለ ወጪ"],prepaid:["Prepaid expenses","ቅድሚያ የተከፈለ ወጪ"],
- bank:["Bank","ባንክ"],mobile:["Mobile money","የሞባይል ገንዘብ"],capital:["Opening capital","መነሻ ካፒታል"],
- cash:["Cash","ጥሬ ገንዘብ"], receivable:["Customers due","ደንበኞች የሚከፍሉት"],
- wheat:["Wheat","ስንዴ"], goods:["Mill products","የወፍጮ ምርት"], shop:["Stock at shops","በሱቅ ያለ ክምችት"],
- payable:["Suppliers due","ለአቅራቢዎች የሚከፈል"], vat:["VAT payable","ተከፋይ ተ.እ.ታ"],
- revenue:["Net sales","የተጣራ ሽያጭ"], cost:["Cost of sales","የተሸጠ ምርት ወጪ"], expense:["Other expenses","ሌሎች ወጪዎች"]
-} as const;
-type Account = keyof typeof chart;
-export const accounts=Object.keys(chart) as Account[];
+import {accounts,type Account} from "./chart";
+import {branchCodes} from "./domain";
+export {accounts,chart} from "./chart";
 type Posting={id:string;date:string;action:string;debit:Account;credit:Account;cents:number};
 type Pool={qty:number;cost:number;used:number};
 function draw(pool:Pool|undefined,qty:number){
@@ -33,7 +25,7 @@ export function staffStatement(scope:Scope,events:State["events"],activeInvitati
  if(scope.industry!=="mill"||!financePermissions(events).get(activeInvitation)?.enabled)throw Error("denied");
  const r=calculate(events,from,to);
  if(!r.reconciled)throw Error("closeMismatch");
- return {from,to,trial:r.trial,flow:r.flow,gross:r.gross,result:r.result,
+ return {from,to,codes:r.codes,trial:r.trial,flow:r.flow,gross:r.gross,result:r.result,
   assets:r.assets,liabilities:r.liabilities,equity:r.closingEquity};
 }
 
@@ -215,7 +207,7 @@ function calculate(events:State["events"],from:string,to:string){
  const statementsMatch=Number.isSafeInteger(operatingCash)&&operatingCash===flow.incoming-flow.outgoing&&
   Number.isSafeInteger(closingEquity)&&openingEquity+result===closingEquity;
  const reconciled=statementsMatch&&stockValid&&checks.every(row=>Number.isSafeInteger(row.expected)&&row.difference===0);
- return {inventory,stockValid,checks,reconciled,flow,transferred,capital:0-capital.closing,trial,rows,debits:sum("debit"),credits:sum("credit"),
+ return {codes:branchCodes(through),inventory,stockValid,checks,reconciled,flow,transferred,capital:0-capital.closing,trial,rows,debits:sum("debit"),credits:sum("credit"),
   gross,result,adjustments,operatingCash,openingEquity,closingEquity,statementsMatch,netCash:flow.incoming-flow.outgoing,
   assets:prepaid.closing+flow.closing+receivable.closing+wheat.closing+products.closing+shop.closing,
   liabilities:0-accrued.closing-wagesDue.closing-payable.closing-vat.closing,earnings:0-revenue.closing-cost.closing-expense.closing-salary.closing};
