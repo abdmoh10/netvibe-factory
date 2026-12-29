@@ -1,5 +1,7 @@
 # Historical records and branch recovery
 
+New mill closes and isolated recovery compare ledger balances with the production report for sales after VAT, flour and bran cost of sales, profit, depreciation, paid interest and both cash directions. A disagreement blocks acceptance. Synthetic API coverage combines the demo with equipment, loan and owner flows, retries, two closing dates and an encrypted in-memory restore. Live signed-in acceptance and independent backup evidence remain outstanding.
+
 ### Paired archive drill
 
 For the read-only SQL under “Operator recovery” in docs/RECOVERY.md, export the same object separately from archive and replica. On a trusted private host outside the account run:
