@@ -1,3 +1,4 @@
+import {ledger} from "./ledger";
 import { cors } from "hono/cors";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -300,6 +301,17 @@ RETURNING seq`,
 		const time = new Date().toISOString();
 		try {
 			apply(s, state, { command, time, id, actor: uid });
+   // Validate only new closes. Replay stays linear and preserves prior decisions.
+   if(command.action==="closePeriod"){
+    const end=command.through;
+    try{
+     const report=ledger(s,state.events,end.slice(0,7)+"-01",end);
+     if(!report.reconciled || report.assets!==report.liabilities+report.capital+report.earnings)
+      return c.json({error:"closeMismatch"},422);
+    }catch{
+     return c.json({error:"closeMismatch"},422);
+    }
+   }
 		} catch (e) {
 			const error = e instanceof Error ? e.message : "fields";
 			if (

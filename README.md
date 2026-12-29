@@ -1,5 +1,14 @@
 # NetVibeFactory
 
+### Mill release checklist · 29 December 2026
+
+- [x] Development includes opening debt, payment accounts, internal transfers, stock valuation, accruals and owner statements. Material cost excludes overhead.
+- [ ] Verify month close on staging with synced synthetic records. The API checks the selected closing date for stock, payments, outstanding invoices and the balance sheet before append. Optional physical counts remain local. Check earlier months individually.
+- [ ] Complete finance permissions, account configuration and production cost review. Reconcile the customer scenario including taxes and returns before release.
+- [ ] Verify signed installer availability and disconnected startup, retry and reconnect on iOS, Android and Windows separately.
+- [ ] Confirm scheduled encrypted backup, independent retention, failure alert and isolated restore evidence. Manual exports do not satisfy this check.
+- [ ] Record staging build ID, schema compatibility, isolated production target and rollback version before deployment. Verify health after release.
+
 ### Mill stock at cost · 29 December 2026
 
 Owner → General ledger → Stock at cost shows closing quantities and material values for wheat, combined flour and bran batches, dispatched stock and returns. Search by lot, supplier, shop or event ID. Filtering keeps the full batch value. Staff screens are unchanged. Cost follows accepted journal order with cumulative rounding and business-day cutoffs. Production overhead is excluded. Reconcile with physical stock before close. Impossible negative positions flag the closing screen. Synthetic example uses 101 cents for 3 kg, consumes 2 kg, then sells 0.5 kg bran and 1.5 kg flour. Expect 34 cents wheat and 67 cents cost of sales. Staging, physical devices and live recovery remain separate checks.
@@ -46,7 +55,7 @@ Owners may record positive opening owner funds once per account, before all trad
 
 The ledger replays one authorized branch journal in integer cents. Each source ID posts once. Select dates to inspect carried balances, debit and credit totals, cash movement and results. Wheat cost follows input lots and is allocated by combined output weight with cumulative rounding. Shop transfers carry inventory cost only. Returns bring that cost back. Gross invoices include any specified VAT. Collections clear balances. Legacy payments assume cash. One-time expenses use payment date. Historical imports and subscription payments do not post.
 
-Release still requires opening entries, configurable accounts and tax policy, bank and mobile settlement, accruals, period controls, dedicated finance permissions, complete statements and qualified accounting review. No statutory or fiscal certification.
+See the current release checklist above. No statutory or fiscal certification.
 
 ### Dispatch during a connection interruption
 
