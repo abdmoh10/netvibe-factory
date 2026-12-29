@@ -88,7 +88,13 @@ function calculate(unique:State["events"],from:string,to:string){
    case "capitalFlow":{
     if(date>to)break;
     if(c.kind==="borrow")post(funds,"loan",c.cents);
-    else if(c.kind==="repay")post("loan",funds,c.cents);
+    else if(c.kind==="contribute")post(funds,"capital",c.cents);
+    else if(c.kind==="draw")post("capital",funds,c.cents);
+    else if(c.kind==="repay"){
+     const interest=c.interestCents??0;
+     post("loan",funds,c.cents-interest);
+     post("expense",funds,interest);
+    }
     else {
      const months=c.months??0;
      const schedule=equipmentSchedule(date,c.cents,months,to);
@@ -225,13 +231,22 @@ function calculate(unique:State["events"],from:string,to:string){
   }
  }
  const taxes=Array.from(byRate.values()).sort((a,b)=>a.rate-b.rate);
- const financing=loan.credit-loan.debit,investing=-equipment.debit;
- const breakdownValid=loan.credit+direct.sales+direct.collections===flow.incoming&&
-  loan.debit+equipment.debit+direct.wheat+direct.suppliers+direct.production+direct.wages+direct.expenses===flow.outgoing&&
+ const ownerMovement=capital.credit-capital.debit;
+ const interestPaid=rows.reduce((n,r)=>r.action==="capitalFlow"&&r.debit==="expense"?n+r.cents:n,0);
+ const financing=ownerMovement+loan.credit-loan.debit,investing=-equipment.debit;
+ const breakdownValid=capital.credit+loan.credit+direct.sales+direct.collections===flow.incoming&&
+  capital.debit+interestPaid+loan.debit+equipment.debit+direct.wheat+direct.suppliers+direct.production+direct.wages+direct.expenses===flow.outgoing&&
   taxes.reduce((n,g)=>n+g.tax,0)===vat.credit&&taxes.reduce((n,g)=>n+g.net,0)===revenue.credit;
  const through=unique.filter(e=>e.command.action==="openingFunds"||e.command.action==="openingDebt"||businessDay(e)<=to);
  const loans=openLoans(through);
- const expected={...fundBalances(through),loan:Array.from(loans.values()).reduce((n,l)=>n-l.due,0),
+ const capitalControl=through.reduce((balance,{command:c})=>{
+  if(c.action==="openingFunds")return balance-c.cents;
+  if(c.action==="openingDebt")return balance+(c.direction==="in"?-c.cents:c.cents);
+  if(c.action==="capitalFlow"&&c.kind==="contribute")return balance-c.cents;
+  if(c.action==="capitalFlow"&&c.kind==="draw")return balance+c.cents;
+  return balance;
+ },0);
+ const expected={...fundBalances(through),capital:capitalControl,loan:Array.from(loans.values()).reduce((n,l)=>n-l.due,0),
   equipment:assetsHeld.reduce((n,a)=>n+a.cost,0),accumulated:assetsHeld.reduce((n,a)=>n+a.book-a.cost,0),receivable:0,payable:0,wheat:0,goods:0,shop:0};
  const inventory=Array.from(holdings.values()).filter(r=>r.qty||r.cents||r.bran);
  for(const r of inventory)expected[r.account]+=r.cents;
@@ -270,9 +285,9 @@ function calculate(unique:State["events"],from:string,to:string){
  const openingEquity=0-capital.opening-revenue.opening-cost.opening-expense.opening-salary.opening-depreciation.opening;
  const closingEquity=0-capital.closing-revenue.closing-cost.closing-expense.closing-salary.closing-depreciation.closing;
  const statementsMatch=Number.isSafeInteger(operatingCash)&&operatingCash+investing+financing===flow.incoming-flow.outgoing&&
-  Number.isSafeInteger(closingEquity)&&openingEquity+result===closingEquity;
+  Number.isSafeInteger(closingEquity)&&openingEquity+ownerMovement+result===closingEquity;
  const reconciled=breakdownValid&&settlementsValid&&statementsMatch&&stockValid&&checks.every(row=>Number.isSafeInteger(row.expected)&&row.difference===0);
- return {assetsHeld,loans,investing,financing,taxes,direct,invoices,aging,settlementsValid,codes:branchCodes(through),inventory,stockValid,checks,reconciled,flow,transferred,capital:0-capital.closing,trial,rows,debits:sum("debit"),credits:sum("credit"),
+ return {ownerMovement,interestPaid,assetsHeld,loans,investing,financing,taxes,direct,invoices,aging,settlementsValid,codes:branchCodes(through),inventory,stockValid,checks,reconciled,flow,transferred,capital:0-capital.closing,trial,rows,debits:sum("debit"),credits:sum("credit"),
   gross,result,adjustments,operatingCash,openingEquity,closingEquity,statementsMatch,netCash:flow.incoming-flow.outgoing,
   assets:equipment.closing+accumulated.closing+prepaid.closing+flow.closing+receivable.closing+wheat.closing+products.closing+shop.closing,
   liabilities:0-loan.closing-accrued.closing-wagesDue.closing-payable.closing-vat.closing,earnings:0-revenue.closing-cost.closing-expense.closing-salary.closing-depreciation.closing};

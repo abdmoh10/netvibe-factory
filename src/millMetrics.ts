@@ -131,10 +131,12 @@ export function millReport(state: State, from: string, to: string) {
 			}
 		}
 	}
-	let depreciation=0;
+	let depreciation=0,interestPaid=0;
  for(const entry of through){
   const c=entry.command;
-  if(c.action!=="capitalFlow"||c.kind!=="equipment")continue;
+  if(c.action!=="capitalFlow")continue;
+  if(c.kind==="repay"&&businessDay(entry)>=from)interestPaid+=c.interestCents??0;
+  if(c.kind!=="equipment")continue;
   for(const charge of equipmentSchedule(businessDay(entry),c.cents,c.months??0,to).charges){
    if(charge.date>=from)depreciation+=charge.cents;
   }
@@ -148,7 +150,7 @@ export function millReport(state: State, from: string, to: string) {
 		operating,
 		monthly,
 		expenses: Array.from(expenses),
-		depreciation, estimated: revenue - wheatCost - operating - depreciation,
+		interestPaid, depreciation, estimated: revenue - wheatCost - operating - depreciation - interestPaid,
 		received,
 		purchases,
 		used,

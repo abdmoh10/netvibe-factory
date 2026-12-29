@@ -103,7 +103,7 @@ export const schema = z.discriminatedUnion("action", [
  z.strictObject({action:z.literal("accountCode"),account:z.enum(Object.keys(chart) as [keyof typeof chart,...(keyof typeof chart)[]]),code:z.string().regex(/^[0-9]{3,8}$/),previousCode:z.string().regex(/^[0-9]{3,8}$/)}),
  z.strictObject({action:z.literal("financeAccess"),invitation:z.uuid(),enabled:z.boolean(),previous:z.uuid().nullable()}),
  z.strictObject({action:z.literal("batchCost"),batchId:z.uuid(),sharedWith:z.array(z.uuid()).min(1).max(49).optional(),reference:label,note:label,funds,...amount}),
- z.strictObject({action:z.literal("capitalFlow"),kind:z.enum(["equipment","borrow","repay"]),months:z.int().min(1).max(600).optional(),loanId:z.uuid().optional(),funds:funds.unwrap(),reference:label,note:label,...amount}),
+ z.strictObject({action:z.literal("capitalFlow"),kind:z.enum(["equipment","borrow","repay","contribute","draw"]),interestCents:qty.optional(),months:z.int().min(1).max(600).optional(),loanId:z.uuid().optional(),funds:funds.unwrap(),reference:label,note:label,...amount}),
  z.strictObject({action:z.literal("moveFunds"),fromFund:funds.unwrap(),toFund:funds.unwrap(),reference:label,...amount}),
  z.strictObject({action:z.literal("openingDebt"),direction:z.enum(["in","out"]),party:label,reference:label,...amount}),
  z.strictObject({action:z.literal("taxRates"),flourRate:z.int().min(0).max(10000),branRate:z.int().min(0).max(10000),note:label}),
@@ -227,8 +227,9 @@ export function openLoans(events:Entry[]){
   if(c.kind==="borrow")loans.set(id,{reference:c.reference,due:c.cents});
   if(c.kind==="repay"){
    const loan=loans.get(c.loanId??"");
-   if(!loan||loan.due<c.cents)throw Error("fields");
-   loan.due-=c.cents;
+   const principal=c.cents-(c.interestCents??0);
+   if(!loan||!loan.due||principal<0||loan.due<principal)throw Error("fields");
+   loan.due-=principal;
   }
  }
  return loans;
@@ -238,7 +239,7 @@ export function fundBalances(events:Entry[]){
  for(const {command:c} of events){
   switch(c.action){
    case "openingFunds":accounts[c.funds]+=c.cents;break;
-   case "capitalFlow":accounts[c.funds]+=(c.kind==="borrow"?1:-1)*c.cents;break;
+   case "capitalFlow":accounts[c.funds]+=(c.kind==="borrow"||c.kind==="contribute"?1:-1)*c.cents;break;
    case "moveFunds":
     accounts[c.fromFund]-=c.cents;
     accounts[c.toFund]+=c.cents;
@@ -615,8 +616,12 @@ export function apply(s: Scope, state: State, e: Entry) {
   case "capitalFlow":{
    if((c.kind==="equipment")!==(c.months!==undefined)||(c.kind==="repay")!==(c.loanId!==undefined))throw Error("fields");
    if(state.events.some(({command:p})=>p.action==="capitalFlow"&&p.reference.toLowerCase()===c.reference.toLowerCase()))throw Error("duplicate");
-   if(c.kind==="repay"&&(openLoans(state.events).get(c.loanId??"")?.due??0)<c.cents)throw Error("fields");
-   if(c.kind!=="borrow"&&fundBalances(state.events)[c.funds]<c.cents)throw Error("insufficientFunds");
+   if(c.interestCents!==undefined&&(c.kind!=="repay"||c.interestCents>c.cents))throw Error("fields");
+   if(c.kind==="repay"){
+    const due=openLoans(state.events).get(c.loanId??"")?.due;
+    if(!due||c.cents-(c.interestCents??0)>due)throw Error("fields");
+   }
+   if(c.kind!=="borrow"&&c.kind!=="contribute"&&fundBalances(state.events)[c.funds]<c.cents)throw Error("insufficientFunds");
    break;
   }
   case "moveFunds":{
@@ -712,7 +717,7 @@ export function summary(state: Pick<State, "events">, date?: string, through = d
 			if (day < date || day > through) continue;
 		}
 		const c = entry.command;
-		if(c.action==="capitalFlow"){if(c.kind==="borrow")sales+=c.cents;else costs+=c.cents;}
+		if(c.action==="capitalFlow"){if(c.kind==="borrow"||c.kind==="contribute")sales+=c.cents;else costs+=c.cents;}
   if (c.action === "sell") sales += c.paidCents ?? c.cents;
 		if (c.action === "settle") {
 			if (c.direction === "in") sales += c.cents;
