@@ -168,6 +168,7 @@ function App() {
 					}}
 				>
 					{t("Testing only. Use sample data.", "ለሙከራ ብቻ። የሙከራ መረጃ ይጠቀሙ።")}
+ <small> · {t("Build","ስሪት")} {import.meta.env.VITE_FACTORY_REVISION||t("unknown","ያልታወቀ")}</small>
 				</p>
 			)}
 			{offline && !local && (
