@@ -32,6 +32,11 @@ module.exports = async function checkClose(context,url){
    const summary=name=>page.locator("summary").filter({hasText:name});
    await summary(lang?"ዋና መዝገብ":"General ledger").click();
    await page.getByRole("button",{name:lang?/ቀጥሎ የሚዘጋው/:/Next month to close/}).click();
+   await summary(lang?"የደንበኛና የአቅራቢ ሂሳብ ዝርዝር":"Customer and supplier statements").click();
+   await page.getByLabel(lang?"የሂሳብ ዝርዝር ይፈልጉ":"Search statements").fill("C-1");
+   await page.getByRole("button",{name:/Demo buyer.*22\.00/}).click();
+   await page.getByText(lang?/ወዲያው የተከፈለ.*50\.00/:/Paid immediately.*50\.00/).waitFor();
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    await summary(lang?"የክምችት ዋጋ":"Stock at cost").click();
    await page.getByRole("button",{name:lang?/ክምችት ይቁጠሩ/:/Count stock/}).click();
    const bran=page.getByLabel(/F-B · /);

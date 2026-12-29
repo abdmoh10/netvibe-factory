@@ -1,5 +1,7 @@
 # Development status · 30 December 2026
 
+Mill owner → General ledger → Customer and supplier statements. Search by name or period entry (lot, record ID or settlement reference). The selected period shows opening debt, gross sales including recorded VAT or wheat purchases, immediate payments, settlements and running amounts due. Fully paid activity stays visible. Registered buyers use their ID. Other names, including imported opening debt, group by exact spelling and direction only, so check namesakes against individual records. Own-shop movements are excluded. Branch close and recovery check the movements against receivables and payables and compare each outstanding invoice. Only unpaid purchases enter payables. No changes to staff reports, stored records or sync.
+
 PR #68 passed 124 tests and synthetic restore after correcting the shop reference and required bran in test fixtures. Staging and production acceptance remain separate.
 
 Online mill owners can open Close accounting period to compare the ledger, production and shop stock, income and cash before confirming. Resolve open reviews and any differences first. These checks use the loaded branch data. The server repeats them against the current journal. Close and account-code changes are confirmed against the refreshed owner record, including branch, actor, request ID and exact change. If confirmation is unavailable, refresh and inspect the closed date or account code before retrying. These actions are never queued offline. No changes to previously closed periods or staff permissions.

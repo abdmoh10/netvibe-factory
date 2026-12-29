@@ -1,3 +1,4 @@
+import {tradeStatements} from "./trade";
 import {equipmentRegister} from "./equipment";
 import {draw,type Pool} from "./inventoryCost";
 import {recurringCosts,scheduleBalances} from "./accruals";
@@ -321,8 +322,9 @@ function calculate(unique:State["events"],from:string,to:string){
  const closingEquity=0-capital.closing-revenue.closing-cost.closing-expense.closing-salary.closing-depreciation.closing-trial.disposal.closing;
  const statementsMatch=Number.isSafeInteger(operatingCash)&&operatingCash+investing+financing===flow.incoming-flow.outgoing&&
   Number.isSafeInteger(closingEquity)&&openingEquity+ownerMovement+result===closingEquity;
- const reconciled=scheduleMatch&&vat.closing<=0&&breakdownValid&&settlementsValid&&statementsMatch&&stockValid&&checks.every(row=>Number.isSafeInteger(row.expected)&&row.difference===0);
- return {schedules,oneTime,scheduleMatch,retired,proceeds,gain,vatPayments,ownerMovement,interestPaid,assetsHeld,loans,investing,financing,taxes,direct,invoices,aging,settlementsValid,codes:branchCodes(through),inventory,stockValid,checks,reconciled,flow,transferred,capital:0-capital.closing,trial,rows,debits:sum("debit"),credits:sum("credit"),
+ const trade=tradeStatements(through,from,outstanding,trial);
+ const reconciled=trade.matches&&scheduleMatch&&vat.closing<=0&&breakdownValid&&settlementsValid&&statementsMatch&&stockValid&&checks.every(row=>Number.isSafeInteger(row.expected)&&row.difference===0);
+ return {trade,schedules,oneTime,scheduleMatch,retired,proceeds,gain,vatPayments,ownerMovement,interestPaid,assetsHeld,loans,investing,financing,taxes,direct,invoices,aging,settlementsValid,codes:branchCodes(through),inventory,stockValid,checks,reconciled,flow,transferred,capital:0-capital.closing,trial,rows,debits:sum("debit"),credits:sum("credit"),
   gross,result,adjustments,operatingCash,openingEquity,closingEquity,statementsMatch,netCash:flow.incoming-flow.outgoing,
   assets:equipment.closing+accumulated.closing+prepaid.closing+flow.closing+receivable.closing+wheat.closing+products.closing+shop.closing,
   liabilities:0-loan.closing-accrued.closing-wagesDue.closing-payable.closing-vat.closing,earnings:0-revenue.closing-cost.closing-expense.closing-salary.closing-depreciation.closing-trial.disposal.closing};

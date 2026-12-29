@@ -187,6 +187,7 @@ export function MillLedger({site,events,lots,today,t,w,money,closeMonth,saveCode
  <h3>{t("Balance sheet","የሂሳብ ሚዛን")}</h3>
  {(["cash","bank","mobile","receivable","wheat","goods","shop","prepaid"] as const).map(a=><div key={a}>{label(a)} · {money(report.trial[a].closing)}</div>)}
  {(["payable","vat","accrued","wagesDue"] as const).map(a=><div key={a}>{label(a)} · {money(-report.trial[a].closing)}</div>)}
+ {!readOnly&&<TradePanel key={prefix} trade={report.trade} t={t} money={money}/>}
  <details>
  <summary>{t("Open customer and supplier balances","ያልተከፈለ የደንበኛና የአቅራቢ ሂሳብ")} · {report.invoices.length}</summary>
  {!report.settlementsValid?<p role="alert">{t("Payment records do not match invoices. Check the journal before closing.","ክፍያዎች ከሂሳቡ ጋር አይዛመዱም። ከመዝጋት በፊት መዝገቡን ያረጋግጡ።")}</p>:<>
@@ -278,4 +279,42 @@ export function MillLedger({site,events,lots,today,t,w,money,closeMonth,saveCode
  </details>}
  </>}
  </details>
+}
+function TradePanel({trade,t,money}:{trade:ReturnType<typeof ledger>["trade"];t:(en:string,am:string)=>string;money:(n:number)=>string}){
+ const [open,expand]=useState(false);
+ const [query,find]=useState("");
+ const [limit,more]=useState(10);
+ const [selected,choose]=useState("");
+ const [count,show]=useState(12);
+ const q=query.trim().toLowerCase();
+ const matches=useMemo(()=>open?trade.statements.filter(s=>!q||s.party.toLowerCase().includes(q)||
+  s.lines.some(l=>[l.reference,l.invoice,l.lot].some(v=>v.toLowerCase().includes(q)))):[],[open,q,trade]);
+ const due=t("Closing amount due","የመዝጊያ ዕዳ");
+ return <details onToggle={e=>expand(e.currentTarget.open)} style={{overflowWrap:"anywhere"}}>
+  <summary>{t("Customer and supplier statements","የደንበኛና የአቅራቢ ሂሳብ ዝርዝር")}</summary>
+  {!trade.matches?<p role="alert">{t("Payments do not match the ledger. Review invoices before closing.","ክፍያዎች ከመዝገቡ ጋር አይዛመዱም። ከመዝጋትዎ በፊት ደረሰኞችን ያረጋግጡ።")}</p>:open&&<>
+   <p>{t("Search shows the whole account. Unregistered names are grouped by exact spelling. Sales include VAT where recorded.","ፍለጋው ሙሉ ሂሳቡን ያሳያል። ያልተመዘገቡ ስሞች በተመሳሳይ አጻጻፍ ይመደባሉ። ሽያጭ የተመዘገበ ተ.እ.ታን ያካትታል።")}</p>
+   <label>{t("Search statements","የሂሳብ ዝርዝር ይፈልጉ")}<input type="search" value={query} onChange={e=>{find(e.target.value);more(10);choose("")}}/></label>
+   {!matches.length&&<p>{t("No matching accounts","ተዛማጅ ሂሳብ የለም")}</p>}
+   {matches.slice(0,limit).map(s=><article key={s.key}>
+    <button type="button" aria-expanded={s.key===selected} onClick={()=>{choose(selected===s.key?"":s.key);show(12)}}>
+     {s.party} · {s.direction==="out"?t("Supplier","አቅራቢ"):s.registered?t("Wholesaler","ጅምላ ነጋዴ"):t("Customer","ደንበኛ")} · {due} {money(s.closing)}
+    </button>
+    {selected===s.key&&<>
+     <p>{t("Opening amount due","የመነሻ ዕዳ")} · {money(s.opening)}<br/>
+      {s.direction==="in"?t("Sales","ሽያጭ"):t("Purchases","ግዢ")} · {money(s.gross)}<br/>
+      {t("Paid immediately","ወዲያው የተከፈለ")} · {money(s.immediate)}<br/>
+      {t("Debt payments","የዕዳ ክፍያዎች")} · {money(s.settled)}</p>
+     {s.lines.slice(0,count).map(l=><p key={JSON.stringify([l.invoice,l.reference])}>
+      {l.date} · {l.lot} · {l.reference||money(l.gross)}<br/>
+      <small>{t("Record","መዝገብ")} · {l.invoice}</small><br/>
+      {t("Paid","የተከፈለ")} · {money(l.paid)}<br/>
+      {t("Running amount due","የቀረ ዕዳ")} · {money(l.balance)}
+     </p>)}
+     {s.lines.length>count&&<button type="button" onClick={()=>show(count+12)}>{t("More entries","ተጨማሪ መዝገቦች")}</button>}
+    </>}
+   </article>)}
+   {matches.length>limit&&<button type="button" onClick={()=>more(limit+10)}>{t("More accounts","ተጨማሪ ሂሳቦች")}</button>}
+  </>}
+ </details>;
 }
