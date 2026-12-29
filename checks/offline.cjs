@@ -147,6 +147,7 @@ async function run() {
 				{ timeout: 30000 },
 			);
 		await restricted.close();
+  if(mill&&!persistent)await require("./millClose.cjs")(context,url);
 		const page = await context.newPage();
 		await page.goto(url);
 		if (!persistent) {
