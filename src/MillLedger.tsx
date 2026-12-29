@@ -198,7 +198,7 @@ export function MillLedger({site,events,today,t,w,money,closeMonth,saveCode,bloc
  {t("Closing","መዝጊያ")} · {amount(report.trial[inspect].closing)}</p>
  {activity===null?<p role="alert">{w("closeMismatch")}</p>:<>
  {activity.length===0&&<p>{t("No entries in this period","በዚህ ጊዜ ምንም መዝገብ የለም")}</p>}
- {activity.slice(-lineLimit).reverse().map((r,i)=><article key={r.id+"-"+(activity.length-i)}>
+ {activity.slice(-lineLimit).reverse().map(r=><article key={r.id+r.date+r.debit+r.credit}>
  <strong>{r.date} · {w(r.action)} · #{r.id.slice(0,8)}</strong>
  <div>{r.debit===inspect?dr:cr} · {money(r.cents)} · {label(r.opposite)}</div>
  <div>{t("Balance after entry","ከምዝገባው በኋላ ያለ ቀሪ")} · {amount(r.balance)}</div>
