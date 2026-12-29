@@ -1,3 +1,4 @@
+import {compareStock} from "./stockCount";
 import {nextClose} from "./closing";
 import type {Account} from "./chart";
 import {useState,useMemo} from "react";
@@ -32,19 +33,23 @@ export function MillLedger({site,events,today,t,w,money,closeMonth,saveCode,bloc
   const q=party.trim().toLowerCase();
   return report?.invoices.filter(r=>[r.party,r.lot,r.id].some(v=>v.toLowerCase().includes(q)))??[];
  },[report,party]);
+ const prefix=JSON.stringify([site.tenant,site.branch,from,to,events.length,events[events.length-1]?.id]);
+ const [physical,setPhysical]=useState<Record<string,string>>({});
+ const [showCounts,toggleCounts]=useState(false);
+ const tally=useMemo(()=>compareStock(report?.inventory??[],prefix,physical),[report,prefix,physical]);
  const stock=useMemo(()=>{
   const query=stockQuery.trim().toLowerCase();
-  return report?.inventory.filter(r=>[r.lot,r.source,r.id,...(r.bran?[r.lot+"-B"]:[])].some(v=>v.toLowerCase().includes(query)))??[];
- },[report,stockQuery]);
+  return tally.rows.filter(r=>[r.lot,r.source,r.id,...(r.bran?[r.lot+"-B"]:[])].some(v=>v.toLowerCase().includes(query)));
+ },[tally,stockQuery]);
  const funds=["cash","bank","mobile"] as const;
- const prefix=JSON.stringify([site.tenant,site.branch,from,to,events.length,events[events.length-1]?.id]);
+
  const comparisons=funds.map(account=>{
   const key=prefix+account;
   const input=counts[key]??"";
   const closing=report?.trial[account].closing??0;
   return {account,key,input,closing,diff:countedDifference(input,closing)};
  });
- const discrepancy=comparisons.some(c=>c.diff!==undefined&&c.diff!==0);
+ const discrepancy=tally.differences>0||comparisons.some(c=>c.diff!==undefined&&c.diff!==0);
  const locked=closedThrough(events);
  const next=useMemo(()=>open&&!readOnly?nextClose(events):"",[events,open,readOnly]);
  const previous=new Date(today);
@@ -115,11 +120,23 @@ export function MillLedger({site,events,today,t,w,money,closeMonth,saveCode,bloc
  <summary>{t("Stock at cost","የክምችት ዋጋ")} · {money(report.trial.wheat.closing+report.trial.goods.closing+report.trial.shop.closing)}</summary>
  <p>{to} · {t("Wheat plus recorded batch payments. Flour and bran share the batch cost by weight. Shop stock remains a factory asset.","ስንዴና የተመዘገቡ የምርት ወጪዎች። ዱቄትና ፉርሽካ ወጪውን በክብደት ይጋራሉ። በሱቅ ያለ ክምችት የፋብሪካው ንብረት ነው።")}</p>
  {!report.stockValid&&<p role="alert">{t("Check stock dates and quantities before closing.","ከመዝጋትዎ በፊት የክምችት ቀናትና መጠን ያረጋግጡ።")}</p>}
+ {!readOnly&&report.stockValid&&tally.total>0&&<>
+ <button type="button" aria-expanded={showCounts} onClick={()=>toggleCounts(!showCounts)}>
+ {t("Count stock","ክምችት ይቁጠሩ")} · {tally.checked}/{tally.total}</button>
+ {showCounts&&<p>{t("Optional. Enter actual kg per lot and shop dispatch. Blank skips a count. Counts stay on this screen and never adjust stock.","አማራጭ። ለእያንዳንዱ ሎትና ወደ ሱቅ ለተላከ ዕቃ ትክክለኛውን ኪሎ ያስገቡ። ያልቆጠሩትን ባዶ ይተዉ። ቆጠራው በዚህ ገጽ ብቻ ይቆያል፤ ክምችትን አይቀይርም።")}</p>}
+ </>}
  <label>{t("Find lot, supplier or shop","ሎት፣ አቅራቢ ወይም ሱቅ ይፈልጉ")}<input type="search" value={stockQuery} onChange={e=>{searchStock(e.target.value);moreStock(20)}}/></label>
  <p>{stock.length} · {money(stock.reduce((n,r)=>n+r.cents,0))}</p>
  {stock.slice(0,stockLimit).map(r=><article key={r.id}>
  <strong>{label(r.account)} · {r.lot}</strong>
- <div>{r.source}</div>
+ <div>{r.source}{r.account==="shop"&&" · #"+r.id.slice(0,8)}</div>
+ {showCounts&&report.stockValid&&!readOnly&&r.lines.map(line=><label key={line.key}>
+ {line.lot} · {t("Actual kg","ትክክለኛ ኪሎ")} ({line.grams/1000} kg)
+ <input inputMode="decimal" autoComplete="off" maxLength={16} value={line.input}
+ onChange={e=>setPhysical({...physical,[line.key]:e.target.value})}/>
+ {line.diff===null?t("Use up to 3 decimal places","እስከ 3 የአስርዮሽ ቦታዎች ይጠቀሙ"):line.diff===0?t("Matches","ይዛመዳል"):line.diff!==undefined&&
+ <strong>{line.diff>0?t("Over","ብልጫ"):t("Short","ጉድለት")} · {Math.abs(line.diff)/1000} kg</strong>}
+ </label>)}
  <div>{(r.qty-r.bran)/1000} kg {r.bran!==0&&<> + {r.lot}-B · {r.bran/1000} kg</>}</div>
  <strong>{money(r.cents)}</strong>
  </article>)}
@@ -218,6 +235,7 @@ export function MillLedger({site,events,today,t,w,money,closeMonth,saveCode,bloc
  <div>{dr} {label(r.debit)} · {cr} {label(r.credit)}</div>{money(r.cents)}</article>)}
  {report.rows.length>limit&&<button type="button" onClick={()=>show(limit+24)}>{t("Show more","ተጨማሪ አሳይ")}</button>}
  </details>
+ {tally.differences>0&&<p role="alert">{t("Stock at cost → Count stock. Clear search and check differences","የክምችት ዋጋ → ክምችት ይቁጠሩ። ፍለጋውን ያጽዱና ልዩነቱን ያረጋግጡ")} · {tally.differences}</p>}
  {next&&to>next&&to<=last&&<p>{w("earlierPeriod")} · {next.slice(0,7)}</p>}
  {!readOnly&&(!next||to<=next)&&to>locked&&to<=last&&monthEnd(to)===to&&from===to.slice(0,7)+"-01"&&<details>
  <summary>{w("closePeriod")}</summary>

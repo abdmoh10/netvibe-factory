@@ -165,8 +165,8 @@ export const words: Record<string, [string, string]> = {
 	expired: ["Expired", "ጊዜው አልፏል"],
 	fields: ["Check the required fields.", "መረጃውን ያረጋግጡ።"],
 	stock: [
-		"Check approval, expiry and available stock.",
-		"ፈቃድ፣ የማብቂያ ቀንና ክምችት ያረጋግጡ።",
+		"Check the entry date against lot approval, expiry and available stock.",
+		"የምዝገባውን ቀን፣ የማጽደቂያ ቀን፣ የማብቂያ ቀንና ክምችት ያረጋግጡ።",
 	],
 	duplicate: ["This code is already in use.", "መለያው ተመዝግቧል።"],
 	whole: ["Enter whole pieces.", "ሙሉ ቁጥር ያስገቡ።"],

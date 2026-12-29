@@ -1,5 +1,9 @@
 # Offline delivery plan
 
+Mill sync checks the Ethiopian business day of wheat use, sale or own-shop dispatch against the lot's approval day. Earlier dates go to owner stock review once, with no stock or financial posting. Check the device date and original documents before resolving. Same-day processing still requires a released lot. Historical entries remain unchanged.
+
+Owner → General ledger → Stock at cost → Count stock compares optional kg counts to the selected end date. Enter flour and bran separately, and each shop dispatch by reference. Differences or invalid entries block the close button even when filtered out. Blank means unchecked. Counts stay in the open screen only, never change records and are excluded from exports and backups. Signed-in staging and physical-device acceptance remain pending.
+
 Delegated monthly reports now split net cash movement into operating, investing and financing totals without sending private journals. Closing the panel, hiding the page or disconnecting clears both the report and staff list, including late replies. Reopen and request a fresh online check. Owner grants still require server confirmation. Synthetic coverage includes equipment bought with loan funds and a delayed report on a shared screen. Signed-in device acceptance remains pending.
 
 Mill owners can open General ledger → Account activity to trace debit, credit, counterpart and running balance by business date. Same-day postings preserve journal order. Period accruals appear at the reporting cutoff. Next month to close selects the earliest unclosed month with financial activity, then advances one month at a time, including months carrying balances. The API rejects skipping ahead, even after an earlier reconciliation failure. Prior closes remain replayable. Sync all devices before closing.
