@@ -1,6 +1,7 @@
 import { closeSync, openSync, readFileSync, unlinkSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { apply, type State } from "../src/domain";
+import {reconcileMill} from "./reconcileMill";
+import { apply, day, type State } from "../src/domain";
 import { loadKey, openSnapshot, tables } from "../src/snapshots/format";
 export function migrate(db: DatabaseSync) {
 	for (const file of ["0001_factory", "0002_setup", "0003_billing"])
@@ -96,6 +97,8 @@ function restore(
 				}
 			}
 			for (const trigger of triggers) db.exec(String(trigger.sql));
+			const asOf=day(new Date(snapshot.created));
+			let replayed=0;
 			for (const site of snapshot.rows.sites) {
 				const state: State = { lots: [], events: [] };
 				const entries = db
@@ -128,7 +131,12 @@ function restore(
 						},
 					);
 				}
+				replayed+=state.events.length;
+				if(site.industry==="mill"){
+					reconcileMill(String(site.tenant),String(site.branch),state,asOf);
+				}
 			}
+			if(replayed!==snapshot.rows.journal.length)throw Error("Unmatched journal entries");
 			if (
 				db.prepare("PRAGMA integrity_check").get()?.integrity_check !== "ok" ||
 				db.prepare("PRAGMA foreign_key_check").all().length
