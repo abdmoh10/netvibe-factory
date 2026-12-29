@@ -1,5 +1,5 @@
 import {recurringCosts} from "./accruals";
-import {balances,fundBalances,batches,businessDay,vatIncluded,type State} from "./domain";
+import {balances,fundBalances,businessDay,vatIncluded,type State} from "./domain";
 import type {Scope} from "./access";
 
 export const chart = {
@@ -38,7 +38,10 @@ export function ledger(scope:Scope,events:State["events"],from:string,to:string)
   return true;
  });
  const {plans}=recurringCosts(unique,from,to);
- const costs=new Map(batches(unique).map(b=>[b.lot,b.cost]));
+ type StockAccount="wheat"|"goods"|"shop";
+ type Holding={account:StockAccount;lot:string;source:string;id:string;qty:number;cents:number;bran:number};
+ const wheatLots=new Map<string,Pool>();
+ const holdings=new Map<Pool,Holding>();
  const goods=new Map<string,Pool>(),sent=new Map<string,Pool>();
  const rows:Posting[]=[];
  const trial=Object.fromEntries(accounts.map(a=>[a,{opening:0,debit:0,credit:0,closing:0}])) as Record<Account,{opening:number;debit:number;credit:number;closing:number}>;
@@ -46,6 +49,24 @@ export function ledger(scope:Scope,events:State["events"],from:string,to:string)
   const {command:c,id}=event;
   let date=c.action==="openingDebt"||c.action==="openingFunds"?"":businessDay(event);
   const funds=("funds" in c && c.funds)||"cash";
+  // Preserve journal-order rounding even when a later sync has an earlier business day.
+  function add(account:StockAccount,lot:string,source:string,qty:number,cost:number,bran=0){
+   const pool={qty,cost,used:0};
+   holdings.set(pool,{account,lot,source,id,qty:date<=to?qty:0,cents:date<=to?cost:0,bran:date<=to?bran:0});
+   return pool;
+  }
+  function take(pool:Pool|undefined,qty:number,lot:string){
+   if(!pool)throw Error("stock");
+   const cost=draw(pool,qty);
+   const row=holdings.get(pool);
+   if(!row)throw Error("stock");
+   if(date<=to){
+    row.qty-=qty;
+    row.cents-=cost;
+    if(row.account==="goods"&&lot!==row.lot)row.bran-=qty;
+   }
+   return cost;
+  }
   function post(debit:Account,credit:Account,cents:number){
    if(!Number.isSafeInteger(cents)||cents<0)throw Error("amount");
    if(!cents||date>to)return;
@@ -65,29 +86,33 @@ export function ledger(scope:Scope,events:State["events"],from:string,to:string)
     break;
    case "openingFunds":post(c.funds,"capital",c.cents);break;
    case "receive":{
+    wheatLots.set(c.lot,add("wheat",c.lot,c.supplier,c.qty,c.cents));
     const paid=c.paidCents??c.cents;
     post("wheat",funds,paid);
     post("wheat","payable",c.cents-paid);
     break;
    }
    case "make":{
-    const cost=costs.get(c.lot);
-    if(cost===undefined)throw Error("stock");
-    const pool={cost,qty:c.qty+(c.bran??0),used:0};
+    const inputs=[c,...(c.extras??[])];
+    const cost=inputs.reduce((n,i)=>n+take(wheatLots.get(i.source),i.used,i.source),0);
+    const pool=add("goods",c.lot,inputs.map(i=>i.source).join(", "),c.qty+(c.bran??0),cost,c.bran);
     goods.set(c.lot,pool);
     if(c.bran)goods.set(c.lot+"-B",pool);
     post("goods","wheat",cost);
     break;
    }
    case "transfer":{
-    const cost=draw(goods.get(c.lot),c.qty);
-    sent.set(id,{cost,qty:c.qty,used:0});
+    const cost=take(goods.get(c.lot),c.qty,c.lot);
+    sent.set(id,add("shop",c.lot,c.customer,c.qty,cost));
     post("shop","goods",cost);
     break;
    }
    case "shopReturn":{
-    const cost=draw(sent.get(c.dispatchId),c.qty);
-    goods.set(c.lot,{cost,qty:c.qty,used:0});
+    const dispatch=sent.get(c.dispatchId);
+    const cost=take(dispatch,c.qty,c.lot);
+    const original=dispatch&&holdings.get(dispatch);
+    if(!original)throw Error("stock");
+    goods.set(c.lot,add("goods",c.lot,original.source+" · "+original.lot,c.qty,cost));
     post("goods","shop",cost);
     break;
    }
@@ -96,7 +121,7 @@ export function ledger(scope:Scope,events:State["events"],from:string,to:string)
     post("receivable","revenue",c.cents-vatIncluded(c));
     post("receivable","vat",vatIncluded(c));
     post(funds,"receivable",paid);
-    post("cost","goods",draw(goods.get(c.lot),c.qty));
+    post("cost","goods",take(goods.get(c.lot),c.qty,c.lot));
     break;
    }
    case "settle":
@@ -138,7 +163,10 @@ export function ledger(scope:Scope,events:State["events"],from:string,to:string)
  flow.outgoing-=transferred;
  if(flow.opening+flow.incoming-flow.outgoing!==flow.closing)throw Error("balance");
  const through=unique.filter(e=>e.command.action==="openingFunds"||e.command.action==="openingDebt"||businessDay(e)<=to);
- const expected={...fundBalances(through),receivable:0,payable:0};
+ const expected={...fundBalances(through),receivable:0,payable:0,wheat:0,goods:0,shop:0};
+ const inventory=Array.from(holdings.values()).filter(r=>r.qty||r.cents||r.bran);
+ for(const r of inventory)expected[r.account]+=r.cents;
+ const stockValid=inventory.every(r=>r.qty>0&&r.cents>=0&&r.bran>=0&&r.bran<=r.qty);
  for(const invoice of balances(through).values()){
   if(invoice.direction==="in")expected.receivable+=invoice.due;
   else expected.payable-=invoice.due;
@@ -146,8 +174,8 @@ export function ledger(scope:Scope,events:State["events"],from:string,to:string)
  const checks=(Object.keys(expected) as (keyof typeof expected)[]).map(account=>({
   account,expected:expected[account],difference:trial[account].closing-expected[account]
  }));
- const reconciled=checks.every(row=>Number.isSafeInteger(row.expected)&&row.difference===0);
- return {checks,reconciled,flow,transferred,capital:0-capital.closing,trial,rows,debits:sum("debit"),credits:sum("credit"),
+ const reconciled=stockValid&&checks.every(row=>Number.isSafeInteger(row.expected)&&row.difference===0);
+ return {inventory,stockValid,checks,reconciled,flow,transferred,capital:0-capital.closing,trial,rows,debits:sum("debit"),credits:sum("credit"),
   result:revenue.credit-cost.debit-expense.debit-salary.debit,netCash:flow.incoming-flow.outgoing,
   assets:prepaid.closing+flow.closing+receivable.closing+wheat.closing+products.closing+shop.closing,
   liabilities:0-accrued.closing-wagesDue.closing-payable.closing-vat.closing,earnings:0-revenue.closing-cost.closing-expense.closing-salary.closing};
