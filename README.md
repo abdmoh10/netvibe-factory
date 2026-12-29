@@ -1,5 +1,9 @@
 # NetVibeFactory
 
+### Mill invoice reconciliation · 29 December 2026
+
+Owner → General ledger → Balance sheet → Open customer and supplier balances. The selected end date determines remaining amounts after partial payments. Age uses elapsed days since purchase or sale, not overdue days. Opening debt stays separate because the original invoice date is unknown. Search filters detail only. A missing invoice, wrong direction, stale prior balance or excess settlement blocks reconciliation and new closes. Staff statements remain aggregate only. Verify with synthetic staging accounts before release.
+
 ### Mill gross profit by product · 29 December 2026
 
 The mill report shows flour and bran cost of sales and gross profit separately. Sales exclude included VAT. Costs follow actual lot withdrawals including shop returns. Operating expenses stay at branch level. A completed batch shows its margin through the selected end date, excluding later sales and direct costs. Synthetic check in minor units: 100 wheat plus 10 power splits 73 and 37, producing 27 flour and 3 bran gross profit. Live verification remains separate.

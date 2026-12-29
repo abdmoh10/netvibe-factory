@@ -11,6 +11,8 @@ export function MillLedger({site,events,today,t,w,money,closeMonth,saveCode,bloc
  const [open,setOpen]=useState(false);
  const [from,start]=useState(today.slice(0,7)+"-01");
  const [to,end]=useState(today);
+ const [party,searchParty]=useState("");
+ const [invoiceLimit,moreInvoices]=useState(15);
  const [stockLimit,moreStock]=useState(20);
  const [stockQuery,searchStock]=useState("");
  const [limit,show]=useState(24);
@@ -18,6 +20,10 @@ export function MillLedger({site,events,today,t,w,money,closeMonth,saveCode,bloc
   if(!open)return;
   try{return ledger(site,events,from,to);}catch{return null;}
  },[open,site,events,from,to]);
+ const invoices=useMemo(()=>{
+  const q=party.trim().toLowerCase();
+  return report?.invoices.filter(r=>[r.party,r.lot,r.id].some(v=>v.toLowerCase().includes(q)))??[];
+ },[report,party]);
  const stock=useMemo(()=>{
   const query=stockQuery.trim().toLowerCase();
   return report?.inventory.filter(r=>[r.lot,r.source,r.id,...(r.bran?[r.lot+"-B"]:[])].some(v=>v.toLowerCase().includes(query)))??[];
@@ -95,6 +101,23 @@ export function MillLedger({site,events,today,t,w,money,closeMonth,saveCode,bloc
  <h3>{t("Balance sheet","የሂሳብ ሚዛን")}</h3>
  {(["cash","bank","mobile","receivable","wheat","goods","shop","prepaid"] as const).map(a=><div key={a}>{label(a)} · {money(report.trial[a].closing)}</div>)}
  {(["payable","vat","accrued","wagesDue"] as const).map(a=><div key={a}>{label(a)} · {money(-report.trial[a].closing)}</div>)}
+ <details>
+ <summary>{t("Open customer and supplier balances","ያልተከፈለ የደንበኛና የአቅራቢ ሂሳብ")} · {report.invoices.length}</summary>
+ {!report.settlementsValid?<p role="alert">{t("Payment records do not match invoices. Check the journal before closing.","ክፍያዎች ከሂሳቡ ጋር አይዛመዱም። ከመዝጋት በፊት መዝገቡን ያረጋግጡ።")}</p>:<>
+ <small>{t("Days since sale or purchase at period end. Payment deadlines are unknown.","እስከ መጨረሻው ቀን ከሽያጭ ወይም ከግዢ ያለፉ ቀናት። የክፍያ ገደብ አልተገለጸም።")}</small>
+ {(["in","out"] as const).map(d=><article key={d}>
+ <strong>{label(d==="in"?"receivable":"payable")}</strong>
+ {[t("0–29 days","0–29 ቀን"),t("30–59 days","30–59 ቀን"),t("60+ days","60+ ቀን"),t("Opening balance","መነሻ ሂሳብ")].map((name,i)=><div key={name}>{name} · {money(report.aging[d][i])}</div>)}
+ </article>)}
+ <label>{t("Find party, lot or reference","ስም፣ ሎት ወይም ማጣቀሻ ይፈልጉ")}<input type="search" value={party} onChange={e=>{searchParty(e.target.value);moreInvoices(15)}}/></label>
+ {invoices.slice(0,invoiceLimit).map(r=><article key={r.id}>
+ <strong>{r.party} · {money(r.due)}</strong>
+ <div>{label(r.direction==="in"?"receivable":"payable")} · {r.lot}</div>
+ <small>{r.days===null?t("Opening balance","መነሻ ሂሳብ"):r.date+" · "+r.days+t(" days"," ቀን")}</small>
+ </article>)}
+ {invoices.length>invoiceLimit&&<button type="button" onClick={()=>moreInvoices(invoiceLimit+15)}>{t("Show more","ተጨማሪ አሳይ")}</button>}
+ </>}
+ </details>
  <p>{t("Opening equity","መነሻ የባለቤት ድርሻ")} · {money(report.openingEquity)}<br/>
  {t("Period result","የጊዜው ውጤት")} · {money(report.result)}<br/>
  <strong>{t("Closing equity","መዝጊያ የባለቤት ድርሻ")} · {money(report.closingEquity)}</strong></p>

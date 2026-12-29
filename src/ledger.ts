@@ -177,7 +177,19 @@ function calculate(events:State["events"],from:string,to:string){
  const inventory=Array.from(holdings.values()).filter(r=>r.qty||r.cents||r.bran);
  for(const r of inventory)expected[r.account]+=r.cents;
  const stockValid=inventory.every(r=>r.qty>0&&r.cents>=0&&r.bran>=0&&r.bran<=r.qty);
- for(const invoice of balances(through).values()){
+ // Opening balances carry no original invoice date. Keep their age unknown.
+ const openings=new Set(through.filter(e=>e.command.action==="openingDebt").map(e=>e.id));
+ let settlementsValid=true;
+ const outstanding=balances(through,()=>{settlementsValid=false});
+ const cutoff=Date.parse(to);
+ const aging={in:[0,0,0,0],out:[0,0,0,0]};
+ const invoices=Array.from(outstanding.values(),invoice=>{
+  const days=openings.has(invoice.id)?null:(cutoff-Date.parse(invoice.date))/86400000;
+  const bucket=days===null?3:days<30?0:days<60?1:2;
+  aging[invoice.direction][bucket]+=invoice.due;
+  return {...invoice,days};
+ });
+ for(const invoice of invoices){
   if(invoice.direction==="in")expected.receivable+=invoice.due;
   else expected.payable-=invoice.due;
  }
@@ -200,8 +212,8 @@ function calculate(events:State["events"],from:string,to:string){
  const closingEquity=0-capital.closing-revenue.closing-cost.closing-expense.closing-salary.closing;
  const statementsMatch=Number.isSafeInteger(operatingCash)&&operatingCash===flow.incoming-flow.outgoing&&
   Number.isSafeInteger(closingEquity)&&openingEquity+result===closingEquity;
- const reconciled=statementsMatch&&stockValid&&checks.every(row=>Number.isSafeInteger(row.expected)&&row.difference===0);
- return {codes:branchCodes(through),inventory,stockValid,checks,reconciled,flow,transferred,capital:0-capital.closing,trial,rows,debits:sum("debit"),credits:sum("credit"),
+ const reconciled=settlementsValid&&statementsMatch&&stockValid&&checks.every(row=>Number.isSafeInteger(row.expected)&&row.difference===0);
+ return {invoices,aging,settlementsValid,codes:branchCodes(through),inventory,stockValid,checks,reconciled,flow,transferred,capital:0-capital.closing,trial,rows,debits:sum("debit"),credits:sum("credit"),
   gross,result,adjustments,operatingCash,openingEquity,closingEquity,statementsMatch,netCash:flow.incoming-flow.outgoing,
   assets:prepaid.closing+flow.closing+receivable.closing+wheat.closing+products.closing+shop.closing,
   liabilities:0-accrued.closing-wagesDue.closing-payable.closing-vat.closing,earnings:0-revenue.closing-cost.closing-expense.closing-salary.closing};
