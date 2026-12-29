@@ -1,6 +1,7 @@
+import {millReport} from "../src/millMetrics";
 import assert from "node:assert/strict";
 import test from "node:test";
-import {apply,batches,schema,type Command,type State} from "../src/domain";
+import {previewShares,apply,batches,schema,type Command,type State} from "../src/domain";
 import {ledger,staffStatement} from "../src/ledger";
 
 const site={industry:"mill",role:"owner",tenant:"demo",branch:"a"} as const;
@@ -20,7 +21,20 @@ test("one paid overhead, unequal output weights, no double charge or released lo
  const cost={action:"batchCost" as const,batchId:b,sharedWith:[a],note:"Power",reference:"PW1",cents:1003,funds:"bank" as const};
  assert.throws(()=>post({...cost,sharedWith:[b]}));
  assert.throws(()=>post({...cost,sharedWith:[crypto.randomUUID()]}));
+ const preview=previewShares(state.events,cost);
+ assert.deepEqual(preview,[{lot:"FA",grams:25000,cents:251},{lot:"FB",grams:75000,cents:752}]);
  post(cost,"02");
+ const before=millReport(state,"2026-12-01","2026-12-01");
+ assert.ok(before.runs.every(r=>r.payments.length===0&&r.material===r.cost));
+ const after=millReport(state,"2026-12-01","2026-12-02");
+ for(const row of after.runs){
+  const payment=row.payments[0];
+  assert.equal(payment.cents,preview.find(p=>p.lot===row.lot)?.cents);
+  assert.equal(payment.total,1003);
+  assert.equal(payment.reference,"PW1");
+  assert.equal(row.material,row.lot==="FA"?2500:7500);
+  assert.equal(row.perKg,110);
+ }
  assert.deepEqual(batches(state.events).map(row=>row.cost),[2751,8252]);
  const start="2026-12-01";
  assert.equal(ledger(site,state.events,start,start).trial.goods.closing,10000);

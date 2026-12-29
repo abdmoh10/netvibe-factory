@@ -1,7 +1,7 @@
 import type {Account} from "./chart";
 import {Funds} from "./Funds";
 import {latestRates,rateFor,type Rates} from "./domain";
-import {openLoans,costableBatches,fundBalances} from "./domain";
+import {previewShares,openLoans,costableBatches,fundBalances} from "./domain";
 import {FinanceAccess} from "./FinanceAccess";
 import {MillLedger} from "./MillLedger";
 import { FixedExpenses } from "./FixedExpenses";
@@ -348,6 +348,11 @@ export function Workspace({
  if(view?.events&&!device&&(result.data.action==="skipExpense"||result.data.action==="stopExpense"||result.data.action==="capitalFlow"||result.data.action==="batchCost"||result.data.action==="moveFunds"||result.data.action==="openingDebt"||result.data.action==="openingFunds"||result.data.action==="destination"||result.data.action==="shopReturn"||party)){
  const snapshot:DispatchState={events:[...view.events],lots:view.lots.map(l=>({...l}))};
  apply(site,snapshot,{id:"preview",time:new Date().toISOString(),actor:"preview",command:result.data});
+ if(result.data.action==="batchCost"&&result.data.sharedWith){
+  const lines=previewShares(view.events,result.data).map(row=>row.lot+" · "+row.grams/1000+" "+w("kg")+" · "+money(row.cents));
+  if(!confirm([t("Check the split before saving","ከማስቀመጥዎ በፊት ክፍፍሉን ያረጋግጡ"),...lines,
+   t("Total payment","ጠቅላላ ክፍያ")+" · "+money(result.data.cents)].join("\n")))return;
+ }
  if(result.data.action==="capitalFlow"&&result.data.kind==="repay"){
  const interest=result.data.interestCents??0;
  if(!confirm([t("Principal","ዋና ዕዳ")+" · "+money(result.data.cents-interest),w("interestCents")+" · "+money(interest),t("Total paid","ጠቅላላ ክፍያ")+" · "+money(result.data.cents)].join("\n")))return;
