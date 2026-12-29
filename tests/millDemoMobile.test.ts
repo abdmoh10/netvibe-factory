@@ -33,22 +33,26 @@ test("mill demo keeps all summary steps legible on narrow English and Amharic sc
     if(step===5)await card.locator("select").selectOption("full");
     for(const width of [320,390]){
      await p.setViewportSize({width,height:720});
-     const issues=await card.evaluate(el=>{
+     const {issues,colors,background}=await card.evaluate(el=>{
       const problems:string[]=[];
-      const luminance=(color:string)=>Array.from(color.matchAll(/\d+/g)).slice(0,3).reduce((sum,[value],i)=>{
-       const v=Number(value)/255;
-       return sum+[0.2126,0.7152,0.0722][i]*(v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4);
-      },0);
-      const bg=luminance(getComputedStyle(el).backgroundColor);
+      const colors=[];
       for(const node of Array.from(el.querySelectorAll("small,h2,p,span,b,label,select"))){
-       const fg=luminance(getComputedStyle(node).color);
-       if((Math.max(bg,fg)+0.05)/(Math.min(bg,fg)+0.05)<4.5)problems.push(node.nodeName);
+       colors.push({tag:node.nodeName,color:getComputedStyle(node).color});
       }
       for(const node of [el,...el.querySelectorAll("*"),...document.querySelectorAll(".demo-actions button")]){
        if(node.clientWidth&&node.scrollWidth>node.clientWidth+1)problems.push("overflow "+node.nodeName);
       }
-      return problems;
+      return {issues:problems,colors,background:getComputedStyle(el).backgroundColor};
      });
+     const luminance=(color:string)=>Array.from(color.matchAll(/\d+/g)).slice(0,3).reduce((sum,[value],i)=>{
+       const v=Number(value)/255;
+       return sum+[0.2126,0.7152,0.0722][i]*(v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4);
+      },0);
+      const bg=luminance(background);
+     for(const {tag,color} of colors){
+      const fg=luminance(color);
+      if((Math.max(bg,fg)+0.05)/(Math.min(bg,fg)+0.05)<4.5)issues.push(tag);
+     }
      assert.deepEqual(issues,[],lang+" "+width+" step "+step);
     }
     if(step<6)await p.locator(".demo-actions button").last().click();
