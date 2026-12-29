@@ -1,5 +1,9 @@
 # NetVibeFactory
 
+### Customer demonstration · synthetic branch only
+
+Compare the staging banner with the first 12 characters of the merged commit. Unknown or older builds require verification. The banner identifies the client only. Use tests/millCustomer.test.ts as the local API rehearsal. Start with 200 ETB cash, buy 100 kg wheat for 100 and pay 40. Approve, mill 80 kg flour and 20 kg bran, record 20 power and approve both lots. Send two 10 kg bags to the own shop and return one. Sell four bags to a wholesaler for 92 including 12 illustrative VAT. Collect 50 now and 20 by mobile later. Pay the supplier 10 and record 5 transport. Expect 22 receivable, 50 payable to supplier, 12 VAT, 72 stock including 12 at shop, 27 profit and 195 liquid funds. Repeat on staging before sign-off. No live or device verification implied.
+
 ### Delegated mill statements · 29 December 2026
 
 Owner → Financial report access → Show staff. Enable monthly totals for an accepted branch invitation. Refresh the staff workspace to view reports. Access includes prior months, salary totals, profit, trial movements and balances. No journal, attachments, close or posting privileges are granted. Removing permission blocks subsequent requests, not information already viewed. Reinvitation requires a fresh grant. Changes require a current revision and use the existing branch journal. Only use online. Never store delegated reports in shift data. Verify with two signed-in staging accounts and a separate branch before release.
