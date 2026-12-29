@@ -68,6 +68,11 @@ export function MillLedger({site,events,today,t,w,money,closeMonth,saveCode,bloc
  <details>
  <summary>{t("Sales by VAT rate","ሽያጭ በተጨማሪ እሴት ታክስ መጠን")} · {money(report.trial.vat.credit)}</summary>
  <small>{t("Includes credit sales. VAT is rounded per sale. Internal summary only.","የዱቤ ሽያጭን ያካትታል። ታክሱ በየሽያጩ ይሰላል። ለውስጥ አገልግሎት ብቻ።")}</small>
+ <p>{t("Opening VAT","መነሻ ተ.እ.ታ")} · {money(-report.trial.vat.opening)}<br/>
+ {t("VAT paid","የተከፈለ ተ.እ.ታ")} · {money(report.trial.vat.debit)}<br/>
+ {label("vat")} · {money(-report.trial.vat.closing)}</p>
+ <small>{t("Sales VAT only. No purchase credits or tax filing.","የሽያጭ ተ.እ.ታ ብቻ። የግዢ ታክስ ቅናሽና የታክስ መግለጫ አያካትትም።")}</small>
+ {report.vatPayments.map(p=><div key={p.reference}>{p.date} · {p.reference} · {w(p.funds)} · {money(p.cents)}</div>)}
  {report.taxes.map(g=><article key={g.rate}>
  <strong>{g.rate?g.rate/100+"%":t("No VAT recorded","ታክስ አልተመዘገበም")} · {g.count} {t("sales","ሽያጮች")}</strong>
  <div>{t("Before VAT","ከታክስ በፊት")} · {money(g.net)}</div>
@@ -91,6 +96,7 @@ export function MillLedger({site,events,today,t,w,money,closeMonth,saveCode,bloc
  <div>{t("Supplier settlements","የአቅራቢ ዕዳ ክፍያ")} · {money(report.direct.suppliers)}</div>
  <div>{t("Production costs","የምርት ወጪዎች")} · {money(report.direct.production)}</div>
  <div>{t("Wages paid","የተከፈለ ደመወዝ")} · {money(report.direct.wages)}</div>
+ <div>{t("VAT paid","የተከፈለ ተ.እ.ታ")} · {money(report.trial.vat.debit)}</div>
  <div>{t("Other expenses paid","ሌሎች የተከፈሉ ወጪዎች")} · {money(report.direct.expenses)}</div><div>{w("interestCents")} · {money(report.interestPaid)}</div><div>{w("draw")} · {money(report.trial.capital.debit)}</div><div>{label("loan")} (−) · {money(report.trial.loan.debit)}</div><div>{label("equipment")} · {money(-report.investing)}</div>
  </details>
  <p>{t("Net cash movement","የገንዘብ ለውጥ")} · {money(report.netCash)}</p>
@@ -177,7 +183,7 @@ export function MillLedger({site,events,today,t,w,money,closeMonth,saveCode,bloc
  <div>{dr} {money(row.debit)} · {cr} {money(row.credit)}</div>
  <div>{t("Closing","መዝጊያ")} · {amount(row.closing)}</div></article>})}</details>
  <details><summary>{t("Journal","የዕለት መዝገብ")} · {report.rows.length}</summary>
- {report.rows.slice(-limit).reverse().map(r=><article key={r.id+r.debit+r.credit}>
+ {report.rows.slice(-limit).reverse().map(r=><article key={r.id+r.date+r.debit+r.credit}>
  <strong>{r.date} · {w(r.action)} · #{r.id.slice(0,8)}</strong>
  <div>{dr} {label(r.debit)} · {cr} {label(r.credit)}</div>{money(r.cents)}</article>)}
  {report.rows.length>limit&&<button type="button" onClick={()=>show(limit+24)}>{t("Show more","ተጨማሪ አሳይ")}</button>}

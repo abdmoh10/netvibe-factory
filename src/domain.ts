@@ -106,6 +106,7 @@ export const schema = z.discriminatedUnion("action", [
  z.strictObject({action:z.literal("capitalFlow"),kind:z.enum(["equipment","borrow","repay","contribute","draw"]),interestCents:qty.optional(),months:z.int().min(1).max(600).optional(),loanId:z.uuid().optional(),funds:funds.unwrap(),reference:label,note:label,...amount}),
  z.strictObject({action:z.literal("moveFunds"),fromFund:funds.unwrap(),toFund:funds.unwrap(),reference:label,...amount}),
  z.strictObject({action:z.literal("openingDebt"),direction:z.enum(["in","out"]),party:label,reference:label,...amount}),
+ z.strictObject({action:z.literal("vatPayment"),reference:label,before:z.int().positive().max(Number.MAX_SAFE_INTEGER),funds:funds.unwrap(),...amount}),
  z.strictObject({action:z.literal("taxRates"),flourRate:z.int().min(0).max(10000),branRate:z.int().min(0).max(10000),note:label}),
  z.strictObject({action:z.literal("closePeriod"),through:z.iso.date(),entries:z.int().nonnegative()}),
  z.strictObject({action:z.literal("expensePlan"),frequency:z.enum(["daily","monthly"]),salary:z.literal(true).optional(),note:label,...amount}),
@@ -219,6 +220,13 @@ export function vatIncluded(c:{cents:number;vatBps?:number}){
  const rate=c.vatBps??0;
  return Math.round(c.cents*rate/(10000+rate));
 }
+// Sales VAT only. No input credit or filing assumptions.
+export function salesVatDue(events:Entry[]){
+ return events.reduce((total,{command:c})=>{
+  if(c.action==="sell")return total+vatIncluded(c);
+  return c.action==="vatPayment"?total-c.cents:total;
+ },0);
+}
 // Available book balances across the accepted branch journal, including opening funds.
 export function openLoans(events:Entry[]){
  const loans=new Map<string,{reference:string;due:number}>();
@@ -247,7 +255,7 @@ export function fundBalances(events:Entry[]){
    case "sell":case "receive":
     accounts[c.funds??"cash"]+=(c.action==="sell"?1:-1)*(c.paidCents??c.cents);
     break;
-   case "batchCost":case "expense":accounts[c.funds??"cash"]-=c.cents;break;
+   case "vatPayment":case "batchCost":case "expense":accounts[c.funds??"cash"]-=c.cents;break;
    case "settle":accounts[c.funds??"cash"]+=(c.direction==="in"?1:-1)*c.cents;break;
   }
  }
@@ -381,7 +389,7 @@ export function apply(s: Scope, state: State, e: Entry) {
    // Later payments are allowed. Skips and stops change the original service period.
    if(c.action==="openingDebt" || c.action==="openingFunds" ||
       ((c.action==="skipExpense"||c.action==="stopExpense")&&c.dueDate<=locked) ||
-      (["receive","sell","make","transfer","shopReturn","expense","expensePlan","settle","moveFunds","batchCost","capitalFlow","accountCode"].includes(c.action)&&businessDay(e)<=locked))
+      (["receive","sell","make","transfer","shopReturn","expense","expensePlan","settle","moveFunds","batchCost","capitalFlow","vatPayment","accountCode"].includes(c.action)&&businessDay(e)<=locked))
      throw Error("periodClosed");
   }
  }
@@ -613,6 +621,13 @@ export function apply(s: Scope, state: State, e: Entry) {
    if(state.events.some(({command:p})=>p.action==="batchCost"&&p.reference.trim().toLowerCase()===c.reference.toLowerCase()))throw Error("duplicate");
    break;
   }
+  case "vatPayment":{
+   if(state.events.some(({command:p})=>p.action==="vatPayment"&&p.reference.toLowerCase()===c.reference.toLowerCase()))throw Error("duplicate");
+   if(salesVatDue(state.events)!==c.before)throw Error("changedJournal");
+   if(c.cents>c.before)throw Error("vatExceeded");
+   if(fundBalances(state.events)[c.funds]<c.cents)throw Error("insufficientFunds");
+   break;
+  }
   case "capitalFlow":{
    if((c.kind==="equipment")!==(c.months!==undefined)||(c.kind==="repay")!==(c.loanId!==undefined))throw Error("fields");
    if(state.events.some(({command:p})=>p.action==="capitalFlow"&&p.reference.toLowerCase()===c.reference.toLowerCase()))throw Error("duplicate");
@@ -724,7 +739,7 @@ export function summary(state: Pick<State, "events">, date?: string, through = d
 			else costs += c.cents;
 		}
 		if (c.action === "receive") costs += c.paidCents ?? c.cents;
-		if (c.action === "expense"||c.action==="batchCost") costs += c.cents;
+		if (c.action === "expense"||c.action==="vatPayment"||c.action==="batchCost") costs += c.cents;
 	}
 	return { sales, costs, net: sales - costs };
 }

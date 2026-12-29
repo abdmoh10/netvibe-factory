@@ -1,5 +1,7 @@
 # Development status · 29 December 2026
 
+Online mill owners can record partial or full sales VAT payments with a unique payment reference and funding account. The entry reduces VAT payable and liquid funds, leaving profit unchanged. The ledger compares receipt tax, payments and outstanding VAT across period boundaries. Only record actual payments once. No purchase credits, filing, money transfer or statutory certification. Update clients before use.
+
 Mill owners see the weight and share for every selected lot before recording a split production payment. The mill report separates wheat cost from the full batch cost. Expand a production run for payment dates, references, original totals and amounts allocated through the report cutoff. Average cost per kg uses combined flour and bran output. Display rounding never changes inventory valuation.
 
 New mill closes and isolated recovery compare ledger balances with the production report for sales after VAT, flour and bran cost of sales, profit, depreciation, paid interest and both cash directions. A disagreement blocks acceptance. Synthetic API coverage combines the demo with equipment, loan and owner flows, retries, two closing dates and an encrypted in-memory restore. Live signed-in acceptance and independent backup evidence remain outstanding.
