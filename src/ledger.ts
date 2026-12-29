@@ -1,7 +1,7 @@
 import {equipmentSchedule} from "./equipment";
 import {draw,type Pool} from "./inventoryCost";
 import {recurringCosts} from "./accruals";
-import {openLoans,splitPayment,financePermissions,balances,fundBalances,businessDay,vatIncluded,type State} from "./domain";
+import {salesVatDue,openLoans,splitPayment,financePermissions,balances,fundBalances,businessDay,vatIncluded,type State} from "./domain";
 import {millFinance,type Scope} from "./access";
 
 import {accounts,type Account} from "./chart";
@@ -85,6 +85,7 @@ function calculate(unique:State["events"],from:string,to:string){
    rows.push({id,date,action:c.action,debit,credit,cents});
   }
   switch(c.action){
+   case "vatPayment":post("vat",c.funds,c.cents);break;
    case "capitalFlow":{
     if(date>to)break;
     if(c.kind==="borrow")post(funds,"loan",c.cents);
@@ -230,12 +231,18 @@ function calculate(unique:State["events"],from:string,to:string){
    else direct.expenses+=row.cents;
   }
  }
+ const vatPayments=unique.flatMap(event=>{
+  const c=event.command;
+  if(c.action!=="vatPayment")return [];
+  const date=businessDay(event);
+  return date>=from&&date<=to?[{date,reference:c.reference,funds:c.funds,cents:c.cents}]:[];
+ });
  const taxes=Array.from(byRate.values()).sort((a,b)=>a.rate-b.rate);
  const ownerMovement=capital.credit-capital.debit;
  const interestPaid=rows.reduce((n,r)=>r.action==="capitalFlow"&&r.debit==="expense"?n+r.cents:n,0);
  const financing=ownerMovement+loan.credit-loan.debit,investing=-equipment.debit;
- const breakdownValid=capital.credit+loan.credit+direct.sales+direct.collections===flow.incoming&&
-  capital.debit+interestPaid+loan.debit+equipment.debit+direct.wheat+direct.suppliers+direct.production+direct.wages+direct.expenses===flow.outgoing&&
+ const breakdownValid=vatPayments.reduce((sum,p)=>sum+p.cents,0)===vat.debit&&capital.credit+loan.credit+direct.sales+direct.collections===flow.incoming&&
+  capital.debit+vat.debit+interestPaid+loan.debit+equipment.debit+direct.wheat+direct.suppliers+direct.production+direct.wages+direct.expenses===flow.outgoing&&
   taxes.reduce((n,g)=>n+g.tax,0)===vat.credit&&taxes.reduce((n,g)=>n+g.net,0)===revenue.credit;
  const through=unique.filter(e=>e.command.action==="openingFunds"||e.command.action==="openingDebt"||businessDay(e)<=to);
  const loans=openLoans(through);
@@ -246,7 +253,7 @@ function calculate(unique:State["events"],from:string,to:string){
   if(c.action==="capitalFlow"&&c.kind==="draw")return balance+c.cents;
   return balance;
  },0);
- const expected={...fundBalances(through),capital:capitalControl,loan:Array.from(loans.values()).reduce((n,l)=>n-l.due,0),
+ const expected={...fundBalances(through),vat:0-salesVatDue(through),capital:capitalControl,loan:Array.from(loans.values()).reduce((n,l)=>n-l.due,0),
   equipment:assetsHeld.reduce((n,a)=>n+a.cost,0),accumulated:assetsHeld.reduce((n,a)=>n+a.book-a.cost,0),receivable:0,payable:0,wheat:0,goods:0,shop:0};
  const inventory=Array.from(holdings.values()).filter(r=>r.qty||r.cents||r.bran);
  for(const r of inventory)expected[r.account]+=r.cents;
@@ -286,8 +293,8 @@ function calculate(unique:State["events"],from:string,to:string){
  const closingEquity=0-capital.closing-revenue.closing-cost.closing-expense.closing-salary.closing-depreciation.closing;
  const statementsMatch=Number.isSafeInteger(operatingCash)&&operatingCash+investing+financing===flow.incoming-flow.outgoing&&
   Number.isSafeInteger(closingEquity)&&openingEquity+ownerMovement+result===closingEquity;
- const reconciled=breakdownValid&&settlementsValid&&statementsMatch&&stockValid&&checks.every(row=>Number.isSafeInteger(row.expected)&&row.difference===0);
- return {ownerMovement,interestPaid,assetsHeld,loans,investing,financing,taxes,direct,invoices,aging,settlementsValid,codes:branchCodes(through),inventory,stockValid,checks,reconciled,flow,transferred,capital:0-capital.closing,trial,rows,debits:sum("debit"),credits:sum("credit"),
+ const reconciled=vat.closing<=0&&breakdownValid&&settlementsValid&&statementsMatch&&stockValid&&checks.every(row=>Number.isSafeInteger(row.expected)&&row.difference===0);
+ return {vatPayments,ownerMovement,interestPaid,assetsHeld,loans,investing,financing,taxes,direct,invoices,aging,settlementsValid,codes:branchCodes(through),inventory,stockValid,checks,reconciled,flow,transferred,capital:0-capital.closing,trial,rows,debits:sum("debit"),credits:sum("credit"),
   gross,result,adjustments,operatingCash,openingEquity,closingEquity,statementsMatch,netCash:flow.incoming-flow.outgoing,
   assets:equipment.closing+accumulated.closing+prepaid.closing+flow.closing+receivable.closing+wheat.closing+products.closing+shop.closing,
   liabilities:0-loan.closing-accrued.closing-wagesDue.closing-payable.closing-vat.closing,earnings:0-revenue.closing-cost.closing-expense.closing-salary.closing-depreciation.closing};

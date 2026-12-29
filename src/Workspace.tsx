@@ -1,7 +1,7 @@
 import type {Account} from "./chart";
 import {Funds} from "./Funds";
 import {latestRates,rateFor,type Rates} from "./domain";
-import {previewShares,openLoans,costableBatches,fundBalances} from "./domain";
+import {salesVatDue,previewShares,openLoans,costableBatches,fundBalances} from "./domain";
 import {FinanceAccess} from "./FinanceAccess";
 import {MillLedger} from "./MillLedger";
 import { FixedExpenses } from "./FixedExpenses";
@@ -342,12 +342,18 @@ export function Workspace({
  if(action==="moveFunds"&&obj.fromFund===obj.toFund)return say("fields");
  if(action==="openingDebt"&&!confirm(t("Save this balance before all recorded activity?","ይህን ቀሪ ሂሳብ ከሁሉም መዝገቦች በፊት ላስቀምጥ?")))return;
  if(action==="openingFunds"&&!confirm(t("Confirm opening capital before all recorded activity. One entry per account.","ከሁሉም መዝገቦች በፊት ያለውን መነሻ ካፒታል ያረጋግጡ። በአንድ ሂሳብ አንድ ጊዜ ብቻ።")))return;
- if(obj.paidCents===0 || (obj.funds==="cash"&&action!=="openingFunds"&&action!=="capitalFlow")) delete obj.funds;
+ if(action==="vatPayment"&&view?.events)obj.before=salesVatDue(view.events);
+ if(obj.paidCents===0 || (obj.funds==="cash"&&action!=="openingFunds"&&action!=="capitalFlow"&&action!=="vatPayment")) delete obj.funds;
  const result = schema.safeParse(scheduled ?? obj);
 				if (!result.success) return say("fields");
- if(view?.events&&!device&&(result.data.action==="skipExpense"||result.data.action==="stopExpense"||result.data.action==="capitalFlow"||result.data.action==="batchCost"||result.data.action==="moveFunds"||result.data.action==="openingDebt"||result.data.action==="openingFunds"||result.data.action==="destination"||result.data.action==="shopReturn"||party)){
+ if(view?.events&&!device&&(result.data.action==="vatPayment"||result.data.action==="skipExpense"||result.data.action==="stopExpense"||result.data.action==="capitalFlow"||result.data.action==="batchCost"||result.data.action==="moveFunds"||result.data.action==="openingDebt"||result.data.action==="openingFunds"||result.data.action==="destination"||result.data.action==="shopReturn"||party)){
  const snapshot:DispatchState={events:[...view.events],lots:view.lots.map(l=>({...l}))};
  apply(site,snapshot,{id:"preview",time:new Date().toISOString(),actor:"preview",command:result.data});
+ if(result.data.action==="vatPayment"){
+  const payment=result.data;
+  if(!confirm([w("vatPayment")+" · "+money(payment.cents),w(payment.funds)+" · "+payment.reference,
+   t("Remaining VAT","ቀሪ ተ.እ.ታ")+" · "+money(payment.before-payment.cents)].join("\n")))return;
+ }
  if(result.data.action==="batchCost"&&result.data.sharedWith){
   const lines=previewShares(view.events,result.data).map(row=>row.lot+" · "+row.grams/1000+" "+w("kg")+" · "+money(row.cents));
   if(!confirm([t("Check the split before saving","ከማስቀመጥዎ በፊት ክፍፍሉን ያረጋግጡ"),...lines,
@@ -756,6 +762,7 @@ export function Workspace({
 					{(!pending.length || queueSales) && !action && (
 						<nav ref={actionsRef} tabIndex={-1} className="entry-target">
 							{site.industry==="mill"&&site.role==="owner"&&!device&&!pending.length&&<>
+ {salesVatDue(view.events)>0&&<button type="button" disabled={busy} onClick={()=>navigate("vatPayment","form")}>{w("vatPayment")}</button>}
  <button type="button" disabled={busy} onClick={()=>navigate("taxRates","form")}>{w("taxRates")}</button>
  <button type="button" disabled={busy} onClick={()=>navigate("openingFunds","form")}>{w("openingFunds")}</button>
  <button type="button" disabled={busy} onClick={()=>navigate("openingDebt","form")}>{w("openingDebt")}</button>
@@ -847,6 +854,11 @@ export function Workspace({
  {costableBatches({events:view.events,lots:view.lots}).filter(b=>b.id!==firstBatch).map(b=><label key={b.id}><input type="checkbox" name="sharedWith" value={b.id}/>{b.lot}</label>)}
  </fieldset>}
  {field("note")}{field("reference")}{field("cents",w("cents"),"ETB")}<Funds t={t}/>
+ </>}
+ {action==="vatPayment"&&view?.events&&<>
+ <strong>{t("Sales VAT outstanding","ቀሪ የሽያጭ ተ.እ.ታ")} · {money(salesVatDue(view.events))}</strong>
+ <p>{t("Record a payment already made. This does not send money or file taxes. Do not repeat it as an expense.","የተከፈለውን ብቻ ይመዝግቡ። ይህ ገንዘብ አይልክም፣ የታክስ ሪፖርትም አያቀርብም። እንደ ወጪ አይድገሙት።")}</p>
+ {field("cents",w("cents"),"ETB")}<Funds t={t}/>{field("reference")}
  </>}
  {action==="capitalFlow"&&view?.events&&<>
  <label>{w("capitalFlow")}<select required name="kind" value={flowKind} onChange={e=>setFlowKind(e.target.value)}>
