@@ -1,6 +1,7 @@
+import {equipmentSchedule} from "./equipment";
 import {draw,type Pool} from "./inventoryCost";
 import {recurringCosts} from "./accruals";
-import {splitPayment,financePermissions,balances,fundBalances,businessDay,vatIncluded,type State} from "./domain";
+import {openLoans,splitPayment,financePermissions,balances,fundBalances,businessDay,vatIncluded,type State} from "./domain";
 import {millFinance,type Scope} from "./access";
 
 import {accounts,type Account} from "./chart";
@@ -46,6 +47,7 @@ function calculate(unique:State["events"],from:string,to:string){
  const wheatLots=new Map<string,Pool>();
  const holdings=new Map<Pool,Holding>();
  const goods=new Map<string,Pool>(),sent=new Map<string,Pool>();
+ const assetsHeld:{reference:string;note:string;acquired:string;cost:number;book:number;months:number}[]=[];
  const rows:Posting[]=[];
  const byRate=new Map<number,{rate:number;count:number;gross:number;tax:number;net:number}>();
  const trial=Object.fromEntries(accounts.map(a=>[a,{opening:0,debit:0,credit:0,closing:0}])) as Record<Account,{opening:number;debit:number;credit:number;closing:number}>;
@@ -83,6 +85,22 @@ function calculate(unique:State["events"],from:string,to:string){
    rows.push({id,date,action:c.action,debit,credit,cents});
   }
   switch(c.action){
+   case "capitalFlow":{
+    if(date>to)break;
+    if(c.kind==="borrow")post(funds,"loan",c.cents);
+    else if(c.kind==="repay")post("loan",funds,c.cents);
+    else {
+     const months=c.months??0;
+     const schedule=equipmentSchedule(date,c.cents,months,to);
+     assetsHeld.push({reference:c.reference,note:c.note,acquired:date,cost:c.cents,book:schedule.book,months});
+     post("equipment",funds,c.cents);
+     for(const charge of schedule.charges){
+      date=charge.date;
+      post("depreciation","accumulated",charge.cents);
+     }
+    }
+    break;
+   }
    case "moveFunds":post(c.toFund,c.fromFund,c.cents);break;
    case "openingDebt":
     if(c.direction==="in")post("receivable","capital",c.cents);
@@ -181,7 +199,7 @@ function calculate(unique:State["events"],from:string,to:string){
  const sum=(field:"debit"|"credit"|"closing")=>accounts.reduce((n,a)=>n+trial[a][field],0);
  if(sum("closing")!==0||sum("debit")!==sum("credit")||!Number.isSafeInteger(sum("debit")))throw Error("balance");
  rows.sort((a,b)=>a.date.localeCompare(b.date));
- const {salary,wagesDue,accrued,prepaid,cash,bank,mobile,capital,receivable,wheat,goods:products,shop,payable,vat,revenue,cost,expense}=trial;
+ const {loan,equipment,accumulated,depreciation,salary,wagesDue,accrued,prepaid,cash,bank,mobile,capital,receivable,wheat,goods:products,shop,payable,vat,revenue,cost,expense}=trial;
  const liquid=[cash,bank,mobile];
  const flow={opening:0,incoming:0,outgoing:0,closing:0};
  for(const a of liquid){flow.opening+=a.opening;flow.incoming+=a.debit;flow.outgoing+=a.credit;flow.closing+=a.closing;}
@@ -207,11 +225,14 @@ function calculate(unique:State["events"],from:string,to:string){
   }
  }
  const taxes=Array.from(byRate.values()).sort((a,b)=>a.rate-b.rate);
- const breakdownValid=direct.sales+direct.collections===flow.incoming&&
-  direct.wheat+direct.suppliers+direct.production+direct.wages+direct.expenses===flow.outgoing&&
+ const financing=loan.credit-loan.debit,investing=-equipment.debit;
+ const breakdownValid=loan.credit+direct.sales+direct.collections===flow.incoming&&
+  loan.debit+equipment.debit+direct.wheat+direct.suppliers+direct.production+direct.wages+direct.expenses===flow.outgoing&&
   taxes.reduce((n,g)=>n+g.tax,0)===vat.credit&&taxes.reduce((n,g)=>n+g.net,0)===revenue.credit;
  const through=unique.filter(e=>e.command.action==="openingFunds"||e.command.action==="openingDebt"||businessDay(e)<=to);
- const expected={...fundBalances(through),receivable:0,payable:0,wheat:0,goods:0,shop:0};
+ const loans=openLoans(through);
+ const expected={...fundBalances(through),loan:Array.from(loans.values()).reduce((n,l)=>n-l.due,0),
+  equipment:assetsHeld.reduce((n,a)=>n+a.cost,0),accumulated:assetsHeld.reduce((n,a)=>n+a.book-a.cost,0),receivable:0,payable:0,wheat:0,goods:0,shop:0};
  const inventory=Array.from(holdings.values()).filter(r=>r.qty||r.cents||r.bran);
  for(const r of inventory)expected[r.account]+=r.cents;
  const stockValid=inventory.every(r=>r.qty>0&&r.cents>=0&&r.bran>=0&&r.bran<=r.qty);
@@ -244,17 +265,17 @@ function calculate(unique:State["events"],from:string,to:string){
   tax:vat.opening-vat.closing
  };
  const gross=revenue.credit-cost.debit;
- const result=gross-expense.debit-salary.debit;
- const operatingCash=Object.values(adjustments).reduce((n,v)=>n+v,result);
- const openingEquity=0-capital.opening-revenue.opening-cost.opening-expense.opening-salary.opening;
- const closingEquity=0-capital.closing-revenue.closing-cost.closing-expense.closing-salary.closing;
- const statementsMatch=Number.isSafeInteger(operatingCash)&&operatingCash===flow.incoming-flow.outgoing&&
+ const result=gross-depreciation.debit-expense.debit-salary.debit;
+ const operatingCash=Object.values(adjustments).reduce((n,v)=>n+v,result+depreciation.debit);
+ const openingEquity=0-capital.opening-revenue.opening-cost.opening-expense.opening-salary.opening-depreciation.opening;
+ const closingEquity=0-capital.closing-revenue.closing-cost.closing-expense.closing-salary.closing-depreciation.closing;
+ const statementsMatch=Number.isSafeInteger(operatingCash)&&operatingCash+investing+financing===flow.incoming-flow.outgoing&&
   Number.isSafeInteger(closingEquity)&&openingEquity+result===closingEquity;
  const reconciled=breakdownValid&&settlementsValid&&statementsMatch&&stockValid&&checks.every(row=>Number.isSafeInteger(row.expected)&&row.difference===0);
- return {taxes,direct,invoices,aging,settlementsValid,codes:branchCodes(through),inventory,stockValid,checks,reconciled,flow,transferred,capital:0-capital.closing,trial,rows,debits:sum("debit"),credits:sum("credit"),
+ return {assetsHeld,loans,investing,financing,taxes,direct,invoices,aging,settlementsValid,codes:branchCodes(through),inventory,stockValid,checks,reconciled,flow,transferred,capital:0-capital.closing,trial,rows,debits:sum("debit"),credits:sum("credit"),
   gross,result,adjustments,operatingCash,openingEquity,closingEquity,statementsMatch,netCash:flow.incoming-flow.outgoing,
-  assets:prepaid.closing+flow.closing+receivable.closing+wheat.closing+products.closing+shop.closing,
-  liabilities:0-accrued.closing-wagesDue.closing-payable.closing-vat.closing,earnings:0-revenue.closing-cost.closing-expense.closing-salary.closing};
+  assets:equipment.closing+accumulated.closing+prepaid.closing+flow.closing+receivable.closing+wheat.closing+products.closing+shop.closing,
+  liabilities:0-loan.closing-accrued.closing-wagesDue.closing-payable.closing-vat.closing,earnings:0-revenue.closing-cost.closing-expense.closing-salary.closing-depreciation.closing};
 }
 
 export function countedDifference(input:string,closing:number){

@@ -1,3 +1,4 @@
+import {equipmentSchedule} from "./equipment";
 import {draw,type Pool} from "./inventoryCost";
 import {recurringCosts} from "./accruals";
 import { vatIncluded, batches, businessDay, summary, type State } from "./domain";
@@ -130,7 +131,15 @@ export function millReport(state: State, from: string, to: string) {
 			}
 		}
 	}
-	const revenue = products.flour.revenue + products.bran.revenue;
+	let depreciation=0;
+ for(const entry of through){
+  const c=entry.command;
+  if(c.action!=="capitalFlow"||c.kind!=="equipment")continue;
+  for(const charge of equipmentSchedule(businessDay(entry),c.cents,c.months??0,to).charges){
+   if(charge.date>=from)depreciation+=charge.cents;
+  }
+ }
+ const revenue = products.flour.revenue + products.bran.revenue;
 	return {
 		movement, cash: summary(state, from, to),
 		revenue,
@@ -139,7 +148,7 @@ export function millReport(state: State, from: string, to: string) {
 		operating,
 		monthly,
 		expenses: Array.from(expenses),
-		estimated: revenue - wheatCost - operating,
+		depreciation, estimated: revenue - wheatCost - operating - depreciation,
 		received,
 		purchases,
 		used,
