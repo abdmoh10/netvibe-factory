@@ -4,7 +4,7 @@ import {countedDifference,accounts,chart,ledger} from "./ledger";
 import {closedThrough,monthEnd,type State} from "./domain";
 import type {Scope} from "./access";
 
-export function MillLedger({site,events,today,t,w,money,closeMonth,saveCode,blocked}:{blocked:boolean;closeMonth:(date:string)=>void;saveCode:(change:{account:Account;code:string;previousCode:string})=>void;site:Scope;events:State["events"];today:string;t:(a:string,b:string)=>string;w:(key:string)=>string;money:(n:number)=>string}){
+export function MillLedger({site,events,today,t,w,money,closeMonth,saveCode,blocked,readOnly=false}:{readOnly?:boolean;blocked:boolean;closeMonth:(date:string)=>void;saveCode:(change:{account:Account;code:string;previousCode:string})=>void;site:Scope;events:State["events"];today:string;t:(a:string,b:string)=>string;w:(key:string)=>string;money:(n:number)=>string}){
  const [selected,select]=useState<Account>("cash");
  const [code,change]=useState("");
  const [counts,setCounts]=useState<Record<string,string>>({});
@@ -100,7 +100,7 @@ export function MillLedger({site,events,today,t,w,money,closeMonth,saveCode,bloc
  <strong>{t("Closing equity","መዝጊያ የባለቤት ድርሻ")} · {money(report.closingEquity)}</strong></p>
  <p>{label("capital")} · {money(report.capital)}</p>
  <p>{t("Assets","ንብረት")} · {money(report.assets)}<br/>{t("Liabilities","ዕዳ")} · {money(report.liabilities)}<br/>{t("Cumulative result","ድምር ውጤት")} · {money(report.earnings)}</p>
- {to===today&&<details>
+ {!readOnly&&to===today&&<details>
  <summary>{w("accountCode")}</summary>
  <p>{t("Change this branch’s code from today. Earlier reports keep their codes. Posting rules stay the same.","የቅርንጫፉን መለያ ከዛሬ ጀምሮ ይቀይሩ። የቀድሞ ሪፖርቶችና የሂሳብ አመዘጋገብ አይለወጡም።")}</p>
  <label>{t("Account","ሂሳብ")}<select value={selected} onChange={e=>{select(e.target.value as Account);change("")}}>
@@ -126,7 +126,7 @@ export function MillLedger({site,events,today,t,w,money,closeMonth,saveCode,bloc
  <div>{dr} {label(r.debit)} · {cr} {label(r.credit)}</div>{money(r.cents)}</article>)}
  {report.rows.length>limit&&<button type="button" onClick={()=>show(limit+24)}>{t("Show more","ተጨማሪ አሳይ")}</button>}
  </details>
- {to>locked&&to<=last&&monthEnd(to)===to&&from===to.slice(0,7)+"-01"&&<details>
+ {!readOnly&&to>locked&&to<=last&&monthEnd(to)===to&&from===to.slice(0,7)+"-01"&&<details>
  <summary>{w("closePeriod")}</summary>
  <p>{t("Sync every device and check all earlier months first. Closing locks opening balances and all months through this date. Late entries go to review. This cannot be undone.","ሁሉንም መሣሪያዎች ያመሳስሉና ያለፉትን ወራት ይፈትሹ። መነሻ ሂሳብና እስከዚህ ቀን ያሉት ወራት ይዘጋሉ። የዘገዩ መዝገቦች ለግምገማ ይቀርባሉ። ማደስ አይቻልም።")}</p>
  <button type="button" disabled={blocked||!report.reconciled||discrepancy} onClick={()=>{

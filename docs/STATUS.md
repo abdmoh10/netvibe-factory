@@ -1,5 +1,9 @@
 # Development status · 29 December 2026
 
+### Staging walkthrough · 29 December 2026
+
+On the staging sign-in page choose Try the flour mill demo. Follow six steps from wheat intake through the daily result. Switch between partial and full at sale. Compare 195 ETB liquid funds and 22 receivable with 217 ETB and zero receivable. Both yield 27 ETB profit. Sample receipts use a demo branch label. No authentication bypass, customer data, uploads or database writes. This client-only rehearsal does not verify authenticated staging, device sync or live backups.
+
 ### Mill chart of accounts · 29 December 2026
 
 Online owner → General ledger → Through today → Account code. Select the account and enter a unique 3–8 digit code. Changes apply to reports ending on or after the business day of entry, including authorized staff statements. Earlier reports retain their codes. Only codes change. Fixed account classifications and posting rules protect past amounts. Pending offline operations must sync first. Validate live staging and physical devices separately.
