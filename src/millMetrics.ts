@@ -18,11 +18,13 @@ export function millReport(state: State, from: string, to: string) {
 	let received = 0,
 		purchases = 0,
 		used = 0;
-	const costs = new Map(batches(state.events).map((b) => [b.lot, b.cost]));
+	const through = state.events.filter(entry => businessDay(entry) <= to);
+	const productCost = {flour:0, bran:0};
+	const costs = new Map(batches(through).map((b) => [b.lot, b.cost]));
 	const movement={flour:{sent:0,returned:0},bran:{sent:0,returned:0}};
  const origin=new Map<string,string>();
  const sold = new Map<string, { qty: number; cents: number }>();
-	for (const { command: c } of state.events) {
+	for (const { command: c } of through) {
 		if(c.action==="shopReturn"){
  const parent=state.lots.find(l=>l.lot===c.lot)?.source;
  if(parent)origin.set(c.lot,origin.get(parent)??parent);
@@ -42,7 +44,7 @@ export function millReport(state: State, from: string, to: string) {
 	let wheatCost = 0,
 		operating = total;
 	const runs = [];
-	for (const entry of state.events) {
+	for (const entry of through) {
 		const c = entry.command;
  if(c.action==="transfer"||c.action==="shopReturn"){
  // Replay earlier movements too. A returned lot carries its dispatch's rounded cost.
@@ -76,7 +78,11 @@ export function millReport(state: State, from: string, to: string) {
 		const date = businessDay(entry);
 		if (c.action === "sell") {
 			const cost = draw(pools.get(c.lot), c.qty);
-			if (date >= from && date <= to) wheatCost += cost;
+			if (date >= from) {
+				wheatCost += cost;
+				const item = lots.get(c.lot);
+				if (item === "flour" || item === "bran") productCost[item] += cost;
+			}
 		}
 		if (date < from || date > to) continue;
 		if (c.action === "expense") {
@@ -100,8 +106,8 @@ export function millReport(state: State, from: string, to: string) {
 			const margin =
 				cost !== undefined &&
 				flourSales?.qty === c.qty &&
-				branSales?.qty === bran
-					? flourSales.cents + branSales.cents - cost
+				(branSales?.qty ?? 0) === bran
+					? flourSales.cents + (branSales?.cents ?? 0) - cost
 					: null;
 			runs.push({
 				cost,
@@ -126,6 +132,7 @@ export function millReport(state: State, from: string, to: string) {
 	return {
 		movement, cash: summary(state, from, to),
 		revenue,
+		productCost,
 		wheatCost,
 		operating,
 		monthly,
