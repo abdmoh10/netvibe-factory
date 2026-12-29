@@ -1,5 +1,9 @@
 # Historical records and branch recovery
 
+### Mill service recovery checks · 29 December 2026
+
+Before committing a new isolated SQLite recovery, the server recovery tool rechecks each mill close against its original journal prefix and reconciles the snapshot month through the Ethiopian local business date of the archive. It compares replayed lot quantities with ledger holdings, including flour, bran, returned stock and outstanding shop dispatches. Unmatched journal rows or reconciliation failures reject the new copy. Preserve the encrypted source for investigation. This local check neither restores a live service nor proves independent retention or alert delivery. Manual exports remain separate.
+
 ### Mill recovery acceptance · 29 December 2026
 
 The isolated encrypted D1 drill uses the same sample transactions as the customer demonstration. After simulated primary loss, retain the secondary archive and restore into a new local database. Verify exact journal order, actor, identifiers, amounts and the whole ledger. Expected ETB totals include 27 profit, 195 liquid funds, 22 receivable, 50 supplier debt, 12 VAT, 60 mill stock and 12 shop stock. This exercise does not establish live backup execution, independent storage, alert delivery or device recovery. A manual branch export cannot restore the service.

@@ -1,5 +1,9 @@
 # NetVibeFactory
 
+### Mill service recovery checks · 29 December 2026
+
+Before committing a new isolated SQLite recovery, the server recovery tool rechecks each mill close against its original journal prefix and reconciles the snapshot month through the Ethiopian local business date of the archive. It compares replayed lot quantities with ledger holdings, including flour, bran, returned stock and outstanding shop dispatches. Unmatched journal rows or reconciliation failures reject the new copy. Preserve the encrypted source for investigation. This local check neither restores a live service nor proves independent retention or alert delivery. Manual exports remain separate.
+
 ### Mill reconnect and stock confirmation · 29 December 2026
 
 A successful sale or own-shop dispatch stays pending until the refreshed branch snapshot confirms the operation ID for that user. Retry sync with the same ID if a read is stale. Do not enter the sale again. The prepared shift also rejects malformed stock before replacing its encrypted copy. Review responses remain separate from accepted sales. Synthetic API checks cover a lost reply, stale read, retry and final ledger for both prepared and signed-in sales. Physical devices and authenticated staging still need verification.
