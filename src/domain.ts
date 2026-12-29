@@ -237,7 +237,7 @@ export function fundBalances(events:Entry[]){
  return accounts;
 }
 
-export function balances(events: Entry[]) {
+export function balances(events: Entry[], onMismatch?: () => void) {
 	const open = new Map<
 		string,
 		{
@@ -270,6 +270,8 @@ export function balances(events: Entry[]) {
 			});
 		} else if (c.action === "settle") {
 			const row = open.get(c.invoice);
+			if (!row || row.direction !== c.direction || row.due !== c.before ||
+				c.cents <= 0 || c.cents > row.due) onMismatch?.();
 			if (row) {
 				row.due -= c.cents;
 				if (!row.due) open.delete(c.invoice);

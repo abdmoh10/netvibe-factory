@@ -267,3 +267,28 @@ test("flour and bran gross profit agrees with journal without later sales or pow
   assert.equal(r.revenue-r.productCost.flour-r.productCost.bran,ledger(site,state.events,from,"2026-12-"+day).gross);
  }
 });
+
+test("invoice ages use cutoff, retries, partial payments and undated opening balances",()=>{
+ const site={tenant:"demo",branch:"a",role:"owner",industry:"mill"} as const;
+ const events:State["events"]=[];
+ function record(id:string,command:Command,date:string){
+  events.push({id,command,actor:"demo",time:date+"T09:00:00Z"});
+ }
+ record("opening",{action:"openingDebt",direction:"in",party:"Buyer",reference:"Old",cents:250},"2026-10-01");
+ for(const [i,date] of ["2026-10-30","2026-10-31","2026-11-29","2026-11-30"].entries()){
+  record("w"+i,{action:"receive",supplier:"Farm",lot:"W"+i,qty:1000,cents:100,paidCents:0,expiry:"2030-01-01"},date);
+ }
+ record("paid",{action:"settle",direction:"out",invoice:"w0",before:100,cents:40,reference:"partial"},"2026-12-15");
+ events.push(events[events.length-1]);
+ record("later",{action:"settle",direction:"out",invoice:"w0",before:60,cents:60,reference:"final"},"2026-12-30");
+ const read=(end="29")=>ledger(site,events,"2026-12-01","2026-12-"+end);
+ const r=read();
+ assert.deepEqual(r.aging.in,[0,0,0,250]);
+ assert.deepEqual(r.aging.out,[100,200,60,0]);
+ assert.equal(r.trial.payable.closing,-360);
+ assert.equal(r.reconciled,true);
+ assert.equal(read("30").invoices.length,4);
+ record("stale",{action:"settle",direction:"out",invoice:"w1",before:90,cents:10,reference:"stale"},"2026-12-31");
+ assert.equal(read("31").settlementsValid,false);
+ assert.equal(read("31").reconciled,false);
+});
