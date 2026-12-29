@@ -1,5 +1,9 @@
 # NetVibeFactory
 
+### Delegated mill statements · 29 December 2026
+
+Owner → Financial report access → Show staff. Enable monthly totals for an accepted branch invitation. Refresh the staff workspace to view reports. Access includes prior months, salary totals, profit, trial movements and balances. No journal, attachments, close or posting privileges are granted. Removing permission blocks subsequent requests, not information already viewed. Reinvitation requires a fresh grant. Changes require a current revision and use the existing branch journal. Only use online. Never store delegated reports in shift data. Verify with two signed-in staging accounts and a separate branch before release.
+
 ### Profit to cash · 29 December 2026
 
 The owner ledger bridges profit to net operating cash using changes in customer balances, inventory including shops, prepayments, supplier obligations, accruals and VAT. Opening equity plus period earnings must match closing equity. These controls assume no financing or investing transactions beyond opening balances. No indirect overhead, dividends or fixed asset accounting is inferred. Synthetic example in ETB: 55 profit minus 40 receivables and 60 stock plus 50 payables and 15 VAT gives 20 cash growth. Compare with actual accounts before close. Staging evidence is pending.

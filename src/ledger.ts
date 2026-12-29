@@ -1,5 +1,5 @@
 import {recurringCosts} from "./accruals";
-import {balances,fundBalances,businessDay,vatIncluded,type State} from "./domain";
+import {financePermissions,balances,fundBalances,businessDay,vatIncluded,type State} from "./domain";
 import {millFinance,type Scope} from "./access";
 
 export const chart = {
@@ -26,6 +26,18 @@ function draw(pool:Pool|undefined,qty:number){
 // Rebuild only from a single authenticated branch journal, never from queued forms.
 export function ledger(scope:Scope,events:State["events"],from:string,to:string){
  if(!millFinance(scope))throw Error("denied");
+ return calculate(events,from,to);
+}
+
+export function staffStatement(scope:Scope,events:State["events"],activeInvitation:string,from:string,to:string){
+ if(scope.industry!=="mill"||!financePermissions(events).get(activeInvitation)?.enabled)throw Error("denied");
+ const r=calculate(events,from,to);
+ if(!r.reconciled)throw Error("closeMismatch");
+ return {from,to,trial:r.trial,flow:r.flow,gross:r.gross,result:r.result,
+  assets:r.assets,liabilities:r.liabilities,equity:r.closingEquity};
+}
+
+function calculate(events:State["events"],from:string,to:string){
  if(!from||!to||from>to)throw Error("period");
  const seen=new Map<string,string>();
  const unique=events.filter(e=>{

@@ -98,6 +98,7 @@ export const operational = z.discriminatedUnion("action", [
 ]);
 export const schema = z.discriminatedUnion("action", [
 	...operational.options,
+ z.strictObject({action:z.literal("financeAccess"),invitation:z.uuid(),enabled:z.boolean(),previous:z.uuid().nullable()}),
  z.strictObject({action:z.literal("batchCost"),batchId:z.uuid(),reference:label,note:label,funds,...amount}),
  z.strictObject({action:z.literal("moveFunds"),fromFund:funds.unwrap(),toFund:funds.unwrap(),reference:label,...amount}),
  z.strictObject({action:z.literal("openingDebt"),direction:z.enum(["in","out"]),party:label,reference:label,...amount}),
@@ -573,7 +574,12 @@ export function apply(s: Scope, state: State, e: Entry) {
  }
 			break;
 		}
-		case "batchCost":{
+		case "financeAccess":{
+   const prior=financePermissions(state.events).get(c.invitation);
+   if((prior?.id??null)!==c.previous||(prior?.enabled??false)===c.enabled)throw Error("changedJournal");
+   break;
+  }
+  case "batchCost":{
    if(!costableBatches(state).some(b=>b.id===c.batchId))throw Error("stock");
    if(state.events.some(({command:p})=>p.action==="batchCost"&&p.reference.trim().toLowerCase()===c.reference.toLowerCase()))throw Error("duplicate");
    break;
@@ -708,6 +714,14 @@ export function recalledSales({ lots, events }: State) {
 }
 
 // Allocate cents by cumulative consumption so a fully used lot reconciles exactly.
+export function financePermissions(events:Entry[]){
+ const permissions=new Map<string,{enabled:boolean;id:string}>();
+ for(const {command:c,id} of events){
+  if(c.action==="financeAccess")permissions.set(c.invitation,{enabled:c.enabled,id});
+ }
+ return permissions;
+}
+
 export function costableBatches(state:State){
  const held=new Set(state.lots.filter(l=>l.status==="hold").map(l=>l.lot));
  return state.events.flatMap(({id,command:c})=>c.action==="make"&&held.has(c.lot)&&(!c.bran||held.has(c.lot+"-B"))?[{id,lot:c.lot}]:[]);

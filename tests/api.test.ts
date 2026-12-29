@@ -299,3 +299,44 @@ test("mill close checks cutoff stock on the server, preserves journal and suppor
  assert.equal(db.prepare("SELECT count(*) AS n FROM journal WHERE tenant='demo' AND branch='mill'").get()?.n,6);
  db.close();
 });
+
+test("mill report grants bind to current invitation, branch and revision",async()=>{
+ const db=new DatabaseSync(":memory:");
+ const mill=local(db);
+ const path="/api/demo/mill";
+ const invite=()=>{
+  const id=crypto.randomUUID();
+  db.prepare("INSERT INTO invitations VALUES (?,'demo','mill','reader@example.org','sales',0,'reader')").run(id);
+  return id;
+ };
+ db.exec("INSERT INTO members VALUES ('reader','demo','mill','sales'),('reader','other','bakery','sales')");
+ const invitation=invite();
+ const get=(role:string,query="2025-01",base=path)=>mill.request(base+"?finance="+query,{headers:{Authorization:role}});
+ function post(command:unknown,role="owner",id=crypto.randomUUID()){
+  return mill.request(path,{method:"POST",headers:{Authorization:role},body:JSON.stringify({id,command})});
+ }
+ const grant={action:"financeAccess",invitation,enabled:true,previous:null};
+ assert.equal((await get("reader")).status,403);
+ assert.equal((await get("reader","team")).status,403);
+ assert.equal((await post(grant,"reader")).status,403);
+ assert.equal((await post({...grant,invitation:crypto.randomUUID()})).status,403);
+ assert.equal((await post({action:"openingFunds",funds:"bank",cents:7000,note:"private note"})).status,200);
+ const id=crypto.randomUUID();
+ assert.equal((await post(grant,"owner",id)).status,200);
+ assert.equal((await post(grant,"owner",id)).status,200);
+ assert.equal((await post(grant)).status,422);
+ assert.equal((await get("sales")).status,403);
+ assert.equal((await get("reader","2025-01","/api/other/bakery")).status,403);
+ assert.equal((await get("reader","2025-13")).status,400);
+ const response=await get("reader");
+ assert.equal(response.status,200);
+ assert.match(response.headers.get("Cache-Control")??"",/no-store/);
+ const body=await response.text();
+ assert.equal(JSON.parse(body).assets,7000);
+ assert.doesNotMatch(body,/private note|reader@example|events|rows|attachment|actor|invitation/);
+ assert.equal((await post({action:"closePeriod",entries:2,through:"2025-01-31"},"reader")).status,403);
+ assert.equal((await post({...grant,enabled:false,previous:id})).status,200);
+ assert.equal((await get("reader")).status,403);
+ assert.equal((await post(grant)).status,422);
+ db.close();
+});
