@@ -1,6 +1,6 @@
 import {nextClose} from "./closing";
 import {staffName} from "./staffLogin";
-import {financePermissions,monthEnd} from "./domain";
+import {businessDay,financePermissions,monthEnd} from "./domain";
 import {reconcilePeriod} from "./reconcilePeriod";
 import {staffStatement} from "./ledger";
 import { cors } from "hono/cors";
@@ -335,6 +335,16 @@ RETURNING seq`,
 		const time = new Date().toISOString();
 		try {
 			apply(s, state, { command, time, id, actor: uid });
+   // Only validate new submissions. Replay and duplicate acknowledgements
+   // retain their original outcome. No in-memory stock is persisted on review.
+   if(s.industry==="mill" &&
+      (command.action==="sell"||command.action==="transfer"||command.action==="make") &&
+      command.recordedAt){
+    const lot=command.action==="make"?command.source:command.lot;
+    const date=businessDay({command,time});
+    if(state.events.some(e=>e.command.action==="release"&&e.command.lot===lot&&businessDay(e)>date))
+     throw Error("stock");
+   }
    if(command.action==="financeAccess"&&!(await db.query(activeStaff+" AND i.id=?",tenant,branch,command.invitation)).length)
     return c.json({error:"denied"},403);
    // Validate only new closes. Replay stays linear and preserves prior decisions.
