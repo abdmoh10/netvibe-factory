@@ -1,5 +1,9 @@
 # Offline delivery plan
 
+### Delegated mill statements · 29 December 2026
+
+Owner → Financial report access → Show staff. Enable monthly totals for an accepted branch invitation. Refresh the staff workspace to view reports. Access includes prior months, salary totals, profit, trial movements and balances. No journal, attachments, close or posting privileges are granted. Removing permission blocks subsequent requests, not information already viewed. Reinvitation requires a fresh grant. Changes require a current revision and use the existing branch journal. Only use online. Never store delegated reports in shift data. Verify with two signed-in staging accounts and a separate branch before release.
+
 ### Direct production payments · 29 December 2026
 
 After recording production, sync and use Paid batch cost as the online mill owner before either output is released. Record each actual direct payment once with its own reference. Exclude scheduled salaries, general overhead and anything already expensed. Payment debits finished inventory and credits the selected account. Flour and bran share the cost by weight. No automatic payroll or indirect overhead allocation. Existing batches without these payments retain their previous cost. Demo in ETB: 100 wheat plus 20 power produces 80 kg flour and 20 kg bran. Sell 40 kg for 80 and send 10 kg to the shop. Expect 48 cost of sales, 32 margin, 12 shop inventory and 60 remaining at the mill. Verify on staging before pilot.

@@ -1,4 +1,6 @@
-import {ledger} from "./ledger";
+import {staffName} from "./staffLogin";
+import {financePermissions,monthEnd} from "./domain";
+import {ledger,staffStatement} from "./ledger";
 import { cors } from "hono/cors";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -26,6 +28,9 @@ export interface Store {
 		...args: (string | number)[]
 	): Promise<Record<string, unknown>[]>;
 }
+const activeStaff = `SELECT i.id,i.email,i.role,i.accepted FROM invitations i
+ JOIN members m ON m.tenant=i.tenant AND m.branch=i.branch AND m.role=i.role AND m.uid=i.accepted
+ WHERE i.tenant=? AND i.branch=?`;
 const membership =
 	"SELECT tenant,branch,industry,role FROM members JOIN sites USING(tenant,branch) WHERE uid=?";
 export function api(
@@ -170,7 +175,33 @@ export function api(
 			);
 			if (!current.length) return c.json({ error: "denied" }, 403);
 
-			const report = c.req.query("report");
+			const finance=c.req.query("finance");
+   const permissions=financePermissions(state.events);
+   const delegated=s.industry==="mill"&&s.role!=="owner"&&permissions.size>0&&
+    (await db.query(activeStaff+" AND i.accepted=? AND i.role=?",tenant,branch,uid,s.role))
+     .find(row=>permissions.get(String(row.id))?.enabled);
+   if(finance!==undefined){
+    c.header("Cache-Control","private, no-store");
+    if(s.industry!=="mill"||(await db.query("SELECT 1 FROM journal WHERE tenant=? AND branch=? AND seq>? LIMIT 1",tenant,branch,last)).length>0)
+     return c.json({error:"retry"},409);
+    if(finance==="team"&&s.role==="owner"){
+     const team=(await db.query(activeStaff,tenant,branch)).map(row=>{
+      const id=String(row.id),email=String(row.email);
+      const prior=permissions.get(id);
+      return {id,name:staffName(email)||email,role:String(row.role),enabled:prior?.enabled??false,previous:prior?.id??null};
+     });
+     return c.json({team});
+    }
+    if(!delegated)return c.json({error:"denied"},403);
+    const today=day(new Date());
+    if(!/^20\d\d-(0[1-9]|1[0-2])$/.test(finance)||finance>today.slice(0,7))return c.json({error:"fields"},400);
+    const from=finance+"-01",to=monthEnd(from)<today?monthEnd(from):today;
+    try{
+     // Only aggregate fields leave this authenticated branch. Never serialize the journal.
+     return c.json(staffStatement(s,state.events,String(delegated.id),from,to));
+    }catch{return c.json({error:"closeMismatch"},422);}
+   }
+   const report = c.req.query("report");
 			const full = c.req.query("attachments") === "full";
 			if ((report || full) && s.role !== "owner")
 				return c.json({ error: "denied" }, 403);
@@ -191,6 +222,7 @@ export function api(
 			}
 			return c.json({
 				...s,
+    ...(delegated?{financeRead:true}:{}),
 				lots:
 					s.role === "sales"
 						? state.lots.map(
@@ -301,6 +333,8 @@ RETURNING seq`,
 		const time = new Date().toISOString();
 		try {
 			apply(s, state, { command, time, id, actor: uid });
+   if(command.action==="financeAccess"&&!(await db.query(activeStaff+" AND i.id=?",tenant,branch,command.invitation)).length)
+    return c.json({error:"denied"},403);
    // Validate only new closes. Replay stays linear and preserves prior decisions.
    if(command.action==="closePeriod"){
     const end=command.through;

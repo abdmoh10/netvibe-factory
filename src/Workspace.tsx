@@ -1,6 +1,7 @@
 import {Funds} from "./Funds";
 import {latestRates,rateFor,type Rates} from "./domain";
 import {costableBatches,fundBalances} from "./domain";
+import {FinanceAccess} from "./FinanceAccess";
 import {MillLedger} from "./MillLedger";
 import { FixedExpenses } from "./FixedExpenses";
 import { DestinationHistory } from "./DestinationHistory";
@@ -41,6 +42,7 @@ import { words } from "./words";
 import "./style.css";
 
 type View = Scope & {
+ financeRead?:boolean;
 	rates?:Rates;
  destinations?:Array<Pick<Destination,"kind"|"name">&{id:string;availableCents?:number|null}>;
  ownSales?: State["events"];
@@ -672,7 +674,10 @@ export function Workspace({
 								post={(command) => save(new FormData(), false, command)}
 							/>
 						)}
-					{view.events&&site.industry==="mill"&&site.role==="owner"&&!device&&<MillLedger closeMonth={closeMonth} blocked={busy||locked||!!action||!!pending.length} events={view.events} site={site} today={view.today} money={money} w={w} t={t}/>}
+					{!device&&site.industry==="mill"&&(site.role==="owner"||view.financeRead)&&
+ <FinanceAccess key={JSON.stringify([user.uid,site.tenant,site.branch,site.role])} site={site} user={user} t={t} w={w} money={money} today={view.today}
+ blocked={busy||!!action||!!pending.length||locked} refresh={async()=>show(await q.read())}/>}
+ {view.events&&site.industry==="mill"&&site.role==="owner"&&!device&&<MillLedger closeMonth={closeMonth} blocked={busy||locked||!!action||!!pending.length} events={view.events} site={site} today={view.today} money={money} w={w} t={t}/>}
  {view.events&&site.industry==="mill"&&site.role==="owner"&&<DestinationHistory events={view.events} date={date} t={t} money={money} w={w}/>}
  {view.totals && (
 						<section>
