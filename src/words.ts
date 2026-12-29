@@ -12,6 +12,7 @@ export const words: Record<string, [string, string]> = {
  periodClosed:["Accounting period closed. Review this entry.","የሂሳብ ጊዜው ተዘግቷል። መዝገቡን ይፈትሹ።"],
  closeMismatch:["Cannot close. Check stock dates, balances and payments in General ledger.","ሂሳቡን መዝጋት አልተቻለም። የክምችት ቀናትን፣ ቀሪ ሂሳብና ክፍያዎችን በዋና መዝገብ ያረጋግጡ።"],
  changedJournal:["Records changed. Refresh and review before closing.","መዝገቡ ተቀይሯል። ከመዝጋትዎ በፊት ያድሱና ይፈትሹ።"],
+ earlierPeriod:["Close the earlier month first. Open General ledger and choose Next month to close.","መጀመሪያ ያለፈውን ወር ይዝጉ። ዋና መዝገብ ውስጥ ቀጥሎ የሚዘጋውን ወር ይምረጡ።"],
  badPeriod:["Choose a completed month after the last close.","ከመጨረሻው መዝጊያ በኋላ ያለቀ ወር ይምረጡ።"],
  openReview:["Resolve pending reviews before closing.","ከመዝጋትዎ በፊት የሚጠብቁ ግምገማዎችን ያጠናቅቁ።"],
  expensePlan:["Unpaid expense schedule","ያልተከፈለ የወጪ ዕቅድ"],salary:["Salary","ደመወዝ"],accountCode:["Account code","የሂሳብ መለያ"],previousCode:["Previous code","የቀድሞ መለያ"],financeAccess:["Financial report access","የፋይናንስ ሪፖርት ፈቃድ"],invitation:["Staff ID","የሠራተኛ መለያ"],batchCost:["Paid batch cost","የተከፈለ የምርት ወጪ"],batchId:["Production batch","የምርት ሎት"],moveFunds:["Move money between accounts","በሂሳቦች መካከል ገንዘብ ያዛውሩ"],fromFund:["From","ከ"],toFund:["To","ወደ"],insufficientFunds:["Check the available account balance.","የሂሳቡን ቀሪ ገንዘብ ያረጋግጡ።"],openingDebt:["Opening customer or supplier balance","የደንበኛ ወይም የአቅራቢ መነሻ ቀሪ ሂሳብ"],openingFunds:["Opening funds","መነሻ ገንዘብ"],cash:["Cash","ጥሬ ገንዘብ"],mobile:["Mobile money","የሞባይል ገንዘብ"],funds:["Payment account","የክፍያ ሂሳብ"],

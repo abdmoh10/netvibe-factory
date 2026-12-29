@@ -293,6 +293,12 @@ test("mill close checks cutoff stock on the server, preserves journal and suppor
  assert.deepEqual(await refused.json(),{error:"closeMismatch"});
  const feb={...jan,through:"2025-02-28"};
  assert.equal((await send(feb,crypto.randomUUID(),"sales")).status,403);
+ const skipped=await send(feb);
+ assert.equal(skipped.status,422);
+ assert.deepEqual(await skipped.json(),{error:"earlierPeriod"});
+ assert.equal(db.prepare("SELECT count(*) AS n FROM journal WHERE tenant='demo' AND branch='mill'").get()?.n,5);
+ // Use a consistent synthetic February fixture for the successful retry.
+ db.exec("UPDATE journal SET time='2025-02-02T10:00:00Z' WHERE tenant='demo' AND branch='mill' AND seq=5");
  const id=crypto.randomUUID();
  assert.equal((await send(feb,id)).status,200);
  assert.equal((await send(feb,id)).status,200);

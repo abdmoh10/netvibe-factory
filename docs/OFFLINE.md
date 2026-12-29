@@ -1,5 +1,7 @@
 # Offline delivery plan
 
+Mill owners can open General ledger → Account activity to trace debit, credit, counterpart and running balance by business date. Same-day postings preserve journal order. Period accruals appear at the reporting cutoff. Next month to close selects the earliest unclosed month with financial activity, then advances one month at a time, including months carrying balances. The API rejects skipping ahead, even after an earlier reconciliation failure. Prior closes remain replayable. Sync all devices before closing.
+
 ### Mill reconnect and stock confirmation · 29 December 2026
 
 A successful sale or own-shop dispatch stays pending until the refreshed branch snapshot confirms the operation ID for that user. Retry sync with the same ID if a read is stale. Do not enter the sale again. The prepared shift also rejects malformed stock before replacing its encrypted copy. Review responses remain separate from accepted sales. Synthetic API checks cover a lost reply, stale read, retry and final ledger for both prepared and signed-in sales. Physical devices and authenticated staging still need verification.

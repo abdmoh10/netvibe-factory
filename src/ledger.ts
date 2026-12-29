@@ -318,6 +318,26 @@ function calculate(unique:State["events"],from:string,to:string){
   liabilities:0-loan.closing-accrued.closing-wagesDue.closing-payable.closing-vat.closing,earnings:0-revenue.closing-cost.closing-expense.closing-salary.closing-depreciation.closing-trial.disposal.closing};
 }
 
+// Display same-day postings in journal order even when a later sync added
+// an earlier business date. Never reorder the source used for inventory costing.
+export function accountActivity(report:ReturnType<typeof ledger>,account:Account){
+ const trial=report.trial[account];
+ let balance=trial.opening,debit=0,credit=0;
+ const lines=report.rows
+  .filter(row=>row.debit===account||row.credit===account)
+  .sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0)
+  .map(row=>{
+   const incoming=row.debit===account;
+   if(incoming)debit+=row.cents;
+   else credit+=row.cents;
+   balance+=incoming?row.cents:-row.cents;
+   if(!Number.isSafeInteger(balance))throw Error("closeMismatch");
+   return {...row,balance,opposite:incoming?row.credit:row.debit};
+  });
+ if(balance!==trial.closing||debit!==trial.debit||credit!==trial.credit)throw Error("closeMismatch");
+ return lines;
+}
+
 export function countedDifference(input:string,closing:number){
  const value=input.trim();
  if(!value)return undefined;

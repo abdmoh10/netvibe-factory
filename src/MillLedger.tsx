@@ -1,10 +1,14 @@
+import {nextClose} from "./closing";
 import type {Account} from "./chart";
 import {useState,useMemo} from "react";
-import {countedDifference,accounts,chart,ledger} from "./ledger";
+import {accountActivity,countedDifference,accounts,chart,ledger} from "./ledger";
 import {closedThrough,monthEnd,type State} from "./domain";
 import type {Scope} from "./access";
 
 export function MillLedger({site,events,today,t,w,money,closeMonth,saveCode,blocked,readOnly=false}:{readOnly?:boolean;blocked:boolean;closeMonth:(date:string)=>void;saveCode:(change:{account:Account;code:string;previousCode:string})=>void;site:Scope;events:State["events"];today:string;t:(a:string,b:string)=>string;w:(key:string)=>string;money:(n:number)=>string}){
+ const [inspect,setInspect]=useState<Account>("cash");
+ const [activityOpen,expand]=useState(false);
+ const [lineLimit,moreLines]=useState(15);
  const [selected,select]=useState<Account>("cash");
  const [code,change]=useState("");
  const [counts,setCounts]=useState<Record<string,string>>({});
@@ -20,6 +24,10 @@ export function MillLedger({site,events,today,t,w,money,closeMonth,saveCode,bloc
   if(!open)return;
   try{return ledger(site,events,from,to);}catch{return null;}
  },[open,site,events,from,to]);
+ const activity=useMemo(()=>{
+  if(!activityOpen||!report)return [];
+  try{return accountActivity(report,inspect);}catch{return null;}
+ },[report,inspect,activityOpen]);
  const invoices=useMemo(()=>{
   const q=party.trim().toLowerCase();
   return report?.invoices.filter(r=>[r.party,r.lot,r.id].some(v=>v.toLowerCase().includes(q)))??[];
@@ -38,6 +46,7 @@ export function MillLedger({site,events,today,t,w,money,closeMonth,saveCode,bloc
  });
  const discrepancy=comparisons.some(c=>c.diff!==undefined&&c.diff!==0);
  const locked=closedThrough(events);
+ const next=useMemo(()=>open&&!readOnly?nextClose(events):"",[events,open,readOnly]);
  const previous=new Date(today);
  previous.setUTCDate(0);
  const last=previous.toISOString().slice(0,10);
@@ -49,6 +58,7 @@ export function MillLedger({site,events,today,t,w,money,closeMonth,saveCode,bloc
  <p>{t("Monthly costs accrue across the full calendar month. Daily costs accrue from the first payment day. Cash changes only on payment. Payroll deductions are excluded.","ወርሃዊ ወጪ በወሩ ቀናት ይከፈላል። ዕለታዊ ወጪ ከመጀመሪያው ክፍያ ቀን ይጀምራል። ገንዘብ የሚቀንሰው ሲከፈል ብቻ ነው። የደመወዝ ተቀናሾች አልተካተቱም።")}</p>
  {locked&&<p>{t("Closed through","የተዘጋው እስከ")} · {locked}</p>}
  <button type="button" onClick={()=>{start(last.slice(0,7)+"-01");end(last)}}>{t("Previous month","ያለፈው ወር")}</button>
+ {next&&next<=last&&<button type="button" onClick={()=>{start(next.slice(0,7)+"-01");end(next)}}>{t("Next month to close","ቀጥሎ የሚዘጋው ወር")} · {next.slice(0,7)}</button>}
  <label>{t("From","ከ")}<input type="date" value={from} max={to} onChange={e=>start(e.target.value)}/></label>
  <label>{t("Through","እስከ")}<input type="date" value={to} max={today} onChange={e=>end(e.target.value)}/></label>
  {report===null&&<p role="alert">{t("Check dates and branch records. Ledger unavailable.","ቀንና መዝገቦችን ያረጋግጡ። መዝገቡ አይገኝም።")}</p>}
@@ -179,6 +189,23 @@ export function MillLedger({site,events,today,t,w,money,closeMonth,saveCode,bloc
   }
  }}>{t("Save code","መለያ አስቀምጥ")}</button>
  </details>}
+ <details onToggle={e=>expand(e.currentTarget.open)}>
+ <summary>{t("Account activity","የሂሳብ እንቅስቃሴ")}</summary>
+ <label>{t("Account","ሂሳብ")}<select value={inspect} onChange={e=>{setInspect(e.target.value as Account);moreLines(15)}}>
+ {accounts.map(a=><option value={a} key={a}>{label(a)}</option>)}</select></label>
+ <p>{t("Opening","መነሻ")} · {amount(report.trial[inspect].opening)}<br/>
+ {dr} · {money(report.trial[inspect].debit)} · {cr} · {money(report.trial[inspect].credit)}<br/>
+ {t("Closing","መዝጊያ")} · {amount(report.trial[inspect].closing)}</p>
+ {activity===null?<p role="alert">{w("closeMismatch")}</p>:<>
+ {activity.length===0&&<p>{t("No entries in this period","በዚህ ጊዜ ምንም መዝገብ የለም")}</p>}
+ {activity.slice(-lineLimit).reverse().map((r,i)=><article key={r.id+"-"+(activity.length-i)}>
+ <strong>{r.date} · {w(r.action)} · #{r.id.slice(0,8)}</strong>
+ <div>{r.debit===inspect?dr:cr} · {money(r.cents)} · {label(r.opposite)}</div>
+ <div>{t("Balance after entry","ከምዝገባው በኋላ ያለ ቀሪ")} · {amount(r.balance)}</div>
+ </article>)}
+ {activity.length>lineLimit&&<button type="button" onClick={()=>moreLines(lineLimit+15)}>{t("Show earlier entries","የቀድሞ መዝገቦችን አሳይ")}</button>}
+ </>}
+ </details>
  <details><summary>{t("Trial balance","የሙከራ ሚዛን")}</summary>
  <p>{dr} {money(report.debits)} · {cr} {money(report.credits)}</p>
  {accounts.map(a=>{const row=report.trial[a];return <article key={a}><strong>{label(a)}</strong>
@@ -191,7 +218,8 @@ export function MillLedger({site,events,today,t,w,money,closeMonth,saveCode,bloc
  <div>{dr} {label(r.debit)} · {cr} {label(r.credit)}</div>{money(r.cents)}</article>)}
  {report.rows.length>limit&&<button type="button" onClick={()=>show(limit+24)}>{t("Show more","ተጨማሪ አሳይ")}</button>}
  </details>
- {!readOnly&&to>locked&&to<=last&&monthEnd(to)===to&&from===to.slice(0,7)+"-01"&&<details>
+ {next&&to>next&&to<=last&&<p>{w("earlierPeriod")} · {next.slice(0,7)}</p>}
+ {!readOnly&&(!next||to<=next)&&to>locked&&to<=last&&monthEnd(to)===to&&from===to.slice(0,7)+"-01"&&<details>
  <summary>{w("closePeriod")}</summary>
  <p>{t("Sync every device and check all earlier months first. Closing locks opening balances and all months through this date. Late entries go to review. This cannot be undone.","ሁሉንም መሣሪያዎች ያመሳስሉና ያለፉትን ወራት ይፈትሹ። መነሻ ሂሳብና እስከዚህ ቀን ያሉት ወራት ይዘጋሉ። የዘገዩ መዝገቦች ለግምገማ ይቀርባሉ። ማደስ አይቻልም።")}</p>
  <button type="button" disabled={blocked||!report.reconciled||discrepancy} onClick={()=>{
