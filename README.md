@@ -1,5 +1,7 @@
 # NetVibeFactory
 
+Mill owners can open General ledger → Account activity to trace debit, credit, counterpart and running balance by business date. Same-day postings preserve journal order. Period accruals appear at the reporting cutoff. Next month to close selects the earliest unclosed month with financial activity, then advances one month at a time, including months carrying balances. The API rejects skipping ahead, even after an earlier reconciliation failure. Prior closes remain replayable. Sync all devices before closing.
+
 Read-only staging verification now extracts the visible build revision from the digest-checked public bundles. Run `node checks/stageHealth.cjs <expected-commit>` with a 12- or 40-character Git SHA to require an exact banner prefix match. The client CI check without an argument records the observed build. Compare it with the intended staging commit. It cannot establish authenticated access, Worker code identity, schema compatibility or device acceptance.
 
 Equipment, loans and capital → Sell or retire equipment. Owner selects a purchased asset, enters cash proceeds (zero for retirement), a reason and a unique reference. Confirm the book value and gain or loss. Stops depreciation before the disposal month, removes cost and accumulated depreciation and classifies receipts as investing cash. Only fully settled transactions without a separate VAT component are supported. No automatic tax treatment, sales on credit or partial disposals. Update all clients before use.

@@ -1,3 +1,4 @@
+import {nextClose} from "./closing";
 import {staffName} from "./staffLogin";
 import {financePermissions,monthEnd} from "./domain";
 import {reconcilePeriod} from "./reconcilePeriod";
@@ -339,6 +340,9 @@ RETURNING seq`,
    // Validate only new closes. Replay stays linear and preserves prior decisions.
    if(command.action==="closePeriod"){
     const end=command.through;
+    // apply() just appended the pending close to this in-memory state.
+    const required=nextClose(state.events.slice(0,-1));
+    if(required&&end>required)return c.json({error:"earlierPeriod"},422);
     try{
      reconcilePeriod(s,state,end);
     }catch{
