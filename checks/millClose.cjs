@@ -14,7 +14,7 @@ module.exports = async function checkClose(context,url){
    export async function show(lang){
     const steps=await demoMill(false);
     const events=steps[steps.length-1].snapshot.events;
-    root.render(<MillLedger key={lang} site={demoSite} events={events} today="2027-01-02"
+    root.render(<MillLedger lots={steps[steps.length-1].snapshot.lots} key={lang} site={demoSite} events={events} today="2027-01-02"
      t={(en,am)=>lang?am:en} w={key=>words[key]?.[lang]??key}
      money={v=>(v/100).toFixed(2)+" ETB"} blocked={false}
      closeMonth={date=>document.body.dataset.closed=date} saveCode={()=>{}}/>);
@@ -37,6 +37,7 @@ module.exports = async function checkClose(context,url){
    const bran=page.getByLabel(/F-B · /);
    await bran.fill("19,999");
    await summary(lang?"የሂሳብ ጊዜ ዝጋ":"Close accounting period").click();
+   await page.getByText(lang?/የምርትና የሱቅ ክምችት.*ይዛመዳል/:/Production and shop stock.*Matches/).waitFor();
    const close=page.locator("button").filter({hasText:"2026-12-31"});
    assert.equal(await close.isEnabled(),false);
    const search=page.getByLabel(lang?/ሎት፣ አቅራቢ ወይም ሱቅ/:/Find lot, supplier or shop/);

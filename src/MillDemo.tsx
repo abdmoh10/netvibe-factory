@@ -32,7 +32,7 @@ export default function MillDemo({t,w,close,examples}:{t:T;w:(key:string)=>strin
  <button type="button" onClick={()=>{if(step===5){pay(false);go(0)}else go(step+1)}}>{step===5?t("Restart","እንደገና ጀምር"):stages[step+1][0]}</button>
  </div>
  {step>=3&&<MillReceipts autoOpen={step===4} key={String(full)+step} {...snapshot} t={t} w={w} date={d=>d} money={money} branch={title} staff={false} initialId={step===4?sale:""}/>}
- {step===5&&<MillLedger events={snapshot.events} site={demoSite} today={demoDay} t={t} w={w} money={money} readOnly blocked closeMonth={close} saveCode={close}/>}
+ {step===5&&<MillLedger lots={snapshot.lots} events={snapshot.events} site={demoSite} today={demoDay} t={t} w={w} money={money} readOnly blocked closeMonth={close} saveCode={close}/>}
  <small>{t("Sample only. Nothing is saved or sent.","ለማሳያ ብቻ። ምንም አይቀመጥም፣ አይላክም።")}</small>
  </section>
 }

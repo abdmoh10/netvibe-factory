@@ -351,6 +351,11 @@ export function fixedExpenses(events: Entry[]) {
 	}
 	return plans;
 }
+export function unresolvedReviews(events:Entry[]){
+ const resolved=new Set(events.flatMap(row=>row.command.action==="resolve"?[row.command.reviewId]:[]));
+ return events.reduce((n,row)=>n+Number(row.command.action==="review"&&!resolved.has(row.id)),0);
+}
+
 export function closedThrough(events:Entry[]){
  for(let i=events.length-1;i>=0;i--){
   const c=events[i].command;
@@ -385,8 +390,7 @@ export function apply(s: Scope, state: State, e: Entry) {
   if(c.action==="closePeriod"){
    if(c.entries!==state.events.length)throw Error("changedJournal");
    if(c.through>=today||c.through<=locked||monthEnd(c.through)!==c.through)throw Error("badPeriod");
-   const resolved=new Set(state.events.flatMap(row=>row.command.action==="resolve"?[row.command.reviewId]:[]));
-   if(state.events.some(row=>row.command.action==="review"&&!resolved.has(row.id)))throw Error("openReview");
+   if(unresolvedReviews(state.events))throw Error("openReview");
   }else if(locked){
    // Later payments are allowed. Skips and stops change the original service period.
    if(c.action==="openingDebt" || c.action==="openingFunds" ||
