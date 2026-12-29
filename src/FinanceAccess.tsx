@@ -1,14 +1,14 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import type {Scope} from "./access";
 import {chart,accounts,type staffStatement} from "./ledger";
-import {commandId} from "./queue";
+import {activePermission,type AccessChange} from "./financeConfirmation";
 import {request,type Session} from "./session";
 
 type Person={id:string;name:string;role:string;enabled:boolean;previous:string|null};
 type Statement=ReturnType<typeof staffStatement>;
-export function FinanceAccess({site,user,t,w,money,today,blocked,refresh}:{
+export function FinanceAccess({site,user,t,w,money,today,blocked,changeAccess}:{
  site:Scope;user:Session;t:(en:string,am:string)=>string;w:(key:string)=>string;
- money:(n:number)=>string;today:string;blocked:boolean;refresh:()=>Promise<void>;
+ money:(n:number)=>string;today:string;blocked:boolean;changeAccess:(change:AccessChange)=>Promise<string|undefined>;
 }){
  const owner=site.role==="owner";
  const [team,setTeam]=useState<Person[]>();
@@ -16,11 +16,12 @@ export function FinanceAccess({site,user,t,w,money,today,blocked,refresh}:{
  const [month,setMonth]=useState(today.slice(0,7));
  const [busy,wait]=useState(false);
  const [failed,fail]=useState(false);
+ const [confirmed,notice]=useState("");
  const path="/api/"+encodeURIComponent(site.tenant)+"/"+encodeURIComponent(site.branch);
  const generation=useRef(0);
  const clear=useCallback(()=>{
   generation.current++;
-  setTeam(undefined);setReport(undefined);fail(false);
+  setTeam(undefined);setReport(undefined);fail(false);notice("");
  },[]);
  useEffect(()=>{
   const hide=()=>{if(document.hidden)clear();};
@@ -40,14 +41,23 @@ export function FinanceAccess({site,user,t,w,money,today,blocked,refresh}:{
   const current=generation.current;
   wait(true);
   try{
-   if(person){
-    await request(user,path,{id:commandId(),command:{action:"financeAccess",invitation:person.id,enabled:!person.enabled,previous:person.previous}},site.role);
-    await refresh();
+   const change:AccessChange|undefined=person?{action:"financeAccess",invitation:person.id,enabled:!person.enabled,previous:person.previous}:undefined;
+   let id:string|undefined;
+   if(change){
+    if(!owner||blocked)throw Error("denied");
+    id=await changeAccess(change);
+    if(!id)throw Error("retry");
    }
    if(current!==generation.current)return;
    if(owner){
     const data=await request<{team:Person[]}>(user,path+"?finance=team",undefined,site.role);
-    if(current===generation.current)setTeam(data.team);
+    if(current!==generation.current)return;
+    if(change&&id){
+     const active=activePermission(data.team,id,change);
+     if(!active)throw Error("retry");
+     notice(active.name+" · "+(active.enabled?t("Report access granted","የሪፖርት ፈቃድ ተሰጥቷል"):t("Report access removed","የሪፖርት ፈቃድ ተወግዷል")));
+    }
+    setTeam(data.team);
    }else{
     const data=await request<Statement>(user,path+"?finance="+encodeURIComponent(month),undefined,site.role);
     if(current===generation.current)setReport(data);
@@ -60,7 +70,8 @@ export function FinanceAccess({site,user,t,w,money,today,blocked,refresh}:{
  {owner?<p>{t("Read only. Includes profit, salary totals and balances for all months in this branch. No individual records or closing rights.","ለንባብ ብቻ። የቅርንጫፉን የሁሉም ወራት ትርፍ፣ የደመወዝ ድምርና ሂሳብ ያሳያል። ዝርዝር መዝገብና የመዝጋት ፈቃድ አይሰጥም።")}</p>:
  <label>{t("Month","ወር")}<input type="month" disabled={busy} max={today.slice(0,7)} value={month} onChange={e=>{setReport(undefined);setMonth(e.target.value)}}/></label>}
  <button type="button" disabled={busy} onClick={()=>load()}>{owner?t("Show staff","ሠራተኞችን አሳይ"):t("View report","ሪፖርት አሳይ")}</button>
- {failed&&<p role="alert">{t("Check access and reload before retrying.","ፈቃድዎን ያረጋግጡና እንደገና ይጫኑ።")}</p>}
+ {confirmed&&<p role="status">{confirmed}</p>}
+ {failed&&<p role="alert">{owner?t("Access unconfirmed. Show staff and check the current permission before retrying.","ፈቃዱ አልተረጋገጠም። ከመድገምዎ በፊት ሠራተኞችን አሳይ በመጫን ፈቃዱን ያረጋግጡ።"):t("Check access and reload before retrying.","ፈቃድዎን ያረጋግጡና እንደገና ይጫኑ።")}</p>}
  {team?.length===0&&<p>{t("No active staff","ንቁ ሠራተኛ የለም")}</p>}
  {team?.map(p=><article key={p.id}>{p.name} · {w(p.role)}
  <button type="button" disabled={busy||blocked} onClick={()=>load(p)}>{p.enabled?t("Remove access","ፈቃድ አስወግድ"):t("Allow reports","ሪፖርት ፍቀድ")}</button></article>)}
