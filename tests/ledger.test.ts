@@ -218,3 +218,26 @@ test("direct costs follow held output through sale and shop dispatch without dou
  assert.equal(after.statementsMatch,true);
  assert.equal(after.trial.receivable.closing,0);
 });
+
+test("dispatch cents stay with returned stock across reporting dates",()=>{
+ const site={tenant:"demo",branch:"a",role:"owner",industry:"mill"} as const;
+ const expiry="2030-01-01";
+ const product={item:"flour",unit:"kg",qty:0,expiry,raw:false,status:"released"} as const;
+ const state:State={events:[],lots:[{...product,lot:"F",qty:1000},{...product,lot:"R",source:"F"}]};
+ function record(id:string,command:Command,day="01"){
+  state.events.push({id,command,actor:"demo",time:"2026-12-"+day+"T09:00:00Z"});
+ }
+ record("w",{action:"receive",supplier:"Farm",lot:"W",qty:3000,cents:100,expiry});
+ record("m",{action:"make",lot:"F",source:"W",used:3000,qty:3000,expiry});
+ record("t",{action:"transfer",lot:"F",qty:1000,destinationId:"shop",customer:"Outlet"});
+ record("s",{action:"sell",lot:"F",qty:1000,cents:50,customer:"Buyer"},"02");
+ record("r",{action:"shopReturn",dispatchId:"t",lot:"R",qty:1000},"03");
+ record("z",{action:"sell",lot:"R",qty:1000,cents:50,customer:"Buyer"},"03");
+ for(const [start,end,cost] of [["01","01",0],["02","02",34],["03","03",33],["01","03",67]] as const){
+  const from="2026-12-"+start,to="2026-12-"+end;
+  const report=millReport(state,from,to),book=ledger(site,state.events,from,to);
+  assert.equal(report.wheatCost,cost);
+  assert.equal(report.estimated,book.result);
+  assert.equal(book.reconciled,true);
+ }
+});

@@ -1,5 +1,9 @@
 # NetVibeFactory
 
+### Mill stock reconciliation · 29 December 2026
+
+The mill report follows the journal’s cost allocation through own-shop dispatches and returns, including movements before the selected period. A synthetic 100-cent lot split three ways assigns 33 cents to the shop, 34 to the next sale and 33 to the returned stock. Dispatch alone earns no revenue. The staging demo opens the receipt at the sale step. Device and authenticated release checks remain separate.
+
 ### Staging walkthrough · 29 December 2026
 
 On the staging sign-in page choose Try the flour mill demo. Follow six steps from wheat intake through the daily result. Switch between partial and full at sale. Compare 195 ETB liquid funds and 22 receivable with 217 ETB and zero receivable. Both yield 27 ETB profit. Sample receipts use a demo branch label. No authentication bypass, customer data, uploads or database writes. This client-only rehearsal does not verify authenticated staging, device sync or live backups.

@@ -1,3 +1,4 @@
+import {draw,type Pool} from "./inventoryCost";
 import {recurringCosts} from "./accruals";
 import { vatIncluded, batches, businessDay, summary, type State } from "./domain";
 
@@ -31,9 +32,8 @@ export function millReport(state: State, from: string, to: string) {
  const prior = sold.get(lot) ?? { qty: 0, cents: 0 };
 		sold.set(lot, { qty: prior.qty + c.qty, cents: prior.cents + c.cents-vatIncluded(c) });
 	}
-	// Both outputs share a cost pool. Round cumulative allocations to avoid losing cents on split sales.
-	type Pool = { cost: number; output: number; sold: number };
 	const pools = new Map<string, Pool>();
+	const dispatches = new Map<string, Pool>();
 	const {
 		plans,
 		expenses,
@@ -41,16 +41,18 @@ export function millReport(state: State, from: string, to: string) {
 	} = recurringCosts(state.events, from, to);
 	let wheatCost = 0,
 		operating = total;
-	const allocated = (pool: Pool) =>
-		Number(
-			(BigInt(pool.cost) * BigInt(pool.sold) +
-				BigInt(Math.floor(pool.output / 2))) /
-				BigInt(pool.output),
-		);
 	const runs = [];
 	for (const entry of state.events) {
 		const c = entry.command;
  if(c.action==="transfer"||c.action==="shopReturn"){
+ // Replay earlier movements too. A returned lot carries its dispatch's rounded cost.
+ if(c.action==="transfer"){
+  const cost=draw(pools.get(c.lot),c.qty);
+  dispatches.set(entry.id,{qty:c.qty,cost,used:0});
+ }else{
+  const cost=draw(dispatches.get(c.dispatchId),c.qty);
+  pools.set(c.lot,{qty:c.qty,cost,used:0});
+ }
  const date=businessDay(entry), item=lots.get(c.lot);
  if(date>=from&&date<=to&&(item==="flour"||item==="bran"))movement[item][c.action==="transfer"?"sent":"returned"]+=c.qty;
  continue;
@@ -58,8 +60,8 @@ export function millReport(state: State, from: string, to: string) {
 		if (c.action === "make") {
 			const pool = {
 				cost: costs.get(c.lot)!,
-				output: c.qty + (c.bran ?? 0),
-				sold: 0,
+				qty: c.qty + (c.bran ?? 0),
+				used: 0,
 			};
 			pools.set(c.lot, pool);
 			pools.set(c.lot + "-B", pool);
@@ -73,11 +75,8 @@ export function millReport(state: State, from: string, to: string) {
 			continue;
 		const date = businessDay(entry);
 		if (c.action === "sell") {
-			const pool = pools.get(origin.get(c.lot)??c.lot);
-			if (!pool) throw Error("stock");
-			const before = allocated(pool);
-			pool.sold += c.qty;
-			if (date >= from && date <= to) wheatCost += allocated(pool) - before;
+			const cost = draw(pools.get(c.lot), c.qty);
+			if (date >= from && date <= to) wheatCost += cost;
 		}
 		if (date < from || date > to) continue;
 		if (c.action === "expense") {
