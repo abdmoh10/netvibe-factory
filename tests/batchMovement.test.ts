@@ -49,7 +49,7 @@ test("a later shared payment changes only the current month's factory carrying c
  record(state,day,{action:"openingFunds",funds:"cash",cents:20000,note:"Opening"});
  record(state,day,{action:"receive",lot:"W",supplier:"Farm",qty:30000,cents:3000,expiry});
  record(state,day,{action:"release",lot:"W",record:"ok"});
- const make=(lot:string,qty:number)=>record(state,day,{action:"make",source:"W",lot,qty,used:qty,expiry});
+ const make=(lot:string,qty:number)=>record(state,day,{action:"make",source:"W",lot,qty:qty*0.8,bran:qty*0.2,used:qty,expiry});
  const a=make("A",10000),b=make("B",20000);
  record(state,"2027-01-01",{action:"batchCost",batchId:a,sharedWith:[b],cents:101,note:"Power",reference:"P1"});
  const prior=reconcilePeriod(demoSite,state,day);
