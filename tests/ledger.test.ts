@@ -37,6 +37,13 @@ test("mill journal reconciles cash, inventory, VAT, open invoices and internal r
  assert.equal(report.assets,report.liabilities+report.earnings);
  assert.equal(report.netCash,summary({events}).net);
  assert.equal(report.result,5500);
+ assert.equal(report.gross,6000);
+ assert.deepEqual(report.adjustments,{customers:-4000,inventory:-6000,advances:0,suppliers:5000,obligations:0,tax:1500});
+ assert.equal(report.operatingCash,2000);
+ assert.equal(report.closingEquity,5500);
+ const second=read("2026-12-02");
+ assert.equal(second.openingEquity,first.closingEquity);
+ assert.equal(second.operatingCash,second.netCash);
  assert.equal(report.trial.vat.closing,-1500);
  assert.equal(report.trial.goods.closing,4000);
  assert.deepEqual(report.inventory.map(r=>[r.lot,r.account,r.qty,r.bran,r.cents]),[
@@ -99,6 +106,9 @@ test("salary accrual, overdue daily costs and advances reconcile independently",
  assert.equal(mid.trial.accrued.closing,-100);
  assert.equal(mid.trial.prepaid.closing,1400);
  assert.equal(mid.netCash,-3000);
+ assert.equal(mid.adjustments.obligations,15100);
+ assert.equal(mid.adjustments.advances,-1400);
+ assert.equal(mid.operatingCash,-3000);
  const late=read("2028-02-16","2028-02-29");
  assert.equal(mid.result+late.result,read("2028-02-01","2028-02-29").result);
  assert.equal(late.trial.prepaid.closing,0);
@@ -203,5 +213,8 @@ test("direct costs follow held output through sale and shop dispatch without dou
  const after=ledger(site,[...state.events,dispatch],"2026-12-01","2026-12-03");
  assert.equal(after.trial.shop.closing,1200);
  assert.equal(after.result,end.result);
+ assert.equal(after.operatingCash,end.operatingCash);
+ assert.equal(after.adjustments.inventory,-7200);
+ assert.equal(after.statementsMatch,true);
  assert.equal(after.trial.receivable.closing,0);
 });

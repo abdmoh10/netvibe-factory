@@ -1,5 +1,9 @@
 # NetVibeFactory
 
+### Profit to cash · 29 December 2026
+
+The owner ledger bridges profit to net operating cash using changes in customer balances, inventory including shops, prepayments, supplier obligations, accruals and VAT. Opening equity plus period earnings must match closing equity. These controls assume no financing or investing transactions beyond opening balances. No indirect overhead, dividends or fixed asset accounting is inferred. Synthetic example in ETB: 55 profit minus 40 receivables and 60 stock plus 50 payables and 15 VAT gives 20 cash growth. Compare with actual accounts before close. Staging evidence is pending.
+
 ### Direct production payments · 29 December 2026
 
 After recording production, sync and use Paid batch cost as the online mill owner before either output is released. Record each actual direct payment once with its own reference. Exclude scheduled salaries, general overhead and anything already expensed. Payment debits finished inventory and credits the selected account. Flour and bran share the cost by weight. No automatic payroll or indirect overhead allocation. Existing batches without these payments retain their previous cost. Demo in ETB: 100 wheat plus 20 power produces 80 kg flour and 20 kg bran. Sell 40 kg for 80 and send 10 kg to the shop. Expect 48 cost of sales, 32 margin, 12 shop inventory and 60 remaining at the mill. Verify on staging before pilot.

@@ -186,9 +186,25 @@ export function ledger(scope:Scope,events:State["events"],from:string,to:string)
  const checks=(Object.keys(expected) as (keyof typeof expected)[]).map(account=>({
   account,expected:expected[account],difference:trial[account].closing-expected[account]
  }));
- const reconciled=stockValid&&checks.every(row=>Number.isSafeInteger(row.expected)&&row.difference===0);
+ // Signed trial movements translate accrual earnings to external operating cash.
+ const adjustments={
+  customers:receivable.opening-receivable.closing,
+  inventory:wheat.opening+products.opening+shop.opening-wheat.closing-products.closing-shop.closing,
+  advances:prepaid.opening-prepaid.closing,
+  suppliers:payable.opening-payable.closing,
+  obligations:wagesDue.opening+accrued.opening-wagesDue.closing-accrued.closing,
+  tax:vat.opening-vat.closing
+ };
+ const gross=revenue.credit-cost.debit;
+ const result=gross-expense.debit-salary.debit;
+ const operatingCash=Object.values(adjustments).reduce((n,v)=>n+v,result);
+ const openingEquity=0-capital.opening-revenue.opening-cost.opening-expense.opening-salary.opening;
+ const closingEquity=0-capital.closing-revenue.closing-cost.closing-expense.closing-salary.closing;
+ const statementsMatch=Number.isSafeInteger(operatingCash)&&operatingCash===flow.incoming-flow.outgoing&&
+  Number.isSafeInteger(closingEquity)&&openingEquity+result===closingEquity;
+ const reconciled=statementsMatch&&stockValid&&checks.every(row=>Number.isSafeInteger(row.expected)&&row.difference===0);
  return {inventory,stockValid,checks,reconciled,flow,transferred,capital:0-capital.closing,trial,rows,debits:sum("debit"),credits:sum("credit"),
-  result:revenue.credit-cost.debit-expense.debit-salary.debit,netCash:flow.incoming-flow.outgoing,
+  gross,result,adjustments,operatingCash,openingEquity,closingEquity,statementsMatch,netCash:flow.incoming-flow.outgoing,
   assets:prepaid.closing+flow.closing+receivable.closing+wheat.closing+products.closing+shop.closing,
   liabilities:0-accrued.closing-wagesDue.closing-payable.closing-vat.closing,earnings:0-revenue.closing-cost.closing-expense.closing-salary.closing};
 }
