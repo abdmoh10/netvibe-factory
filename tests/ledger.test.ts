@@ -171,3 +171,37 @@ test("partial wheat lots and bran draws preserve the final cent across cutoffs",
  assert.equal(read(4).result,53);
  assert.equal(read(4).reconciled,true);
 });
+
+test("direct costs follow held output through sale and shop dispatch without double expense",()=>{
+ const site={tenant:"demo",branch:"mill",industry:"mill",role:"owner"} as const;
+ const state:State={events:[],lots:[]};
+ const expiry="2029-01-01";
+ function post(command:Command,role:"owner"|"operator"|"sales"|"store"|"quality"="owner",day="01"){
+  const id=crypto.randomUUID();
+  apply({...site,role},state,{id,actor:"demo",time:"2026-12-"+day+"T10:00:00Z",command});
+  return id;
+ }
+ post({action:"receive",lot:"W",supplier:"Farm",qty:100000,cents:10000,expiry});
+ post({action:"release",lot:"W",record:"ok"});
+ const batchId=post({action:"make",source:"W",lot:"F",used:100000,qty:80000,bran:20000,expiry},"operator");
+ const cost={action:"batchCost",batchId,note:"Power",reference:"P-1",funds:"bank",cents:2000} as const;
+ for(const role of ["operator","quality","store","sales"] as const)assert.throws(()=>post(cost,role),/denied/);
+ post(cost,"owner","02");
+ assert.throws(()=>post({...cost,reference:"p-1"}),/duplicate/);
+ post({action:"release",lot:"F",record:"ok"},"quality","02");
+ assert.throws(()=>post({...cost,reference:"P-2"}),/stock/);
+ post({action:"sell",lot:"F",qty:40000,cents:8000,customer:"Buyer"},"owner","02");
+ const end=ledger(site,state.events,"2026-12-01","2026-12-02");
+ assert.equal(ledger(site,state.events,"2026-12-01","2026-12-01").trial.goods.closing,10000);
+ assert.equal(end.trial.bank.closing,-2000);
+ assert.equal(end.trial.goods.closing,7200);
+ assert.equal(end.trial.cost.debit,4800);
+ assert.equal(end.result,3200);
+ assert.equal(end.netCash,summary(state).net);
+ assert.equal(end.reconciled,true);
+ const dispatch:State["events"][number]={id:"dispatch",actor:"demo",time:"2026-12-03T09:00:00Z",command:{action:"transfer",customer:"Shop",destinationId:"demo",qty:10000,lot:"F"}};
+ const after=ledger(site,[...state.events,dispatch],"2026-12-01","2026-12-03");
+ assert.equal(after.trial.shop.closing,1200);
+ assert.equal(after.result,end.result);
+ assert.equal(after.trial.receivable.closing,0);
+});

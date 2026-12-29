@@ -1,5 +1,9 @@
 # Offline delivery plan
 
+### Direct production payments · 29 December 2026
+
+After recording production, sync and use Paid batch cost as the online mill owner before either output is released. Record each actual direct payment once with its own reference. Exclude scheduled salaries, general overhead and anything already expensed. Payment debits finished inventory and credits the selected account. Flour and bran share the cost by weight. No automatic payroll or indirect overhead allocation. Existing batches without these payments retain their previous cost. Demo in ETB: 100 wheat plus 20 power produces 80 kg flour and 20 kg bran. Sell 40 kg for 80 and send 10 kg to the shop. Expect 48 cost of sales, 32 margin, 12 shop inventory and 60 remaining at the mill. Verify on staging before pilot.
+
 ### Mill account transfers · 29 December 2026
 
 Sync all devices first. The online owner records a completed cash, bank or mobile money transfer with a unique branch reference. This records no external payment instruction. Fees require a separate expense. Book balances exclude pending work. The server rejects duplicate references, identical accounts and transfers above the recorded source balance. The journal debits the destination and credits the source. Cash flow excludes both legs. Synthetic check in ETB starts with 100 cash, deposits 80 and moves 30 from bank to mobile. Expect 20 cash, 50 bank, 30 mobile and zero profit or net flow. Live recovery and device checks remain separate.

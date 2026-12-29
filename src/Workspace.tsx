@@ -1,6 +1,6 @@
 import {Funds} from "./Funds";
 import {latestRates,rateFor,type Rates} from "./domain";
-import {fundBalances} from "./domain";
+import {costableBatches,fundBalances} from "./domain";
 import {MillLedger} from "./MillLedger";
 import { FixedExpenses } from "./FixedExpenses";
 import { DestinationHistory } from "./DestinationHistory";
@@ -334,7 +334,7 @@ export function Workspace({
  if(obj.paidCents===0 || (obj.funds==="cash"&&action!=="openingFunds")) delete obj.funds;
  const result = schema.safeParse(scheduled ?? obj);
 				if (!result.success) return say("fields");
- if(view?.events&&!device&&(result.data.action==="skipExpense"||result.data.action==="stopExpense"||result.data.action==="moveFunds"||result.data.action==="openingDebt"||result.data.action==="openingFunds"||result.data.action==="destination"||result.data.action==="shopReturn"||party)){
+ if(view?.events&&!device&&(result.data.action==="skipExpense"||result.data.action==="stopExpense"||result.data.action==="batchCost"||result.data.action==="moveFunds"||result.data.action==="openingDebt"||result.data.action==="openingFunds"||result.data.action==="destination"||result.data.action==="shopReturn"||party)){
  const snapshot:DispatchState={events:[...view.events],lots:view.lots.map(l=>({...l}))};
  apply(site,snapshot,{id:"preview",time:new Date().toISOString(),actor:"preview",command:result.data});
  }
@@ -737,6 +737,7 @@ export function Workspace({
  <button type="button" disabled={busy} onClick={()=>navigate("openingFunds","form")}>{w("openingFunds")}</button>
  <button type="button" disabled={busy} onClick={()=>navigate("openingDebt","form")}>{w("openingDebt")}</button>
  <button type="button" disabled={busy} onClick={()=>navigate("moveFunds","form")}>{w("moveFunds")}</button>
+ <button type="button" disabled={busy} onClick={()=>navigate("batchCost","form")}>{w("batchCost")}</button>
  <button type="button" disabled={busy} onClick={()=>navigate("destination","form")}>{w("destination")}</button>
  {view.events?.some(e=>e.command.action==="transfer")&&<button type="button" disabled={busy} onClick={()=>navigate("shopReturn","form")}>{w("shopReturn")}</button>}
  </>}
@@ -810,6 +811,14 @@ export function Workspace({
  <p>{t("Included in the price on future sales. Enter 0 for no VAT. Sync all devices before changing rates.","ለቀጣይ ሽያጮች በዋጋው ውስጥ ይካተታል። ተ.እ.ታ ከሌለ 0 ያስገቡ። ከለውጥ በፊት መሣሪያዎችን ያመሳስሉ።")}</p>
  {(["flourRate","branRate"] as const).map(k=><label key={k}>{w(k)}<input type="number" required name={k} min="0" max="100" step="0.01" defaultValue={rates?rates[k]/100:""}/></label>)}
  {field("note")}</>}
+ {action==="batchCost"&&view?.events&&<>
+ <p>{t("Before quality approval, enter a direct payment such as milling power for one batch. Do not repeat a recorded expense or salary.","ከጥራት ማረጋገጫ በፊት ለአንድ ሎት የተከፈለ ቀጥተኛ ወጪ ያስገቡ። የተመዘገበ ወጪ ወይም ደመወዝ አይድገሙ።")}</p>
+ <label>{w("batchId")}<select required name="batchId" defaultValue="">
+ <option value="">{t("Choose a batch awaiting approval","ማረጋገጫ የሚጠብቅ ሎት ይምረጡ")}</option>
+ {costableBatches({events:view.events,lots:view.lots}).map(b=><option key={b.id} value={b.id}>{b.lot}</option>)}
+ </select></label>
+ {field("note")}{field("reference")}{field("cents",w("cents"),"ETB")}<Funds t={t}/>
+ </>}
  {action==="moveFunds"&&view?.events&&<>
  <p>{t("Record a completed transfer only. This does not send money. Record fees separately as expenses.","የተጠናቀቀ ዝውውር ብቻ ይመዝግቡ። ይህ ገንዘብ አይልክም። የአገልግሎት ክፍያን እንደ ወጪ ይመዝግቡ።")}</p>
  {Object.entries(fundBalances(view.events)).map(([key,value])=><div key={key}>{w(key)} · {(value/100).toFixed(2)} ETB</div>)}
@@ -1492,7 +1501,7 @@ export function Workspace({
 					</details>
 					{view.events && site.role === "owner" && (
 						<details>
-							<summary>{t("Batch material costs", "የምርት ግብዓት ወጪ")}</summary>
+							<summary>{t("Batch production costs", "የምርት ወጪ")}</summary>
 							{batches(view.events)
 								.reverse()
 								.map((b) => (

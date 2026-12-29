@@ -107,7 +107,7 @@ export function MillReport({
 									{money(report.revenue)}
 								</div>
 								<div>
-									{t("Wheat cost of goods sold", "ለተሸጠው ምርት የስንዴ ወጪ")} ·{" "}
+									{t("Production cost of goods sold", "የተሸጠ ምርት ወጪ")} ·{" "}
 									{money(report.wheatCost)}
 								</div>
 								<details>
@@ -129,8 +129,8 @@ export function MillReport({
 								</details>
 								<small>
 									{t(
-										"Wheat cost is shared by flour and bran weight. Monthly costs are spread over calendar days, even before payment. Cash changes only when paid.",
-										"የስንዴ ወጪ በዱቄትና በፉርሽካ ክብደት ይከፋፈላል። ወርሃዊ ወጪ ከክፍያ በፊትም በወሩ ቀናት ይከፋፈላል። ገንዘብ የሚቀነሰው ሲከፈል ብቻ ነው።",
+										"Wheat and paid batch cost are shared by flour and bran weight. Monthly costs are spread over calendar days, even before payment. Cash changes only when paid.",
+										"የስንዴና የምርት ወጪ በዱቄትና በፉርሽካ ክብደት ይከፋፈላል። ወርሃዊ ወጪ ከክፍያ በፊትም በወሩ ቀናት ይከፋፈላል። ገንዘብ የሚቀነሰው ሲከፈል ብቻ ነው።",
 									)}
 								</small>
 							</article>
@@ -176,8 +176,8 @@ export function MillReport({
 							</small>
 							<p>
 								{t(
-									"Completed batches show all sales to date less wheat cost, before operating expenses.",
-									"ሙሉ በሙሉ ለተሸጡ ምርቶች እስከዛሬ ከተገኘው ሽያጭ የስንዴ ዋጋ ተቀንሷል። የሥራ ማስኬጃ ወጪ አልተቀነሰም።",
+									"Completed batches show all sales to date less production cost, before operating expenses.",
+									"ሙሉ በሙሉ ለተሸጡ ምርቶች እስከዛሬ ከተገኘው ሽያጭ የምርት ወጪ ተቀንሷል። የሥራ ማስኬጃ ወጪ አልተቀነሰም።",
 								)}
 							</p>
 							{report.runs.map((r) => (
@@ -190,7 +190,7 @@ export function MillReport({
 										{r.cost !== undefined && money(r.cost)}
 										{r.margin !== null && (
 											<div>
-												{t("Sales less wheat cost", "ሽያጭ ሲቀነስ የስንዴ ዋጋ")} ·{" "}
+												{t("Sales less production cost", "ሽያጭ ሲቀነስ የምርት ወጪ")} ·{" "}
 												{money(r.margin)}
 											</div>
 										)}

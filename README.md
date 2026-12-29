@@ -1,8 +1,12 @@
 # NetVibeFactory
 
+### Direct production payments · 29 December 2026
+
+After recording production, sync and use Paid batch cost as the online mill owner before either output is released. Record each actual direct payment once with its own reference. Exclude scheduled salaries, general overhead and anything already expensed. Payment debits finished inventory and credits the selected account. Flour and bran share the cost by weight. No automatic payroll or indirect overhead allocation. Existing batches without these payments retain their previous cost. Demo in ETB: 100 wheat plus 20 power produces 80 kg flour and 20 kg bran. Sell 40 kg for 80 and send 10 kg to the shop. Expect 48 cost of sales, 32 margin, 12 shop inventory and 60 remaining at the mill. Verify on staging before pilot.
+
 ### Mill release checklist · 29 December 2026
 
-- [x] Development includes opening debt, payment accounts, internal transfers, stock valuation, accruals and owner statements. Material cost excludes overhead.
+- [x] Development includes opening debt, payment accounts, internal transfers, stock valuation, accruals and owner statements. Direct payments are optional. Indirect overhead is excluded.
 - [ ] Verify month close on staging with synced synthetic records. The API checks the selected closing date for stock, payments, outstanding invoices and the balance sheet before append. Optional physical counts remain local. Check earlier months individually.
 - [ ] Complete finance permissions, account configuration and production cost review. Reconcile the customer scenario including taxes and returns before release.
 - [ ] Verify signed installer availability and disconnected startup, retry and reconnect on iOS, Android and Windows separately.

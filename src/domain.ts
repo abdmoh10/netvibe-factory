@@ -98,6 +98,7 @@ export const operational = z.discriminatedUnion("action", [
 ]);
 export const schema = z.discriminatedUnion("action", [
 	...operational.options,
+ z.strictObject({action:z.literal("batchCost"),batchId:z.uuid(),reference:label,note:label,funds,...amount}),
  z.strictObject({action:z.literal("moveFunds"),fromFund:funds.unwrap(),toFund:funds.unwrap(),reference:label,...amount}),
  z.strictObject({action:z.literal("openingDebt"),direction:z.enum(["in","out"]),party:label,reference:label,...amount}),
  z.strictObject({action:z.literal("taxRates"),flourRate:z.int().min(0).max(10000),branRate:z.int().min(0).max(10000),note:label}),
@@ -226,7 +227,7 @@ export function fundBalances(events:Entry[]){
    case "sell":case "receive":
     accounts[c.funds??"cash"]+=(c.action==="sell"?1:-1)*(c.paidCents??c.cents);
     break;
-   case "expense":accounts[c.funds??"cash"]-=c.cents;break;
+   case "batchCost":case "expense":accounts[c.funds??"cash"]-=c.cents;break;
    case "settle":accounts[c.funds??"cash"]+=(c.direction==="in"?1:-1)*c.cents;break;
   }
  }
@@ -358,7 +359,7 @@ export function apply(s: Scope, state: State, e: Entry) {
    // Later payments are allowed. Skips and stops change the original service period.
    if(c.action==="openingDebt" || c.action==="openingFunds" ||
       ((c.action==="skipExpense"||c.action==="stopExpense")&&c.dueDate<=locked) ||
-      (["receive","sell","make","transfer","shopReturn","expense","expensePlan","settle","moveFunds"].includes(c.action)&&businessDay(e)<=locked))
+      (["receive","sell","make","transfer","shopReturn","expense","expensePlan","settle","moveFunds","batchCost"].includes(c.action)&&businessDay(e)<=locked))
      throw Error("periodClosed");
   }
  }
@@ -572,7 +573,12 @@ export function apply(s: Scope, state: State, e: Entry) {
  }
 			break;
 		}
-		case "moveFunds":{
+		case "batchCost":{
+   if(!costableBatches(state).some(b=>b.id===c.batchId))throw Error("stock");
+   if(state.events.some(({command:p})=>p.action==="batchCost"&&p.reference.trim().toLowerCase()===c.reference.toLowerCase()))throw Error("duplicate");
+   break;
+  }
+  case "moveFunds":{
    if(c.fromFund===c.toFund)throw Error("fields");
    for(const {command:p} of state.events){
     if(p.action==="moveFunds"&&p.reference.trim().toLowerCase()===c.reference.toLowerCase())throw Error("duplicate");
@@ -671,7 +677,7 @@ export function summary(state: Pick<State, "events">, date?: string, through = d
 			else costs += c.cents;
 		}
 		if (c.action === "receive") costs += c.paidCents ?? c.cents;
-		if (c.action === "expense") costs += c.cents;
+		if (c.action === "expense"||c.action==="batchCost") costs += c.cents;
 	}
 	return { sales, costs, net: sales - costs };
 }
@@ -702,12 +708,21 @@ export function recalledSales({ lots, events }: State) {
 }
 
 // Allocate cents by cumulative consumption so a fully used lot reconciles exactly.
+export function costableBatches(state:State){
+ const held=new Set(state.lots.filter(l=>l.status==="hold").map(l=>l.lot));
+ return state.events.flatMap(({id,command:c})=>c.action==="make"&&held.has(c.lot)&&(!c.bran||held.has(c.lot+"-B"))?[{id,lot:c.lot}]:[]);
+}
+
 export function batches(events: State["events"]) {
+ const direct=new Map<string,number>();
+ for(const {command:c} of events){
+  if(c.action==="batchCost")direct.set(c.batchId,(direct.get(c.batchId)??0)+c.cents);
+ }
 	const inventory = new Map<
 		string,
 		{ qty: number; cents: number; drawn: number }
 	>();
-	return events.flatMap(({ command: c }) => {
+	return events.flatMap(({ id,command: c }) => {
 		if (c.action === "receive")
 			inventory.set(c.lot, { qty: c.qty, cents: c.cents, drawn: 0 });
 		if (c.action !== "make") return [];
@@ -724,7 +739,7 @@ export function batches(events: State["events"]) {
 			l.drawn += i.used;
 		}
 		return [
-			{ lot: c.lot, cost, waste: c.waste, gap: c.used - c.qty - (c.bran ?? 0) },
+			{ lot: c.lot, cost:cost+(direct.get(id)??0), waste: c.waste, gap: c.used - c.qty - (c.bran ?? 0) },
 		];
 	});
 }
