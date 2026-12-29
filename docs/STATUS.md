@@ -1,5 +1,7 @@
 # Development status · 29 December 2026
 
+Online mill owners can record fully paid equipment and principal borrowed or repaid under Equipment and loans. Use separate references for each transaction. Interest paid is a separate expense. Equipment is assumed ready at purchase, with zero residual and straight-line depreciation at each month end from the next month (1–600 months). General ledger shows book values, outstanding principal, depreciation, operating, investing and financing flows. These internal statements exclude disposals, automatic interest and tax depreciation. No statutory claim.
+
 Mill owners can split a single paid production overhead across up to 50 held batches in Paid batch cost. Total flour and bran weight determines each share, with cumulative rounding in production order. The payment reduces funds once. Do not also record it as an expense. Unpaid overhead and allocation of existing expenses are excluded. Update clients before using shared costs so older readers cannot assign all cost to the first batch. Statement access ignores duplicate grants after revocation.
 
 Paired service archive exports can now be compared and restored in memory before retention. See the paired archive drill in docs/RECOVERY.md. Live evidence remains pending.

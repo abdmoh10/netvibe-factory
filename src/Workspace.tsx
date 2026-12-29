@@ -1,7 +1,7 @@
 import type {Account} from "./chart";
 import {Funds} from "./Funds";
 import {latestRates,rateFor,type Rates} from "./domain";
-import {costableBatches,fundBalances} from "./domain";
+import {openLoans,costableBatches,fundBalances} from "./domain";
 import {FinanceAccess} from "./FinanceAccess";
 import {MillLedger} from "./MillLedger";
 import { FixedExpenses } from "./FixedExpenses";
@@ -179,6 +179,7 @@ export function Workspace({
  const party=parties.find(d=>d.id===partyId);
  const internal=action==="sell"&&party?.kind==="ownShop";
  const [repeat,setRepeat]=useState("");
+ const [flowKind,setFlowKind]=useState("");
  const [firstBatch,setFirstBatch]=useState("");
  const [unpaid,setUnpaid]=useState(false);
  const [kind,setKind]=useState("ownShop");
@@ -208,7 +209,7 @@ export function Workspace({
 		element?.scrollIntoView?.({ block: "start" });
 	});
 	function navigate(next: string, target: string, id = "") {
-		setFirstBatch("");setRepeat("");setUnpaid(false);setReceipt(id);setParty("");setKind("ownShop");
+		setFlowKind("");setFirstBatch("");setRepeat("");setUnpaid(false);setReceipt(id);setParty("");setKind("ownShop");
 		setMode("full");
 		setTotal(0);
 		setPaid(0);
@@ -270,7 +271,8 @@ export function Workspace({
 				const obj: Record<string, unknown> = { action: action==="expense"&&unpaid&&repeat?"expensePlan":action };
 				const extras = [];
 				for (const [k, v] of data.entries()) {
-					if(k==="sharedWith"){obj.sharedWith=data.getAll(k);continue;}
+					if(k==="months"){obj.months=Number(v);continue;}
+ if(k==="sharedWith"){obj.sharedWith=data.getAll(k);continue;}
  if (k === "attachment") {
 						if (v instanceof File && v.name)
 							obj.attachment = await readAttachment(v);
@@ -336,10 +338,10 @@ export function Workspace({
  if(action==="moveFunds"&&obj.fromFund===obj.toFund)return say("fields");
  if(action==="openingDebt"&&!confirm(t("Save this balance before all recorded activity?","ይህን ቀሪ ሂሳብ ከሁሉም መዝገቦች በፊት ላስቀምጥ?")))return;
  if(action==="openingFunds"&&!confirm(t("Confirm opening capital before all recorded activity. One entry per account.","ከሁሉም መዝገቦች በፊት ያለውን መነሻ ካፒታል ያረጋግጡ። በአንድ ሂሳብ አንድ ጊዜ ብቻ።")))return;
- if(obj.paidCents===0 || (obj.funds==="cash"&&action!=="openingFunds")) delete obj.funds;
+ if(obj.paidCents===0 || (obj.funds==="cash"&&action!=="openingFunds"&&action!=="capitalFlow")) delete obj.funds;
  const result = schema.safeParse(scheduled ?? obj);
 				if (!result.success) return say("fields");
- if(view?.events&&!device&&(result.data.action==="skipExpense"||result.data.action==="stopExpense"||result.data.action==="batchCost"||result.data.action==="moveFunds"||result.data.action==="openingDebt"||result.data.action==="openingFunds"||result.data.action==="destination"||result.data.action==="shopReturn"||party)){
+ if(view?.events&&!device&&(result.data.action==="skipExpense"||result.data.action==="stopExpense"||result.data.action==="capitalFlow"||result.data.action==="batchCost"||result.data.action==="moveFunds"||result.data.action==="openingDebt"||result.data.action==="openingFunds"||result.data.action==="destination"||result.data.action==="shopReturn"||party)){
  const snapshot:DispatchState={events:[...view.events],lots:view.lots.map(l=>({...l}))};
  apply(site,snapshot,{id:"preview",time:new Date().toISOString(),actor:"preview",command:result.data});
  }
@@ -689,7 +691,7 @@ export function Workspace({
 							{site.industry === "mill"
 								? t("Cash received", "የገባ ገንዘብ")
 								: w("sales")}{" "}
-							{money(view.totals.sales)} · {t("Costs", "ወጪ")}{" "}
+							{money(view.totals.sales)} · {t("Cash paid", "የወጣ ገንዘብ")}{" "}
 							{money(view.totals.costs)}
 							{daily && (
 								<details>
@@ -744,6 +746,7 @@ export function Workspace({
  <button type="button" disabled={busy} onClick={()=>navigate("taxRates","form")}>{w("taxRates")}</button>
  <button type="button" disabled={busy} onClick={()=>navigate("openingFunds","form")}>{w("openingFunds")}</button>
  <button type="button" disabled={busy} onClick={()=>navigate("openingDebt","form")}>{w("openingDebt")}</button>
+ <button type="button" disabled={busy} onClick={()=>navigate("capitalFlow","form")}>{w("capitalFlow")}</button>
  <button type="button" disabled={busy} onClick={()=>navigate("moveFunds","form")}>{w("moveFunds")}</button>
  <button type="button" disabled={busy} onClick={()=>navigate("batchCost","form")}>{w("batchCost")}</button>
  <button type="button" disabled={busy} onClick={()=>navigate("destination","form")}>{w("destination")}</button>
@@ -830,6 +833,22 @@ export function Workspace({
  <p>{t("Enter the total once. Each selected batch shares the cost by flour and bran weight, including the first batch.","ጠቅላላ ወጪውን አንድ ጊዜ ያስገቡ። የመጀመሪያውን ጨምሮ የተመረጡ ሎቶች በዱቄትና በፉርሽካ ክብደት ወጪውን ይጋራሉ።")}</p>
  {costableBatches({events:view.events,lots:view.lots}).filter(b=>b.id!==firstBatch).map(b=><label key={b.id}><input type="checkbox" name="sharedWith" value={b.id}/>{b.lot}</label>)}
  </fieldset>}
+ {field("note")}{field("reference")}{field("cents",w("cents"),"ETB")}<Funds t={t}/>
+ </>}
+ {action==="capitalFlow"&&view?.events&&<>
+ <label>{w("capitalFlow")}<select required name="kind" value={flowKind} onChange={e=>setFlowKind(e.target.value)}>
+ <option value="">{t("Choose transaction","ግብይት ይምረጡ")}</option>
+ <option value="equipment">{t("Buy equipment in full","መሣሪያ በሙሉ ክፍያ መግዛት")}</option>
+ <option value="borrow">{t("Receive a loan","ብድር መቀበል")}</option>
+ <option value="repay">{t("Repay principal","ዋና ብድር መክፈል")}</option>
+ </select></label>
+ {flowKind==="equipment"&&<>
+ <label>{t("Useful life in months","የአገልግሎት ዘመን በወር")}<input required type="number" min="1" max="600" step="1" name="months"/></label>
+ <p>{t("Equal monthly depreciation starts at the end of next month and ends at zero book value.","ከሚቀጥለው ወር መጨረሻ ጀምሮ ዋጋው በየወሩ እኩል ይቀንሳል። የመጨረሻ ዋጋው ዜሮ ነው።")}</p></>}
+ {flowKind==="repay"&&<label>{t("Loan · record interest separately as an expense","ብድር · ወለድን ለብቻ እንደ ወጪ ይመዝግቡ")}<select name="loanId" required defaultValue="">
+ <option value="">{t("Select loan","ብድር ይምረጡ")}</option>
+ {Array.from(openLoans(view.events)).filter(([,l])=>l.due>0).map(([id,l])=><option key={id} value={id}>{l.reference} · {money(l.due)}</option>)}
+ </select></label>}
  {field("note")}{field("reference")}{field("cents",w("cents"),"ETB")}<Funds t={t}/>
  </>}
  {action==="moveFunds"&&view?.events&&<>
