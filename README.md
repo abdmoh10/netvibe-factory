@@ -1,5 +1,7 @@
 # NetVibeFactory
 
+Paired service archive exports can now be compared and restored in memory before retention. See the paired archive drill in docs/RECOVERY.md. Live evidence remains pending.
+
 ### Independent retention verification · 29 December 2026
 
 On a trusted Linux host, store each encrypted service archive as YYYY-MM-DD.nvfs in a private directory outside the Factory Cloudflare account. Use the authenticated UTC date and keep the key separate. Run `node --import tsx checks/checkRetention.ts "$SOURCE" "$PRIVATE_DIRECTORY" "$DAYS" < "$KEY_FILE"` with the exact snapshot source and an explicit retention window of 1–366 days using one key. The required day advances at 01:30 UTC (04:30 Addis Ababa). Each point must authenticate and restore into a fresh in-memory SQLite database with mill reconciliation. A missing or invalid day returns nonzero. Monitor both failure and absence of a scheduled result externally. No transfer, scheduling, deletion or alert delivery is performed here. A one-day check cannot establish longer retention. Manual exports are excluded.
