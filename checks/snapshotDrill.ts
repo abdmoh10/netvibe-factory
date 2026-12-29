@@ -1,3 +1,6 @@
+import {millScenario} from "../tests/millScenario";
+import {balances,type State} from "../src/domain";
+import {ledger} from "../src/ledger";
 import { archiveSchema, d1Archive } from "../src/snapshots/d1";
 import { verifyPair } from "../src/snapshots/d1Monitor";
 // No account, network storage, or production configuration is used by this drill.
@@ -51,7 +54,19 @@ try {
 		const app = await pilot.getD1Database("DB");
 		await app.batch(statements.map(row => app.prepare(String(row.sql))));
 		await app.prepare("INSERT INTO workplaces VALUES ('mill','main','Demo','East','owner','mill')").run();
-		const primary = await pilot.getD1Database("ARCHIVE_DB");
+		const journal:State["events"]=[];
+  const {sale,invoice}=await millScenario(async(actor,command)=>{
+   const id=crypto.randomUUID();
+   const time="2026-12-01T08:00:00Z";
+   await app.prepare("INSERT INTO journal (tenant,branch,seq,id,actor,time,payload) VALUES ('mill','main',?,?,?,?,?)")
+    .bind(journal.length+1,id,actor,time,JSON.stringify(command)).run();
+   journal.push({id,actor,time,command});
+   return id;
+  });
+  const scope={tenant:"mill",branch:"main",industry:"mill",role:"owner"} as const;
+  const before=ledger(scope,journal,"2026-12-01","2026-12-31");
+  assert.equal(before.reconciled,true);
+  const primary = await pilot.getD1Database("ARCHIVE_DB");
 		const secondary = await pilot.getD1Database("REPLICA_DB");
 		for (const dest of [primary, secondary]) await dest.prepare(archiveSchema).run();
 		const bindings = { ARCHIVE_DB: primary, REPLICA_DB: secondary, FACTORY_SOURCE: source, SNAPSHOT_KEY: key };
@@ -93,6 +108,26 @@ try {
         assert.deepEqual(new Uint8Array(readFileSync(retained)),bytes);
         const result = await recoverServer(new Uint8Array(readFileSync(retained)), key, source, join(dir, "d1-recovery.sqlite"),metadata.created);
 		assert.equal(result.sites, 1);
+  assert.equal(result.events,journal.length);
+  const recovered=new DatabaseSync(join(dir,"d1-recovery.sqlite"),{readOnly:true});
+  try{
+   const events:State["events"]=recovered.prepare(
+    "SELECT id,actor,time,payload FROM journal WHERE tenant=? AND branch=? ORDER BY seq"
+   ).all(scope.tenant,scope.branch).map(row=>({
+    id:String(row.id),actor:String(row.actor),time:String(row.time),command:JSON.parse(String(row.payload))
+   }));
+   assert.deepEqual(events,journal);
+   const after=ledger(scope,events,"2026-12-01","2026-12-31");
+   assert.deepEqual(after,before);
+   assert.equal(after.result,2700);
+   assert.equal(after.flow.closing,19500);
+   assert.equal(after.trial.shop.closing,1200);
+   assert.equal(after.trial.goods.closing,6000);
+   assert.equal(after.trial.vat.closing,-1200);
+   assert.equal(balances(events).get(sale)?.due,2200);
+   assert.equal(balances(events).get(invoice)?.due,5000);
+   console.log("Recovered mill journal, ledger, VAT, balances and stock match after primary loss");
+  }finally{recovered.close();}
 		console.log("D1-only scheduled archive, stale-copy detection and replica recovery passed");
 	} finally {
 		await pilot.dispose();
