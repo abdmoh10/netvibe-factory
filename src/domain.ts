@@ -98,6 +98,7 @@ export const operational = z.discriminatedUnion("action", [
 ]);
 export const schema = z.discriminatedUnion("action", [
 	...operational.options,
+ z.strictObject({action:z.literal("moveFunds"),fromFund:funds.unwrap(),toFund:funds.unwrap(),reference:label,...amount}),
  z.strictObject({action:z.literal("openingDebt"),direction:z.enum(["in","out"]),party:label,reference:label,...amount}),
  z.strictObject({action:z.literal("taxRates"),flourRate:z.int().min(0).max(10000),branRate:z.int().min(0).max(10000),note:label}),
  z.strictObject({action:z.literal("closePeriod"),through:z.iso.date(),entries:z.int().nonnegative()}),
@@ -212,6 +213,26 @@ export function vatIncluded(c:{cents:number;vatBps?:number}){
  const rate=c.vatBps??0;
  return Math.round(c.cents*rate/(10000+rate));
 }
+// Available book balances across the accepted branch journal, including opening funds.
+export function fundBalances(events:Entry[]){
+ const accounts={cash:0,bank:0,mobile:0};
+ for(const {command:c} of events){
+  switch(c.action){
+   case "openingFunds":accounts[c.funds]+=c.cents;break;
+   case "moveFunds":
+    accounts[c.fromFund]-=c.cents;
+    accounts[c.toFund]+=c.cents;
+    break;
+   case "sell":case "receive":
+    accounts[c.funds??"cash"]+=(c.action==="sell"?1:-1)*(c.paidCents??c.cents);
+    break;
+   case "expense":accounts[c.funds??"cash"]-=c.cents;break;
+   case "settle":accounts[c.funds??"cash"]+=(c.direction==="in"?1:-1)*c.cents;break;
+  }
+ }
+ return accounts;
+}
+
 export function balances(events: Entry[]) {
 	const open = new Map<
 		string,
@@ -337,7 +358,7 @@ export function apply(s: Scope, state: State, e: Entry) {
    // Later payments are allowed. Skips and stops change the original service period.
    if(c.action==="openingDebt" || c.action==="openingFunds" ||
       ((c.action==="skipExpense"||c.action==="stopExpense")&&c.dueDate<=locked) ||
-      (["receive","sell","make","transfer","shopReturn","expense","expensePlan","settle"].includes(c.action)&&businessDay(e)<=locked))
+      (["receive","sell","make","transfer","shopReturn","expense","expensePlan","settle","moveFunds"].includes(c.action)&&businessDay(e)<=locked))
      throw Error("periodClosed");
   }
  }
@@ -551,7 +572,15 @@ export function apply(s: Scope, state: State, e: Entry) {
  }
 			break;
 		}
-		case "openingDebt":
+		case "moveFunds":{
+   if(c.fromFund===c.toFund)throw Error("fields");
+   for(const {command:p} of state.events){
+    if(p.action==="moveFunds"&&p.reference.trim().toLowerCase()===c.reference.toLowerCase())throw Error("duplicate");
+   }
+   if(fundBalances(state.events)[c.fromFund]<c.cents)throw Error("insufficientFunds");
+   break;
+  }
+  case "openingDebt":
    if(state.events.some(({command:p})=>p.action==="openingDebt" && p.direction===c.direction &&
     p.reference.trim().toLowerCase()===c.reference.trim().toLowerCase()))throw Error("duplicate");
    break;

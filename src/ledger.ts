@@ -58,6 +58,7 @@ export function ledger(scope:Scope,events:State["events"],from:string,to:string)
    rows.push({id,date,action:c.action,debit,credit,cents});
   }
   switch(c.action){
+   case "moveFunds":post(c.toFund,c.fromFund,c.cents);break;
    case "openingDebt":
     if(c.direction==="in")post("receivable","capital",c.cents);
     else post("capital","payable",c.cents);
@@ -131,8 +132,12 @@ export function ledger(scope:Scope,events:State["events"],from:string,to:string)
  const liquid=[cash,bank,mobile];
  const flow={opening:0,incoming:0,outgoing:0,closing:0};
  for(const a of liquid){flow.opening+=a.opening;flow.incoming+=a.debit;flow.outgoing+=a.credit;flow.closing+=a.closing;}
+ // Transfers affect individual accounts, never external receipts or payments.
+ const transferred=rows.reduce((n,r)=>r.action==="moveFunds"?n+r.cents:n,0);
+ flow.incoming-=transferred;
+ flow.outgoing-=transferred;
  if(flow.opening+flow.incoming-flow.outgoing!==flow.closing)throw Error("balance");
- return {flow,capital:0-capital.closing,trial,rows,debits:sum("debit"),credits:sum("credit"),
+ return {flow,transferred,capital:0-capital.closing,trial,rows,debits:sum("debit"),credits:sum("credit"),
   result:revenue.credit-cost.debit-expense.debit-salary.debit,netCash:flow.incoming-flow.outgoing,
   assets:prepaid.closing+flow.closing+receivable.closing+wheat.closing+products.closing+shop.closing,
   liabilities:0-accrued.closing-wagesDue.closing-payable.closing-vat.closing,earnings:0-revenue.closing-cost.closing-expense.closing-salary.closing};

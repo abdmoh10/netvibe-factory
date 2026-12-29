@@ -1,5 +1,9 @@
 # Offline delivery plan
 
+### Mill account transfers · 29 December 2026
+
+Sync all devices first. The online owner records a completed cash, bank or mobile money transfer with a unique branch reference. This records no external payment instruction. Fees require a separate expense. Book balances exclude pending work. The server rejects duplicate references, identical accounts and transfers above the recorded source balance. The journal debits the destination and credits the source. Cash flow excludes both legs. Synthetic check in ETB starts with 100 cash, deposits 80 and moves 30 from bank to mobile. Expect 20 cash, 50 bank, 30 mobile and zero profit or net flow. Live recovery and device checks remain separate.
+
 ### Product VAT rates · 29 December
 
 Online mill owners can configure separate inclusive rates for flour and bran. Both percentages are required. Zero means no VAT amount. Confirm applicable rates with a qualified local accountant. Prices are gross and posting rounds tax once per sale. Existing receipts and transfers are unchanged. Before configuration, optional owner-entered VAT still works.

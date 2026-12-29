@@ -32,6 +32,7 @@ export function MillLedger({site,events,today,t,w,money,closeMonth,blocked}:{blo
  <p>{label("revenue")} · {money(report.trial.revenue.credit)}<br/>{label("cost")} · {money(report.trial.cost.debit)}<br/>{label("salary")} · {money(report.trial.salary.debit)}<br/>{label("expense")} · {money(report.trial.expense.debit)}</p>
  <p>{t("Period result","የጊዜው ውጤት")} · {money(report.result)}</p>
  <h3>{t("Cash flow","የገንዘብ ፍሰት")}</h3>
+ {report.transferred>0&&<small>{t("Internal transfers excluded","የውስጥ ዝውውር አልተካተተም")} · {money(report.transferred)}</small>}
  <p>{t("Opening","መነሻ")} · {money(report.flow.opening)}<br/>{t("Received","የተቀበሉት")} · {money(report.flow.incoming)}<br/>{t("Paid","የተከፈለ")} · {money(report.flow.outgoing)}<br/>{t("Closing","መዝጊያ")} · {money(report.flow.closing)}</p>
  <p>{t("Net cash movement","የገንዘብ ለውጥ")} · {money(report.netCash)}</p>
  <h3>{t("Balance sheet","የሂሳብ ሚዛን")}</h3>
