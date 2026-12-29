@@ -1,0 +1,59 @@
+const assert = require("node:assert/strict");
+const {buildSync} = require("esbuild");
+
+// Exercise the actual owner controls with no credentials or write endpoint.
+// Use the same 320px viewport and styles as the packaged shell.
+module.exports = async function checkClose(context,url){
+ const fixture=buildSync({
+  stdin:{resolveDir:process.cwd(),loader:"tsx",contents:`
+   import {createRoot} from "react-dom/client";
+   import {demoMill,demoSite} from "./src/demoMill";
+   import {MillLedger} from "./src/MillLedger";
+   import {words} from "./src/words";
+   const root=createRoot(document.body.appendChild(document.createElement("main")));
+   export async function show(lang){
+    const steps=await demoMill(false);
+    const events=steps[steps.length-1].snapshot.events;
+    root.render(<MillLedger key={lang} site={demoSite} events={events} today="2027-01-02"
+     t={(en,am)=>lang?am:en} w={key=>words[key]?.[lang]??key}
+     money={v=>(v/100).toFixed(2)+" ETB"} blocked={false}
+     closeMonth={date=>document.body.dataset.closed=date} saveCode={()=>{}}/>);
+   }`},
+  bundle:true,write:false,jsx:"automatic",format:"iife",globalName:"millClose",
+  define:{"process.env.NODE_ENV":'"production"'}
+ });
+ const page=await context.newPage();
+ page.setDefaultTimeout(8000);
+ try{
+  await page.goto(url);
+  await page.addScriptTag({content:fixture.outputFiles[0].text});
+  for(const lang of [0,1]){
+   await page.evaluate(i=>window.millClose.show(i),lang);
+   const summary=name=>page.locator("summary").filter({hasText:name});
+   await summary(lang?"ዋና መዝገብ":"General ledger").click();
+   await page.getByRole("button",{name:lang?/ቀጥሎ የሚዘጋው/:/Next month to close/}).click();
+   await summary(lang?"የክምችት ዋጋ":"Stock at cost").click();
+   await page.getByRole("button",{name:lang?/ክምችት ይቁጠሩ/:/Count stock/}).click();
+   const bran=page.getByLabel(/F-B · /);
+   await bran.fill("19,999");
+   await summary(lang?"የሂሳብ ጊዜ ዝጋ":"Close accounting period").click();
+   const close=page.locator("button").filter({hasText:"2026-12-31"});
+   assert.equal(await close.isEnabled(),false);
+   const search=page.getByLabel(lang?/ሎት፣ አቅራቢ ወይም ሱቅ/:/Find lot, supplier or shop/);
+   await search.fill("Outlet");
+   assert.equal(await bran.count(),0);
+   assert.equal(await close.isEnabled(),false);
+   await search.fill("");
+   await bran.fill("20");
+   assert.equal(await close.isEnabled(),true);
+   await summary(lang?"የሂሳብ እንቅስቃሴ":"Account activity").click();
+   await page.getByText(lang?/ከምዝገባው በኋላ ያለ ቀሪ.*175\.00/:/Balance after entry.*175\.00/).waitFor();
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   page.once("dialog",dialog=>dialog.accept());
+   await close.click();
+   assert.equal(await page.evaluate(()=>document.body.dataset.closed),"2026-12-31");
+   await page.evaluate(()=>{delete document.body.dataset.closed;});
+  }
+  console.log("Mill owner stock, hidden discrepancy, cash activity and close callback passed in both languages");
+ }finally{await page.close();}
+};

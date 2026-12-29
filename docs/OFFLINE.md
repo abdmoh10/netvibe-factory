@@ -1,5 +1,7 @@
 # Offline delivery plan
 
+The 320px mill browser drill exercises the owner ledger in English and Amharic on the local synthetic shell. It checks a one-gram bran shortage, filters the row out, confirms closing stays blocked, corrects the count, checks 175 ETB cash and captures the December close date without submitting it. Run with `node checks/offline.cjs --mill` and separately with `--mill --webkit`. API tests cover the actual close. Signed-in staging, physical devices and production remain separate gates.
+
 Mill sync checks the Ethiopian business day of wheat use, sale or own-shop dispatch against the lot's approval day. Earlier dates go to owner stock review once, with no stock or financial posting. Check the device date and original documents before resolving. Same-day processing still requires a released lot. Historical entries remain unchanged.
 
 Owner → General ledger → Stock at cost → Count stock compares optional kg counts to the selected end date. Enter flour and bran separately, and each shop dispatch by reference. Differences or invalid entries block the close button even when filtered out. Blank means unchecked. Counts stay in the open screen only, never change records and are excluded from exports and backups. Signed-in staging and physical-device acceptance remain pending.
