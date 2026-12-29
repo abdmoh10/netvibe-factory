@@ -44,7 +44,7 @@ export function ledger(scope:Scope,events:State["events"],from:string,to:string)
  const trial=Object.fromEntries(accounts.map(a=>[a,{opening:0,debit:0,credit:0,closing:0}])) as Record<Account,{opening:number;debit:number;credit:number;closing:number}>;
  for(const event of unique){
   const {command:c,id}=event;
-  let date=c.action==="openingFunds"?"":businessDay(event);
+  let date=c.action==="openingDebt"||c.action==="openingFunds"?"":businessDay(event);
   const funds=("funds" in c && c.funds)||"cash";
   function post(debit:Account,credit:Account,cents:number){
    if(!Number.isSafeInteger(cents)||cents<0)throw Error("amount");
@@ -58,6 +58,10 @@ export function ledger(scope:Scope,events:State["events"],from:string,to:string)
    rows.push({id,date,action:c.action,debit,credit,cents});
   }
   switch(c.action){
+   case "openingDebt":
+    if(c.direction==="in")post("receivable","capital",c.cents);
+    else post("capital","payable",c.cents);
+    break;
    case "openingFunds":post(c.funds,"capital",c.cents);break;
    case "receive":{
     const paid=c.paidCents??c.cents;

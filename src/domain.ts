@@ -98,6 +98,7 @@ export const operational = z.discriminatedUnion("action", [
 ]);
 export const schema = z.discriminatedUnion("action", [
 	...operational.options,
+ z.strictObject({action:z.literal("openingDebt"),direction:z.enum(["in","out"]),party:label,reference:label,...amount}),
  z.strictObject({action:z.literal("taxRates"),flourRate:z.int().min(0).max(10000),branRate:z.int().min(0).max(10000),note:label}),
  z.strictObject({action:z.literal("closePeriod"),through:z.iso.date(),entries:z.int().nonnegative()}),
  z.strictObject({action:z.literal("expensePlan"),frequency:z.enum(["daily","monthly"]),salary:z.literal(true).optional(),note:label,...amount}),
@@ -225,7 +226,11 @@ export function balances(events: Entry[]) {
 	>();
 	for (const e of events) {
 		const c = e.command;
-		if (
+		if(c.action==="openingDebt"){
+   open.set(e.id,{id:e.id,direction:c.direction,party:c.party,lot:c.reference,date:businessDay(e),due:c.cents});
+   continue;
+  }
+  if (
 			(c.action === "sell" || c.action === "receive") &&
 			c.paidCents !== undefined &&
 			c.paidCents < c.cents
@@ -330,7 +335,7 @@ export function apply(s: Scope, state: State, e: Entry) {
    if(state.events.some(row=>row.command.action==="review"&&!resolved.has(row.id)))throw Error("openReview");
   }else if(locked){
    // Later payments are allowed. Skips and stops change the original service period.
-   if(c.action==="openingFunds" ||
+   if(c.action==="openingDebt" || c.action==="openingFunds" ||
       ((c.action==="skipExpense"||c.action==="stopExpense")&&c.dueDate<=locked) ||
       (["receive","sell","make","transfer","shopReturn","expense","expensePlan","settle"].includes(c.action)&&businessDay(e)<=locked))
      throw Error("periodClosed");
@@ -546,7 +551,11 @@ export function apply(s: Scope, state: State, e: Entry) {
  }
 			break;
 		}
-		case "openingFunds":
+		case "openingDebt":
+   if(state.events.some(({command:p})=>p.action==="openingDebt" && p.direction===c.direction &&
+    p.reference.trim().toLowerCase()===c.reference.trim().toLowerCase()))throw Error("duplicate");
+   break;
+  case "openingFunds":
  if(state.events.some(e=>e.command.action==="openingFunds"&&e.command.funds===c.funds))throw Error("duplicate");
  break;
  case "destination":

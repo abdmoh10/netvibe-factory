@@ -177,7 +177,12 @@ export function creditStatements(events: State["events"]) {
 	const invoices = new Map<string, Statement>();
 	for (const entry of events) {
 		const c = entry.command;
-		if (
+		if(c.action==="openingDebt"){
+   invoices.set(entry.id,{id:entry.id,party:c.party,lot:c.reference,date:businessDay(entry),
+    incoming:c.direction==="in",total:c.cents,initial:0,due:c.cents,payments:[]});
+   continue;
+  }
+  if (
 			(c.action === "receive" || c.action === "sell") &&
 			c.paidCents !== undefined &&
 			c.paidCents < c.cents
