@@ -292,3 +292,28 @@ test("invoice ages use cutoff, retries, partial payments and undated opening bal
  assert.equal(read("31").settlementsValid,false);
  assert.equal(read("31").reconciled,false);
 });
+
+test("late offline sales preserve journal rounding and VAT uses each receipt at the cutoff",()=>{
+ const site={tenant:"demo",branch:"mill",industry:"mill",role:"owner"} as const;
+ const expiry="2030-01-01", recordedAt="2026-12-02T10:00:00Z";
+ const commands:Command[]=[
+  {action:"receive",supplier:"Farm",lot:"W",qty:3000,cents:100,expiry},
+  {action:"make",source:"W",lot:"F",used:3000,qty:3000,expiry},
+  {action:"sell",lot:"F",qty:1000,customer:"A",cents:50},
+  {action:"sell",lot:"F",qty:1000,customer:"B",cents:50,vatBps:1500,recordedAt},
+  {action:"sell",lot:"F",qty:1000,customer:"C",cents:50,vatBps:1500,recordedAt}
+ ];
+ const events=commands.map((command,i)=>({command,id:String(i),actor:"demo",time:"2026-12-0"+(i<2?1:3)+"T11:00:00Z"}));
+ const state:State={events,lots:[{lot:"F",item:"flour",unit:"kg",qty:0,expiry,raw:false,status:"released"}]};
+ const day="2026-12-02";
+ const book=ledger(site,events,day,day);
+ assert.equal(book.trial.cost.debit,67);
+ assert.equal(millReport(state,day,day).estimated,book.result);
+ assert.deepEqual(book.taxes,[{rate:1500,count:2,gross:100,net:86,tax:14}]);
+ assert.equal(book.direct.sales,100);
+ const all=ledger(site,[...events,events[4]],day,"2026-12-03");
+ assert.equal(all.taxes.length,2);
+ assert.equal(all.taxes[0].net,50);
+ assert.equal(all.direct.sales,150);
+ assert.equal(all.reconciled,true);
+});

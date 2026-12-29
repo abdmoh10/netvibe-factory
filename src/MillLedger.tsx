@@ -65,12 +65,34 @@ export function MillLedger({site,events,today,t,w,money,closeMonth,saveCode,bloc
  </label>)}
  </details>
  {(!report.reconciled||discrepancy)&&<p role="alert">{t("Review differences before closing. Check dates and sync devices.","ከመዝጋትዎ በፊት ልዩነቶችንና ቀኖችን ያረጋግጡ። መሣሪያዎችን ያመሳስሉ።")}</p>}
+ <details>
+ <summary>{t("Sales by VAT rate","ሽያጭ በተጨማሪ እሴት ታክስ መጠን")} · {money(report.trial.vat.credit)}</summary>
+ <small>{t("Includes credit sales. VAT is rounded per sale. Internal summary only.","የዱቤ ሽያጭን ያካትታል። ታክሱ በየሽያጩ ይሰላል። ለውስጥ አገልግሎት ብቻ።")}</small>
+ {report.taxes.map(g=><article key={g.rate}>
+ <strong>{g.rate?g.rate/100+"%":t("No VAT recorded","ታክስ አልተመዘገበም")} · {g.count} {t("sales","ሽያጮች")}</strong>
+ <div>{t("Before VAT","ከታክስ በፊት")} · {money(g.net)}</div>
+ <div>VAT · {money(g.tax)}</div>
+ <div>{t("Total","ድምር")} · {money(g.gross)}</div>
+ </article>)}
+ </details>
  <h3>{t("Profit and loss","ትርፍና ኪሳራ")}</h3>
  <p>{label("revenue")} · {money(report.trial.revenue.credit)}<br/>{label("cost")} · {money(report.trial.cost.debit)}<br/>{t("Gross profit","ጠቅላላ ትርፍ")} · {money(report.gross)}<br/>{label("salary")} · {money(report.trial.salary.debit)}<br/>{label("expense")} · {money(report.trial.expense.debit)}</p>
  <p>{t("Period result","የጊዜው ውጤት")} · {money(report.result)}</p>
  <h3>{t("Cash flow","የገንዘብ ፍሰት")}</h3>
  {report.transferred>0&&<small>{t("Internal transfers excluded","የውስጥ ዝውውር አልተካተተም")} · {money(report.transferred)}</small>}
  <p>{t("Opening","መነሻ")} · {money(report.flow.opening)}<br/>{t("Received","የተቀበሉት")} · {money(report.flow.incoming)}<br/>{t("Paid","የተከፈለ")} · {money(report.flow.outgoing)}<br/>{t("Closing","መዝጊያ")} · {money(report.flow.closing)}</p>
+ <details>
+ <summary>{t("Receipts and payments","ገቢና ክፍያዎች")}</summary>
+ <strong>{t("Received","የተቀበሉት")} · {money(report.flow.incoming)}</strong>
+ <div>{t("Paid at sale","በሽያጭ ጊዜ የተከፈለ")} · {money(report.direct.sales)}</div>
+ <div>{t("Customer collections","ከደንበኞች የተሰበሰበ")} · {money(report.direct.collections)}</div>
+ <strong>{t("Paid","የተከፈለ")} · {money(report.flow.outgoing)}</strong>
+ <div>{t("Paid at purchase","በግዢ ጊዜ የተከፈለ")} · {money(report.direct.wheat)}</div>
+ <div>{t("Supplier settlements","የአቅራቢ ዕዳ ክፍያ")} · {money(report.direct.suppliers)}</div>
+ <div>{t("Production costs","የምርት ወጪዎች")} · {money(report.direct.production)}</div>
+ <div>{t("Wages paid","የተከፈለ ደመወዝ")} · {money(report.direct.wages)}</div>
+ <div>{t("Other expenses paid","ሌሎች የተከፈሉ ወጪዎች")} · {money(report.direct.expenses)}</div>
+ </details>
  <p>{t("Net cash movement","የገንዘብ ለውጥ")} · {money(report.netCash)}</p>
  <details>
  <summary>{t("Stock at cost","የክምችት ዋጋ")} · {money(report.trial.wheat.closing+report.trial.goods.closing+report.trial.shop.closing)}</summary>

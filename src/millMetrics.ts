@@ -20,7 +20,9 @@ export function millReport(state: State, from: string, to: string) {
 		used = 0;
 	const through = state.events.filter(entry => businessDay(entry) <= to);
 	const productCost = {flour:0, bran:0};
-	const costs = new Map(batches(through).map((b) => [b.lot, b.cost]));
+	// Preserve journal-order rounding for out-of-order offline sync, matching ledger().
+	const allocation = new Map(batches(state.events).map(b => [b.lot, b.cost]));
+	const costs = new Map(batches(state.events.filter(e => e.command.action !== "batchCost" || businessDay(e) <= to)).map((b) => [b.lot, b.cost]));
 	const movement={flour:{sent:0,returned:0},bran:{sent:0,returned:0}};
  const origin=new Map<string,string>();
  const sold = new Map<string, { qty: number; cents: number }>();
@@ -44,7 +46,7 @@ export function millReport(state: State, from: string, to: string) {
 	let wheatCost = 0,
 		operating = total;
 	const runs = [];
-	for (const entry of through) {
+	for (const entry of state.events) {
 		const c = entry.command;
  if(c.action==="transfer"||c.action==="shopReturn"){
  // Replay earlier movements too. A returned lot carries its dispatch's rounded cost.
@@ -61,7 +63,7 @@ export function millReport(state: State, from: string, to: string) {
  }
 		if (c.action === "make") {
 			const pool = {
-				cost: costs.get(c.lot)!,
+				cost: allocation.get(c.lot)!,
 				qty: c.qty + (c.bran ?? 0),
 				used: 0,
 			};
@@ -78,7 +80,7 @@ export function millReport(state: State, from: string, to: string) {
 		const date = businessDay(entry);
 		if (c.action === "sell") {
 			const cost = draw(pools.get(c.lot), c.qty);
-			if (date >= from) {
+			if (date >= from && date <= to) {
 				wheatCost += cost;
 				const item = lots.get(c.lot);
 				if (item === "flour" || item === "bran") productCost[item] += cost;
