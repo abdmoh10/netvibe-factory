@@ -1,3 +1,4 @@
+import type {Account} from "./chart";
 import {Funds} from "./Funds";
 import {latestRates,rateFor,type Rates} from "./domain";
 import {costableBatches,fundBalances} from "./domain";
@@ -231,7 +232,7 @@ export function Workspace({
 		if (action) say("");
 		navigate("", target);
 	}
-	async function closeMonth(through:string){
+	async function saveFinance(command:{action:'closePeriod';through:string}|{action:'accountCode';account:Account;code:string;previousCode:string}){
   if(!view?.events||device||busy||syncing.current||pending.length||action||locked)return;
   syncing.current=true;
   wait(true);
@@ -239,7 +240,7 @@ export function Workspace({
    if((await q.list()).length)throw Error("pendingFirst");
    const id=commandId();
    const response=await request(user,"/api/"+encodeURIComponent(site.tenant)+"/"+encodeURIComponent(site.branch),
-    {id,command:{action:"closePeriod",through,entries:view.events.length}},site.role);
+    {id,command:command.action==="accountCode"?command:{...command,entries:view.events.length}},site.role);
    if(confirmedReview(response,id))throw Error("retry");
    show(await q.read());
    say("saved");
@@ -677,7 +678,7 @@ export function Workspace({
 					{!device&&site.industry==="mill"&&(site.role==="owner"||view.financeRead)&&
  <FinanceAccess key={JSON.stringify([user.uid,site.tenant,site.branch,site.role])} site={site} user={user} t={t} w={w} money={money} today={view.today}
  blocked={busy||!!action||!!pending.length||locked} refresh={async()=>show(await q.read())}/>}
- {view.events&&site.industry==="mill"&&site.role==="owner"&&!device&&<MillLedger closeMonth={closeMonth} blocked={busy||locked||!!action||!!pending.length} events={view.events} site={site} today={view.today} money={money} w={w} t={t}/>}
+ {view.events&&site.industry==="mill"&&site.role==="owner"&&!device&&<MillLedger closeMonth={through=>saveFinance({action:"closePeriod",through})} saveCode={change=>saveFinance({action:"accountCode",...change})} blocked={busy||locked||!!action||!!pending.length} events={view.events} site={site} today={view.today} money={money} w={w} t={t}/>}
  {view.events&&site.industry==="mill"&&site.role==="owner"&&<DestinationHistory events={view.events} date={date} t={t} money={money} w={w}/>}
  {view.totals && (
 						<section>
