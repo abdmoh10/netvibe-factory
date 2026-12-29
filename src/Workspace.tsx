@@ -271,7 +271,11 @@ export function Workspace({
 				const obj: Record<string, unknown> = { action: action==="expense"&&unpaid&&repeat?"expensePlan":action };
 				const extras = [];
 				for (const [k, v] of data.entries()) {
-					if(k==="months"){obj.months=Number(v);continue;}
+					if(k==="interestCents"){
+  if(v!==""&&Number(v)!==0)obj.interestCents=Math.round(Number(v)*100);
+  continue;
+ }
+ if(k==="months"){obj.months=Number(v);continue;}
  if(k==="sharedWith"){obj.sharedWith=data.getAll(k);continue;}
  if (k === "attachment") {
 						if (v instanceof File && v.name)
@@ -344,6 +348,10 @@ export function Workspace({
  if(view?.events&&!device&&(result.data.action==="skipExpense"||result.data.action==="stopExpense"||result.data.action==="capitalFlow"||result.data.action==="batchCost"||result.data.action==="moveFunds"||result.data.action==="openingDebt"||result.data.action==="openingFunds"||result.data.action==="destination"||result.data.action==="shopReturn"||party)){
  const snapshot:DispatchState={events:[...view.events],lots:view.lots.map(l=>({...l}))};
  apply(site,snapshot,{id:"preview",time:new Date().toISOString(),actor:"preview",command:result.data});
+ if(result.data.action==="capitalFlow"&&result.data.kind==="repay"){
+ const interest=result.data.interestCents??0;
+ if(!confirm([t("Principal","ዋና ዕዳ")+" · "+money(result.data.cents-interest),w("interestCents")+" · "+money(interest),t("Total paid","ጠቅላላ ክፍያ")+" · "+money(result.data.cents)].join("\n")))return;
+ }
  }
 				if (
 					(result.data.action === "sell" || result.data.action === "receive") &&
@@ -840,16 +848,22 @@ export function Workspace({
  <option value="">{t("Choose transaction","ግብይት ይምረጡ")}</option>
  <option value="equipment">{t("Buy equipment in full","መሣሪያ በሙሉ ክፍያ መግዛት")}</option>
  <option value="borrow">{t("Receive a loan","ብድር መቀበል")}</option>
- <option value="repay">{t("Repay principal","ዋና ብድር መክፈል")}</option>
+ <option value="repay">{t("Loan payment","የብድር ክፍያ")}</option>
+ <option value="contribute">{w("contribute")}</option>
+ <option value="draw">{w("draw")}</option>
  </select></label>
+ {(flowKind==="draw"||flowKind==="contribute")&&<p>{t("Record money moving between the owner and the mill. This changes equity and cash only.","በባለቤቱና በወፍጮ ቤቱ መካከል የተዘዋወረውን ገንዘብ ይመዝግቡ። ይህ የባለቤቱን ድርሻና ገንዘብ ብቻ ይቀይራል።")}</p>}
  {flowKind==="equipment"&&<>
  <label>{t("Useful life in months","የአገልግሎት ዘመን በወር")}<input required type="number" min="1" max="600" step="1" name="months"/></label>
  <p>{t("Equal monthly depreciation starts at the end of next month and ends at zero book value.","ከሚቀጥለው ወር መጨረሻ ጀምሮ ዋጋው በየወሩ እኩል ይቀንሳል። የመጨረሻ ዋጋው ዜሮ ነው።")}</p></>}
- {flowKind==="repay"&&<label>{t("Loan · record interest separately as an expense","ብድር · ወለድን ለብቻ እንደ ወጪ ይመዝግቡ")}<select name="loanId" required defaultValue="">
+ {flowKind==="repay"&&<label>{t("Loan · remaining principal","ብድር · ቀሪ ዋና ዕዳ")}<select name="loanId" required defaultValue="">
  <option value="">{t("Select loan","ብድር ይምረጡ")}</option>
  {Array.from(openLoans(view.events)).filter(([,l])=>l.due>0).map(([id,l])=><option key={id} value={id}>{l.reference} · {money(l.due)}</option>)}
  </select></label>}
- {field("note")}{field("reference")}{field("cents",w("cents"),"ETB")}<Funds t={t}/>
+ {field("note")}{field("reference")}{field("cents",flowKind==="repay"?t("Total paid including interest","ወለድን ጨምሮ የተከፈለ ጠቅላላ ገንዘብ"):w("cents"),"ETB")}
+ {flowKind==="repay"&&<><label>{w("interestCents")} · ETB<input name="interestCents" type="number" inputMode="decimal" min="0" step="0.01" placeholder="0"/></label>
+ <p>{t("Leave blank for principal only. Do not enter this interest again as an expense.","ዋና ዕዳ ብቻ ከከፈሉ ባዶ ይተዉ። ይህን ወለድ እንደ ወጪ ደግመው አይመዝግቡ።")}</p></>}
+ <Funds t={t}/>
  </>}
  {action==="moveFunds"&&view?.events&&<>
  <p>{t("Record a completed transfer only. This does not send money. Record fees separately as expenses.","የተጠናቀቀ ዝውውር ብቻ ይመዝግቡ። ይህ ገንዘብ አይልክም። የአገልግሎት ክፍያን እንደ ወጪ ይመዝግቡ።")}</p>

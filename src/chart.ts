@@ -3,7 +3,7 @@ export const chart = {
  depreciation:["Depreciation","የዋጋ ቅናሽ"],loan:["Loans payable","ተከፋይ ብድር"],
  salary:["Salary expense","የደመወዝ ወጪ"],wagesDue:["Salary due","ተከፋይ ደመወዝ"],
  accrued:["Accrued expenses","ያልተከፈለ ወጪ"],prepaid:["Prepaid expenses","ቅድሚያ የተከፈለ ወጪ"],
- bank:["Bank","ባንክ"],mobile:["Mobile money","የሞባይል ገንዘብ"],capital:["Opening capital","መነሻ ካፒታል"],
+ bank:["Bank","ባንክ"],mobile:["Mobile money","የሞባይል ገንዘብ"],capital:["Owner capital","የባለቤት ካፒታል"],
  cash:["Cash","ጥሬ ገንዘብ"], receivable:["Customers due","ደንበኞች የሚከፍሉት"],
  wheat:["Wheat","ስንዴ"], goods:["Mill products","የወፍጮ ምርት"], shop:["Stock at shops","በሱቅ ያለ ክምችት"],
  payable:["Suppliers due","ለአቅራቢዎች የሚከፈል"], vat:["VAT payable","ተከፋይ ተ.እ.ታ"],
