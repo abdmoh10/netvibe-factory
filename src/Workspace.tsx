@@ -762,7 +762,7 @@ export function Workspace({
 					{(!pending.length || queueSales) && !action && (
 						<nav ref={actionsRef} tabIndex={-1} className="entry-target">
 							{site.industry==="mill"&&site.role==="owner"&&!device&&!pending.length&&<>
- {salesVatDue(view.events)>0&&<button type="button" disabled={busy} onClick={()=>navigate("vatPayment","form")}>{w("vatPayment")}</button>}
+ {view.events&&salesVatDue(view.events)>0&&<button type="button" disabled={busy} onClick={()=>navigate("vatPayment","form")}>{w("vatPayment")}</button>}
  <button type="button" disabled={busy} onClick={()=>navigate("taxRates","form")}>{w("taxRates")}</button>
  <button type="button" disabled={busy} onClick={()=>navigate("openingFunds","form")}>{w("openingFunds")}</button>
  <button type="button" disabled={busy} onClick={()=>navigate("openingDebt","form")}>{w("openingDebt")}</button>
