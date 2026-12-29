@@ -8,6 +8,7 @@ module.exports = async function session(page, origin, hideAsset, restart) {
 		email = "owner@example.org",
 		password = "synthetic passphrase";
 	let offline = false;
+ let dropFirstScope = true;
 	const unexpected = [];
 	const writes = [];
 	const apiOrigin = "https://netvibefactory-staging.synthetic.workers.dev";
@@ -59,7 +60,11 @@ module.exports = async function session(page, origin, hideAsset, restart) {
 			unexpected.push("unauthenticated");
 			return route.abort();
 		}
-		if (req.method() === "POST") writes.push(req.postDataJSON());
+		if(dropFirstScope&&req.method()==="GET"&&url.pathname==="/api"){
+   dropFirstScope=false;
+   return route.abort("failed");
+  }
+  if (req.method() === "POST") writes.push(req.postDataJSON());
 		const res = await api.request(url.pathname + url.search, {
 			method: req.method(),
 			headers,
@@ -84,8 +89,15 @@ module.exports = async function session(page, origin, hideAsset, restart) {
 		await page.getByText("Offline access", { exact: true }).click();
 		await fill("deviceSecret", password);
 	};
-	await signIn();
-	await fill("deviceRepeat", password);
+ await fill("email",email);
+ await fill("password",password);
+ await click("Sign in");
+ await page.getByText("Check connection and retry.",{exact:true}).waitFor();
+ assert.equal(await page.getByText("Offline access",{exact:true}).count(),0);
+ assert.equal(writes.length,0);
+ console.log("Interrupted sign-in stayed outside the workspace with no writes");
+ await signIn();
+ await fill("deviceRepeat", password);
 	hideAsset(true);
 	await click("Prepare this device");
 	await page.getByText(/App files are missing or damaged/).waitFor();

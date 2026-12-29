@@ -1,5 +1,7 @@
 # Development status · 30 December 2026
 
+If sign-in succeeds but branch access, workspace files or offline enrollment checks fail, Factory attempts sign-out before allowing another attempt. An empty staff assignment denies entry. Owners can still set up a new workplace. Missing workspace files offer a manual reload. A failed sign-out warns the user to close the app or tab. The synthetic packaged client drill drops the first branch request, checks that no workspace opened or records were sent, then retries sign-in. No queued records are discarded. Physical acceptance remains separate.
+
 PR #65 staging check passed on retry for client 86fbde238abe after a missing demo chunk on the first attempt. Verified 19 public files and unauthenticated API rejection. Mobile and Windows CI passed. Signed-in acceptance, signed installers, physical devices, off-account recovery and failure notification evidence remain pending. No production web target confirmed.
 
 Mill owners can expand Salary and fixed expenses under Profit and loss. Each schedule carries its own opening amount, cost for the period, payment and closing advance or unpaid amount. One-time expenses stay separate. Scheduled payments can settle prior costs without reducing profit again. Close and isolated recovery compare schedule movements against wages, operating expenses, payments, advances and unpaid balances. Delegated reports exclude names and schedule detail. No change to posting dates, saved entries or staff input.
