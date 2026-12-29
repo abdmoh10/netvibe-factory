@@ -60,15 +60,22 @@ export async function recoverCopies(
 	// Never retry a local write or replay error against a second copy.
 	return { ...restore(snapshot, destination), copy };
 }
+// A retention drill never accepts a destination and never opens a live DB.
+export async function drillArchive(bytes:Uint8Array<ArrayBuffer>,key:CryptoKey,source:string,utcDay:string,now:number){
+ const snapshot=await openSnapshot(bytes,key,source);
+ if(!Number.isFinite(now)||snapshot.created.slice(0,10)!==utcDay||Date.parse(snapshot.created)>now)
+  throw Error("Wrong retention date");
+ return restore(snapshot,null);
+}
 function restore(
 	snapshot: Awaited<ReturnType<typeof openSnapshot>>,
-	destination: string,
+	destination: string | null,
 ) {
 	const source = snapshot.source;
-	closeSync(openSync(destination, "wx", 0o600));
+	if(destination!==null)closeSync(openSync(destination, "wx", 0o600));
 	let complete = false;
 	try {
-		const db = new DatabaseSync(destination);
+		const db = new DatabaseSync(destination??":memory:");
 		try {
 			db.exec("PRAGMA foreign_keys=ON; BEGIN");
 			migrate(db);
@@ -154,6 +161,6 @@ function restore(
 			db.close();
 		}
 	} finally {
-		if (!complete) unlinkSync(destination);
+		if (!complete && destination!==null) unlinkSync(destination);
 	}
 }

@@ -1,3 +1,5 @@
+import {drillArchive} from "./serverRecovery";
+import {loadKey as retentionKey} from "../src/snapshots/format";
 import {millScenario} from "../tests/millScenario";
 import {balances,type State} from "../src/domain";
 import {ledger} from "../src/ledger";
@@ -106,6 +108,9 @@ try {
         assert.equal(saved.status,0,saved.stderr);
         assert.notEqual(retain(metadata.created).status,0);
         assert.deepEqual(new Uint8Array(readFileSync(retained)),bytes);
+        const memory=await drillArchive(new Uint8Array(readFileSync(retained)),await retentionKey(key),source,metadata.created.slice(0,10),Date.now());
+        assert.equal(memory.events,journal.length);
+        assert.equal(memory.sites,1);
         const result = await recoverServer(new Uint8Array(readFileSync(retained)), key, source, join(dir, "d1-recovery.sqlite"),metadata.created);
 		assert.equal(result.sites, 1);
   assert.equal(result.events,journal.length);
