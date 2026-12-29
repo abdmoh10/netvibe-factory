@@ -338,7 +338,10 @@ test("mill report grants bind to current invitation, branch and revision",async(
  assert.equal(response.status,200);
  assert.match(response.headers.get("Cache-Control")??"",/no-store/);
  const body=await response.text();
- assert.equal(JSON.parse(body).assets,7000);
+ const totals=JSON.parse(body);
+ assert.equal(totals.assets,7000);
+ assert.deepEqual([totals.operatingCash,totals.investing,totals.financing,totals.netCash],[0,0,0,0]);
+ assert.equal(totals.flow.opening+totals.netCash,totals.flow.closing);
  assert.doesNotMatch(body,/private note|reader@example|events|rows|attachment|actor|invitation/);
  assert.equal((await post({action:"closePeriod",entries:2,through:"2025-01-31"},"reader")).status,403);
  assert.equal((await post({...grant,enabled:false,previous:id})).status,200);

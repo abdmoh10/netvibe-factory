@@ -22,6 +22,7 @@ export function staffStatement(scope:Scope,events:State["events"],activeInvitati
  const r=calculate(unique,from,to);
  if(!r.reconciled)throw Error("closeMismatch");
  return {from,to,codes:r.codes,trial:r.trial,flow:r.flow,gross:r.gross,result:r.result,
+  operatingCash:r.operatingCash,investing:r.investing,financing:r.financing,netCash:r.netCash,
   assets:r.assets,liabilities:r.liabilities,equity:r.closingEquity};
 }
 
