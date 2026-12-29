@@ -241,3 +241,29 @@ test("dispatch cents stay with returned stock across reporting dates",()=>{
   assert.equal(book.reconciled,true);
  }
 });
+
+test("flour and bran gross profit agrees with journal without later sales or power costs leaking back",()=>{
+ const site={tenant:"demo",branch:"a",role:"owner",industry:"mill"} as const;
+ const expiry="2030-01-01";
+ const lot={unit:"kg",qty:0,expiry,raw:false,status:"released"} as const;
+ const state:State={events:[],lots:[{...lot,lot:"F",item:"flour"},{...lot,lot:"F-B",item:"bran"}]};
+ function record(id:string,command:Command,day="01"){
+  state.events.push({id,command,actor:"demo",time:"2026-12-"+day+"T09:00:00Z"});
+ }
+ record("w",{action:"receive",supplier:"Farm",lot:"W",qty:3000,cents:100,expiry});
+ record("m",{action:"make",lot:"F",source:"W",used:3000,qty:2000,bran:1000,expiry});
+ record("p",{action:"batchCost",batchId:"m",note:"Power",reference:"P-1",funds:"cash",cents:10},"02");
+ record("s",{action:"sell",lot:"F",qty:2000,cents:115,vatBps:1500,customer:"Buyer"},"02");
+ record("b",{action:"sell",lot:"F-B",qty:1000,cents:40,customer:"Buyer"},"03");
+ const from="2026-12-01";
+ const report=(day:string)=>millReport(state,from,"2026-12-"+day);
+ assert.equal(report("01").runs[0].cost,100);
+ assert.equal(report("02").runs[0].margin,null);
+ assert.deepEqual(report("02").productCost,{flour:73,bran:0});
+ assert.deepEqual(report("03").productCost,{flour:73,bran:37});
+ assert.equal(report("03").runs[0].margin,30);
+ for(const day of ["01","02","03"]){
+  const r=report(day);
+  assert.equal(r.revenue-r.productCost.flour-r.productCost.bran,ledger(site,state.events,from,"2026-12-"+day).gross);
+ }
+});

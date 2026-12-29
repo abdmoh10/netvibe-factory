@@ -1,5 +1,9 @@
 # Development status · 29 December 2026
 
+### Mill gross profit by product · 29 December 2026
+
+The mill report shows flour and bran cost of sales and gross profit separately. Sales exclude included VAT. Costs follow actual lot withdrawals including shop returns. Operating expenses stay at branch level. A completed batch shows its margin through the selected end date, excluding later sales and direct costs. Synthetic check in minor units: 100 wheat plus 10 power splits 73 and 37, producing 27 flour and 3 bran gross profit. Live verification remains separate.
+
 ### Mill stock reconciliation · 29 December 2026
 
 The mill report follows the journal’s cost allocation through own-shop dispatches and returns, including movements before the selected period. A synthetic 100-cent lot split three ways assigns 33 cents to the shop, 34 to the next sale and 33 to the returned stock. Dispatch alone earns no revenue. The staging demo opens the receipt at the sale step. Device and authenticated release checks remain separate.

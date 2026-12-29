@@ -163,6 +163,12 @@ export function MillReport({
 										{t("Sold", "የተሸጠ")} · {weight(report.products[k].sold)} ·{" "}
 										{money(report.products[k].revenue)}
 									</div>
+									<div>
+										{t("Cost of sales", "የተሸጠ ምርት ወጪ")} · {money(report.productCost[k])}
+									</div>
+									<div>
+										{t("Gross profit", "ጠቅላላ ትርፍ")} · {money(report.products[k].revenue - report.productCost[k])}
+									</div>
 								</article>
 							))}
 							<p>
@@ -176,8 +182,8 @@ export function MillReport({
 							</small>
 							<p>
 								{t(
-									"Completed batches show all sales to date less production cost, before operating expenses.",
-									"ሙሉ በሙሉ ለተሸጡ ምርቶች እስከዛሬ ከተገኘው ሽያጭ የምርት ወጪ ተቀንሷል። የሥራ ማስኬጃ ወጪ አልተቀነሰም።",
+									"Completed batches show sales through the selected end date less production cost, before operating expenses.",
+									"ሙሉ በሙሉ ለተሸጡ ምርቶች እስከተመረጠው የመጨረሻ ቀን ከተገኘው ሽያጭ የምርት ወጪ ተቀንሷል። የሥራ ማስኬጃ ወጪ አልተቀነሰም።",
 								)}
 							</p>
 							{report.runs.map((r) => (
