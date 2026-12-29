@@ -433,3 +433,28 @@ form button.another[type=submit] {
 .sale-slip hr {border:0;border-top:1px dashed currentColor}
 @media screen {.sale-slip {border-top:5px solid #075ccd}.sale-slip header{color:#102547}.sale-slip strong{color:#104f92}}
 @media print {.sale-slip {width:100%;margin:0;padding:0;box-sizing:border-box;font-size:10pt;break-inside:avoid}}
+
+/* The gradient has white text. Keep the sample's white summary self-contained. */
+.mill-demo .demo-summary {
+ background: #fff;
+ color: #102547;
+ position: relative;
+}
+.demo-summary small { color: #164c91; font-weight: 650; }
+.demo-summary h2 { font-size: 1.4rem; line-height: 1.35; }
+.demo-summary select { display: block; width: 100%; color: #102547; background: white; }
+.demo-metric, .demo-actions {
+ display: flex;
+ flex-wrap: wrap;
+ align-items: center;
+ justify-content: space-between;
+ gap: 4px 8px;
+}
+.demo-metric { padding: 6px 0; border-top: 1px solid #d9e3f1; }
+.demo-metric b { margin-left: auto; font-variant-numeric: tabular-nums; }
+.demo-actions button { flex: 1 1 auto; }
+.demo-actions button:last-child { color: #071632; background: #9af6ff; }
+@media (max-width: 480px) {
+ .mill-demo, .mill-demo .demo-summary { padding: 12px; }
+ .demo-actions button { padding: 8px; }
+}
