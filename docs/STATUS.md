@@ -1,5 +1,13 @@
 # Development status · 29 December 2026
 
+### Factory release evidence · 29 December 2026, 16:10 EAT
+
+Owner dashboard evidence confirms scheduled production archive and replica objects at the same path (237 bytes each plus 177-byte markers), one successful invocation each for snapshot and monitor, and staging build 6ddb4ca1be7c with staging D1. Public walkthrough balances matched. Independent retention, isolated restore of a real copy, failure notification delivery, signed clients, physical devices and authenticated staging remain unverified. The production web Worker netvibefactory-production is absent. Do not create services or deploy to the snapshot, monitor or staging Worker as a substitute. Confirm the dedicated web target, current schema, Firebase settings and first-release rollback before publishing.
+
+### Independent retention verification · 29 December 2026
+
+On a trusted Linux host, store each encrypted service archive as YYYY-MM-DD.nvfs in a private directory outside the Factory Cloudflare account. Use the authenticated UTC date and keep the key separate. Run `node --import tsx checks/checkRetention.ts "$SOURCE" "$PRIVATE_DIRECTORY" "$DAYS" < "$KEY_FILE"` with the exact snapshot source and an explicit retention window of 1–366 days using one key. The required day advances at 01:30 UTC (04:30 Addis Ababa). Each point must authenticate and restore into a fresh in-memory SQLite database with mill reconciliation. A missing or invalid day returns nonzero. Monitor both failure and absence of a scheduled result externally. No transfer, scheduling, deletion or alert delivery is performed here. A one-day check cannot establish longer retention. Manual exports are excluded.
+
 ### Mill service recovery checks · 29 December 2026
 
 Before committing a new isolated SQLite recovery, the server recovery tool rechecks each mill close against its original journal prefix and reconciles the snapshot month through the Ethiopian local business date of the archive. It compares replayed lot quantities with ledger holdings, including flour, bran, returned stock and outstanding shop dispatches. Unmatched journal rows or reconciliation failures reject the new copy. Preserve the encrypted source for investigation. This local check neither restores a live service nor proves independent retention or alert delivery. Manual exports remain separate.
@@ -396,6 +404,6 @@ D1 monitor · Use the separate scheduled dist-worker/d1Monitor.js with both arch
 
 ## Factory archive setup · 28 December 2026
 
-The two production archive databases now exist with empty factory_archive tables. The scheduled configurations are prepared only. The snapshot job runs at 00:15 UTC and the independent check at 01:30 UTC after deployment. Neither exposes a public URL. Only the writer binds the application database. Both use the Workers-scoped FACTORY_PRODUCTION_SNAPSHOT_KEY from Secrets Store. The operator must preserve the same 64 hexadecimal characters outside Cloudflare before saving the secret. Never rotate it without retaining older recovery keys.
+The archive databases were initially empty. See the dated evidence above for subsequent scheduled runs. The snapshot job runs at 00:15 UTC and the independent check at 01:30 UTC after deployment. Neither exposes a public URL. Only the writer binds the application database. Both use the Workers-scoped FACTORY_PRODUCTION_SNAPSHOT_KEY from Secrets Store. The operator must preserve the same 64 hexadecimal characters outside Cloudflare before saving the secret. Never rotate it without retaining older recovery keys.
 
 Before release, verify the scheduled execution, recover an authenticated copy in isolation, check storage and free-plan limits, and establish independent retention and missed-run alerts. These databases share an account. No live recovery or notification delivery is implied.
