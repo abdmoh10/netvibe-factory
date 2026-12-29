@@ -12,6 +12,7 @@ export function MillReceipts({
 	money,
 	branch,
 	staff,
+	autoOpen = false,
 	pending = false,
 	initialId = "",
 	proceed,
@@ -22,6 +23,7 @@ export function MillReceipts({
 	money: (n: number) => string;
 	branch: string;
 	staff: boolean;
+	autoOpen?: boolean;
 	pending?: boolean;
 	initialId?: string;
 	proceed?: { label: string; run: () => void };
@@ -96,6 +98,7 @@ export function MillReceipts({
 	);
 	return (
 		<details
+			open={autoOpen || undefined}
 			id={initialId ? "saved-sale" : undefined}
 			tabIndex={-1}
 			className="entry-target"

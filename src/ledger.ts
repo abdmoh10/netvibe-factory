@@ -1,3 +1,4 @@
+import {draw,type Pool} from "./inventoryCost";
 import {recurringCosts} from "./accruals";
 import {financePermissions,balances,fundBalances,businessDay,vatIncluded,type State} from "./domain";
 import {millFinance,type Scope} from "./access";
@@ -6,14 +7,7 @@ import {accounts,type Account} from "./chart";
 import {branchCodes} from "./domain";
 export {accounts,chart} from "./chart";
 type Posting={id:string;date:string;action:string;debit:Account;credit:Account;cents:number};
-type Pool={qty:number;cost:number;used:number};
-function draw(pool:Pool|undefined,qty:number){
- if(!pool || qty<=0 || pool.used+qty>pool.qty)throw Error("stock");
- const amount=({cost,qty,used}:Pool)=>Number((BigInt(cost)*BigInt(used)+BigInt(Math.floor(qty/2)))/BigInt(qty));
- const previous=amount(pool);
- pool.used+=qty;
- return amount(pool)-previous;
-}
+
 
 // Rebuild only from a single authenticated branch journal, never from queued forms.
 export function ledger(scope:Scope,events:State["events"],from:string,to:string){
