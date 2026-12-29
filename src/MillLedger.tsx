@@ -81,7 +81,7 @@ export function MillLedger({site,events,today,t,w,money,closeMonth,saveCode,bloc
  </article>)}
  </details>
  <h3>{t("Profit and loss","ትርፍና ኪሳራ")}</h3>
- <p>{label("revenue")} · {money(report.trial.revenue.credit)}<br/>{label("cost")} · {money(report.trial.cost.debit)}<br/>{t("Gross profit","ጠቅላላ ትርፍ")} · {money(report.gross)}<br/>{label("salary")} · {money(report.trial.salary.debit)}<br/>{label("expense")} · {money(report.trial.expense.debit-report.interestPaid)}<br/>{w("interestCents")} · {money(report.interestPaid)}<br/>{label("depreciation")} · {money(report.trial.depreciation.debit)}</p>
+ <p>{label("revenue")} · {money(report.trial.revenue.credit)}<br/>{label("cost")} · {money(report.trial.cost.debit)}<br/>{t("Gross profit","ጠቅላላ ትርፍ")} · {money(report.gross)}<br/>{label("salary")} · {money(report.trial.salary.debit)}<br/>{label("expense")} · {money(report.trial.expense.debit-report.interestPaid)}<br/>{w("interestCents")} · {money(report.interestPaid)}<br/>{label("depreciation")} · {money(report.trial.depreciation.debit)}<br/>{label("disposal")} · {money(report.gain)}</p>
  <p>{t("Period result","የጊዜው ውጤት")} · {money(report.result)}</p>
  <h3>{t("Cash flow","የገንዘብ ፍሰት")}</h3>
  {report.transferred>0&&<small>{t("Internal transfers excluded","የውስጥ ዝውውር አልተካተተም")} · {money(report.transferred)}</small>}
@@ -90,6 +90,7 @@ export function MillLedger({site,events,today,t,w,money,closeMonth,saveCode,bloc
  <summary>{t("Receipts and payments","ገቢና ክፍያዎች")}</summary>
  <strong>{t("Received","የተቀበሉት")} · {money(report.flow.incoming)}</strong>
  <div>{t("Paid at sale","በሽያጭ ጊዜ የተከፈለ")} · {money(report.direct.sales)}</div>
+ <div>{t("Equipment proceeds","ከመሣሪያ ሽያጭ የተገኘ")} · {money(report.proceeds)}</div>
  <div>{t("Customer collections","ከደንበኞች የተሰበሰበ")} · {money(report.direct.collections)}</div><div>{label("loan")} (+) · {money(report.trial.loan.credit)}</div><div>{w("contribute")} · {money(report.trial.capital.credit)}</div>
  <strong>{t("Paid","የተከፈለ")} · {money(report.flow.outgoing)}</strong>
  <div>{t("Paid at purchase","በግዢ ጊዜ የተከፈለ")} · {money(report.direct.wheat)}</div>
@@ -97,7 +98,7 @@ export function MillLedger({site,events,today,t,w,money,closeMonth,saveCode,bloc
  <div>{t("Production costs","የምርት ወጪዎች")} · {money(report.direct.production)}</div>
  <div>{t("Wages paid","የተከፈለ ደመወዝ")} · {money(report.direct.wages)}</div>
  <div>{t("VAT paid","የተከፈለ ተ.እ.ታ")} · {money(report.trial.vat.debit)}</div>
- <div>{t("Other expenses paid","ሌሎች የተከፈሉ ወጪዎች")} · {money(report.direct.expenses)}</div><div>{w("interestCents")} · {money(report.interestPaid)}</div><div>{w("draw")} · {money(report.trial.capital.debit)}</div><div>{label("loan")} (−) · {money(report.trial.loan.debit)}</div><div>{label("equipment")} · {money(-report.investing)}</div>
+ <div>{t("Other expenses paid","ሌሎች የተከፈሉ ወጪዎች")} · {money(report.direct.expenses)}</div><div>{w("interestCents")} · {money(report.interestPaid)}</div><div>{w("draw")} · {money(report.trial.capital.debit)}</div><div>{label("loan")} (−) · {money(report.trial.loan.debit)}</div><div>{label("equipment")} · {money(report.trial.equipment.debit)}</div>
  </details>
  <p>{t("Net cash movement","የገንዘብ ለውጥ")} · {money(report.netCash)}</p>
  <details>
@@ -124,6 +125,7 @@ export function MillLedger({site,events,today,t,w,money,closeMonth,saveCode,bloc
  <div>{label("payable")} · {money(report.adjustments.suppliers)}</div>
  <div>{t("Unpaid salary and expenses","ያልተከፈለ ደመወዝና ወጪ")} · {money(report.adjustments.obligations)}</div>
  <div>{label("vat")} · {money(report.adjustments.tax)}</div>
+ <div>{label("disposal")} (−) · {money(report.gain)}</div>
  <div>{label("depreciation")} (+) · {money(report.trial.depreciation.debit)}</div>
  <strong>{t("Net operating cash flow","የተጣራ የሥራ ገንዘብ ፍሰት")} · {money(report.operatingCash)}</strong>
  <div>{t("Investing","ኢንቨስትመንት")} · {money(report.investing)}</div>
@@ -156,6 +158,7 @@ export function MillLedger({site,events,today,t,w,money,closeMonth,saveCode,bloc
  <strong>{t("Closing equity","መዝጊያ የባለቤት ድርሻ")} · {money(report.closingEquity)}</strong></p>
  <details><summary>{w("capitalFlow")}</summary>
  <p>{label("equipment")} · {money(report.trial.equipment.closing)}<br/>{label("accumulated")} · {money(-report.trial.accumulated.closing)}</p>
+ {report.retired.map(r=><p key={r.reference}>{r.date} · {r.asset} → {r.reference}<br/>{t("Book value / received","ቀሪ ዋጋ / የተቀበሉት")} · {money(r.book)} / {money(r.proceeds)}</p>)}
  {report.assetsHeld.map(a=><p key={a.reference}>{a.acquired} · {a.reference} · {a.note}<br/>{t("Cost / book value","ግዢ / ቀሪ ዋጋ")} · {money(a.cost)} / {money(a.book)}</p>)}
  <strong>{label("loan")} · {money(-report.trial.loan.closing)}</strong>
  {Array.from(report.loans).map(([id,l])=><div key={id}>{l.reference} · {money(l.due)}</div>)}

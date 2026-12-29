@@ -1,3 +1,4 @@
+import {equipmentRegister} from "./equipment";
 import type {Account} from "./chart";
 import {Funds} from "./Funds";
 import {latestRates,rateFor,type Rates} from "./domain";
@@ -342,13 +343,26 @@ export function Workspace({
  if(action==="moveFunds"&&obj.fromFund===obj.toFund)return say("fields");
  if(action==="openingDebt"&&!confirm(t("Save this balance before all recorded activity?","ይህን ቀሪ ሂሳብ ከሁሉም መዝገቦች በፊት ላስቀምጥ?")))return;
  if(action==="openingFunds"&&!confirm(t("Confirm opening capital before all recorded activity. One entry per account.","ከሁሉም መዝገቦች በፊት ያለውን መነሻ ካፒታል ያረጋግጡ። በአንድ ሂሳብ አንድ ጊዜ ብቻ።")))return;
+ if(action==="capitalFlow"&&obj.kind==="disposeEquipment"){
+  obj.action="disposeEquipment";
+  delete obj.kind;
+ }
  if(action==="vatPayment"&&view?.events)obj.before=salesVatDue(view.events);
  if(obj.paidCents===0 || (obj.funds==="cash"&&action!=="openingFunds"&&action!=="capitalFlow"&&action!=="vatPayment")) delete obj.funds;
  const result = schema.safeParse(scheduled ?? obj);
 				if (!result.success) return say("fields");
- if(view?.events&&!device&&(result.data.action==="vatPayment"||result.data.action==="skipExpense"||result.data.action==="stopExpense"||result.data.action==="capitalFlow"||result.data.action==="batchCost"||result.data.action==="moveFunds"||result.data.action==="openingDebt"||result.data.action==="openingFunds"||result.data.action==="destination"||result.data.action==="shopReturn"||party)){
+ if(view?.events&&!device&&(result.data.action==="disposeEquipment"||result.data.action==="vatPayment"||result.data.action==="skipExpense"||result.data.action==="stopExpense"||result.data.action==="capitalFlow"||result.data.action==="batchCost"||result.data.action==="moveFunds"||result.data.action==="openingDebt"||result.data.action==="openingFunds"||result.data.action==="destination"||result.data.action==="shopReturn"||party)){
  const snapshot:DispatchState={events:[...view.events],lots:view.lots.map(l=>({...l}))};
  apply(site,snapshot,{id:"preview",time:new Date().toISOString(),actor:"preview",command:result.data});
+ if(result.data.action==="disposeEquipment"){
+  const sale=result.data;
+  const asset=equipmentRegister(snapshot.events,view.today).get(sale.assetId);
+  if(!asset?.exit)return say("changedJournal");
+  if(!confirm([w("disposeEquipment")+" · "+asset.reference+" · "+asset.note,
+   t("Book value","ቀሪ ዋጋ")+" · "+money(asset.schedule.book),
+   t("Received","የተቀበሉት")+" · "+money(sale.cents),
+   t("Gain or loss","ትርፍ ወይም ኪሳራ")+" · "+money(sale.cents-asset.schedule.book)].join("\n")))return;
+ }
  if(result.data.action==="vatPayment"){
   const payment=result.data;
   if(!confirm([w("vatPayment")+" · "+money(payment.cents),w(payment.funds)+" · "+payment.reference,
@@ -864,12 +878,20 @@ export function Workspace({
  <label>{w("capitalFlow")}<select required name="kind" value={flowKind} onChange={e=>setFlowKind(e.target.value)}>
  <option value="">{t("Choose transaction","ግብይት ይምረጡ")}</option>
  <option value="equipment">{t("Buy equipment in full","መሣሪያ በሙሉ ክፍያ መግዛት")}</option>
+ <option value="disposeEquipment">{w("disposeEquipment")}</option>
  <option value="borrow">{t("Receive a loan","ብድር መቀበል")}</option>
  <option value="repay">{t("Loan payment","የብድር ክፍያ")}</option>
  <option value="contribute">{w("contribute")}</option>
  <option value="draw">{w("draw")}</option>
  </select></label>
  {(flowKind==="draw"||flowKind==="contribute")&&<p>{t("Record money moving between the owner and the mill. This changes equity and cash only.","በባለቤቱና በወፍጮ ቤቱ መካከል የተዘዋወረውን ገንዘብ ይመዝግቡ። ይህ የባለቤቱን ድርሻና ገንዘብ ብቻ ይቀይራል።")}</p>}
+ {flowKind==="disposeEquipment"&&<>
+ <label>{w("assetId")}<select name="assetId" required defaultValue="">
+ <option value="">{t("Select equipment","መሣሪያ ይምረጡ")}</option>
+ {Array.from(equipmentRegister(view.events,view.today)).filter(([,a])=>!a.exit).map(([id,a])=><option key={id} value={id}>{a.reference} · {a.note}</option>)}
+ </select></label>
+ <p>{t("Full payment only. Enter 0 for retirement. Depreciation stops before this month. No VAT calculation.","ሙሉ ክፍያ ብቻ። ከአገልግሎት ሲወጣ 0 ያስገቡ። የዚህ ወር የዋጋ ቅናሽና ተ.እ.ታ አይሰሉም።")}</p>
+ </>}
  {flowKind==="equipment"&&<>
  <label>{t("Useful life in months","የአገልግሎት ዘመን በወር")}<input required type="number" min="1" max="600" step="1" name="months"/></label>
  <p>{t("Equal monthly depreciation starts at the end of next month and ends at zero book value.","ከሚቀጥለው ወር መጨረሻ ጀምሮ ዋጋው በየወሩ እኩል ይቀንሳል። የመጨረሻ ዋጋው ዜሮ ነው።")}</p></>}
@@ -877,7 +899,7 @@ export function Workspace({
  <option value="">{t("Select loan","ብድር ይምረጡ")}</option>
  {Array.from(openLoans(view.events)).filter(([,l])=>l.due>0).map(([id,l])=><option key={id} value={id}>{l.reference} · {money(l.due)}</option>)}
  </select></label>}
- {field("note")}{field("reference")}{field("cents",flowKind==="repay"?t("Total paid including interest","ወለድን ጨምሮ የተከፈለ ጠቅላላ ገንዘብ"):w("cents"),"ETB")}
+ {field("note")}{field("reference")}{flowKind==="disposeEquipment"?<label>{t("Amount received","የተቀበሉት ገንዘብ")} · ETB<input required name="cents" type="number" step="0.01" min="0" inputMode="decimal"/></label>:field("cents",flowKind==="repay"?t("Total paid including interest","ወለድን ጨምሮ የተከፈለ ጠቅላላ ገንዘብ"):w("cents"),"ETB")}
  {flowKind==="repay"&&<><label>{w("interestCents")} · ETB<input name="interestCents" type="number" inputMode="decimal" min="0" step="0.01" placeholder="0"/></label>
  <p>{t("Leave blank for principal only. Do not enter this interest again as an expense.","ዋና ዕዳ ብቻ ከከፈሉ ባዶ ይተዉ። ይህን ወለድ እንደ ወጪ ደግመው አይመዝግቡ።")}</p></>}
  <Funds t={t}/>

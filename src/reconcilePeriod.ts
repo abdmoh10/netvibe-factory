@@ -12,7 +12,7 @@ export function reconcilePeriod(scope:Scope,state:State,end:string){
     book.capital+book.earnings!==book.closingEquity||
     book.trial.revenue.credit!==mill.revenue||
     book.trial.cost.debit!==mill.productCost.flour+mill.productCost.bran||
-    book.result!==mill.estimated||book.interestPaid!==mill.interestPaid||
+    book.gain!==mill.gain||book.result!==mill.estimated||book.interestPaid!==mill.interestPaid||
     book.trial.depreciation.debit!==mill.depreciation||
     book.flow.incoming!==mill.cash.sales||book.flow.outgoing!==mill.cash.costs||
     book.netCash!==mill.cash.net)throw Error("closeMismatch");

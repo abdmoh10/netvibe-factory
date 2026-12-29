@@ -1,6 +1,8 @@
 export const words: Record<string, [string, string]> = {
  capitalFlow:["Equipment, loans and capital","መሣሪያ፣ ብድርና ካፒታል"],
  contribute:["Owner contribution","የባለቤት ተጨማሪ ካፒታል"],draw:["Owner withdrawal","ባለቤት ያወጣው ገንዘብ"],interestCents:["Interest paid","የተከፈለ ወለድ"],
+ disposeEquipment:["Sell or retire equipment","መሣሪያ ይሽጡ ወይም ከአገልግሎት ያውጡ"],
+ assetId:["Equipment","መሣሪያ"],
  vatPayment:["Record VAT paid","የተከፈለ ተ.እ.ታ ይመዝግቡ"],
  vatExceeded:["Enter no more than the outstanding sales VAT.","ከቀሪው የሽያጭ ተ.እ.ታ በላይ አያስገቡ።"],
  taxRates:["Product VAT rates","የምርት ተ.እ.ታ ተመኖች"],flourRate:["Flour VAT (%)","የዱቄት ተ.እ.ታ (%)"],branRate:["Bran VAT (%)","የፉርሽካ ተ.እ.ታ (%)"],

@@ -106,6 +106,7 @@ export const schema = z.discriminatedUnion("action", [
  z.strictObject({action:z.literal("capitalFlow"),kind:z.enum(["equipment","borrow","repay","contribute","draw"]),interestCents:qty.optional(),months:z.int().min(1).max(600).optional(),loanId:z.uuid().optional(),funds:funds.unwrap(),reference:label,note:label,...amount}),
  z.strictObject({action:z.literal("moveFunds"),fromFund:funds.unwrap(),toFund:funds.unwrap(),reference:label,...amount}),
  z.strictObject({action:z.literal("openingDebt"),direction:z.enum(["in","out"]),party:label,reference:label,...amount}),
+ z.strictObject({action:z.literal("disposeEquipment"),assetId:z.uuid(),reference:label,note:label,funds:funds.unwrap(),cents:z.int().min(0).max(1e9)}),
  z.strictObject({action:z.literal("vatPayment"),reference:label,before:z.int().positive().max(Number.MAX_SAFE_INTEGER),funds:funds.unwrap(),...amount}),
  z.strictObject({action:z.literal("taxRates"),flourRate:z.int().min(0).max(10000),branRate:z.int().min(0).max(10000),note:label}),
  z.strictObject({action:z.literal("closePeriod"),through:z.iso.date(),entries:z.int().nonnegative()}),
@@ -255,6 +256,7 @@ export function fundBalances(events:Entry[]){
    case "sell":case "receive":
     accounts[c.funds??"cash"]+=(c.action==="sell"?1:-1)*(c.paidCents??c.cents);
     break;
+   case "disposeEquipment":accounts[c.funds]+=c.cents;break;
    case "vatPayment":case "batchCost":case "expense":accounts[c.funds??"cash"]-=c.cents;break;
    case "settle":accounts[c.funds??"cash"]+=(c.direction==="in"?1:-1)*c.cents;break;
   }
@@ -389,7 +391,7 @@ export function apply(s: Scope, state: State, e: Entry) {
    // Later payments are allowed. Skips and stops change the original service period.
    if(c.action==="openingDebt" || c.action==="openingFunds" ||
       ((c.action==="skipExpense"||c.action==="stopExpense")&&c.dueDate<=locked) ||
-      (["receive","sell","make","transfer","shopReturn","expense","expensePlan","settle","moveFunds","batchCost","capitalFlow","vatPayment","accountCode"].includes(c.action)&&businessDay(e)<=locked))
+      (["receive","sell","make","transfer","shopReturn","expense","expensePlan","settle","moveFunds","batchCost","capitalFlow","vatPayment","disposeEquipment","accountCode"].includes(c.action)&&businessDay(e)<=locked))
      throw Error("periodClosed");
   }
  }
@@ -621,6 +623,13 @@ export function apply(s: Scope, state: State, e: Entry) {
    if(state.events.some(({command:p})=>p.action==="batchCost"&&p.reference.trim().toLowerCase()===c.reference.toLowerCase()))throw Error("duplicate");
    break;
   }
+  case "disposeEquipment":{
+   const asset=state.events.find(row=>row.id===c.assetId);
+   if(!asset||asset.command.action!=="capitalFlow"||asset.command.kind!=="equipment"||businessDay(asset)>today)throw Error("fields");
+   if(state.events.some(({command:p})=>p.action==="disposeEquipment"&&
+    (p.assetId===c.assetId||p.reference.toLowerCase()===c.reference.toLowerCase())))throw Error("duplicate");
+   break;
+  }
   case "vatPayment":{
    if(state.events.some(({command:p})=>p.action==="vatPayment"&&p.reference.toLowerCase()===c.reference.toLowerCase()))throw Error("duplicate");
    if(salesVatDue(state.events)!==c.before)throw Error("changedJournal");
@@ -733,6 +742,7 @@ export function summary(state: Pick<State, "events">, date?: string, through = d
 		}
 		const c = entry.command;
 		if(c.action==="capitalFlow"){if(c.kind==="borrow"||c.kind==="contribute")sales+=c.cents;else costs+=c.cents;}
+  if(c.action==="disposeEquipment")sales+=c.cents;
   if (c.action === "sell") sales += c.paidCents ?? c.cents;
 		if (c.action === "settle") {
 			if (c.direction === "in") sales += c.cents;
@@ -772,9 +782,9 @@ export function recalledSales({ lots, events }: State) {
 // Allocate cents by cumulative consumption so a fully used lot reconciles exactly.
 // A branch could have assigned these codes before the new accounts existed.
 // Preserve its choices on replay. Never relocate a configured or used account.
-const additions=["equipment","accumulated","depreciation","loan"] as const;
+const additions=["disposal","equipment","accumulated","depreciation","loan"] as const;
 function canRelocate(events:Entry[],key:string){
- return additions.some(a=>a===key)&&!events.some(({command:c})=>c.action==="capitalFlow"||
+ return additions.some(a=>a===key)&&!events.some(({command:c})=>(key==="disposal"?c.action==="disposeEquipment":c.action==="capitalFlow")||
   (c.action==="accountCode"&&c.account===key));
 }
 export function branchCodes(events:Entry[]){
