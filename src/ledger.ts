@@ -1,5 +1,5 @@
 import {recurringCosts} from "./accruals";
-import {batches,businessDay,vatIncluded,type State} from "./domain";
+import {balances,fundBalances,batches,businessDay,vatIncluded,type State} from "./domain";
 import type {Scope} from "./access";
 
 export const chart = {
@@ -137,8 +137,27 @@ export function ledger(scope:Scope,events:State["events"],from:string,to:string)
  flow.incoming-=transferred;
  flow.outgoing-=transferred;
  if(flow.opening+flow.incoming-flow.outgoing!==flow.closing)throw Error("balance");
- return {flow,transferred,capital:0-capital.closing,trial,rows,debits:sum("debit"),credits:sum("credit"),
+ const through=unique.filter(e=>e.command.action==="openingFunds"||e.command.action==="openingDebt"||businessDay(e)<=to);
+ const expected={...fundBalances(through),receivable:0,payable:0};
+ for(const invoice of balances(through).values()){
+  if(invoice.direction==="in")expected.receivable+=invoice.due;
+  else expected.payable-=invoice.due;
+ }
+ const checks=(Object.keys(expected) as (keyof typeof expected)[]).map(account=>({
+  account,expected:expected[account],difference:trial[account].closing-expected[account]
+ }));
+ const reconciled=checks.every(row=>Number.isSafeInteger(row.expected)&&row.difference===0);
+ return {checks,reconciled,flow,transferred,capital:0-capital.closing,trial,rows,debits:sum("debit"),credits:sum("credit"),
   result:revenue.credit-cost.debit-expense.debit-salary.debit,netCash:flow.incoming-flow.outgoing,
   assets:prepaid.closing+flow.closing+receivable.closing+wheat.closing+products.closing+shop.closing,
   liabilities:0-accrued.closing-wagesDue.closing-payable.closing-vat.closing,earnings:0-revenue.closing-cost.closing-expense.closing-salary.closing};
+}
+
+export function countedDifference(input:string,closing:number){
+ const value=input.trim();
+ if(!value)return undefined;
+ if(!/^-?\d+(?:[.,]\d{1,2})?$/.test(value))return null;
+ const [whole,part=""]=value.replace(/^-/,"").split(/[.,]/);
+ const cents=(Number(whole)*100+Number(part.padEnd(2,"0")))*(value.startsWith("-")?-1:1);
+ return Number.isSafeInteger(cents)&&Number.isSafeInteger(cents-closing)?cents-closing:null;
 }
