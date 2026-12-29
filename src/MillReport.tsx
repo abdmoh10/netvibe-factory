@@ -17,7 +17,10 @@ export function MillReport({
 	money: (n: number) => string;
 	date: (s: string) => string;
 }) {
-	const [open, setOpen] = useState(false);
+	const [limit,showMore]=useState(12);
+ const [findLot,search]=useState("");
+ const [movementOpen,setMovementOpen]=useState(false);
+ const [open, setOpen] = useState(false);
 	const [start, setStart] = useState(today);
 	const [end, setEnd] = useState(today);
 	const [quintal, unit] = useState(false);
@@ -28,7 +31,12 @@ export function MillReport({
 				: null,
 		[open, start, end, today, state],
 	);
-	const weight = (g: number) =>
+	const movements=useMemo(()=>{
+  if(!movementOpen||!report)return [];
+  const query=findLot.trim().toLowerCase();
+  return report.batchFlow.rows.filter(r=>r.lot.toLowerCase().includes(query));
+ },[report,movementOpen,findLot]);
+ const weight = (g: number) =>
 		g / (quintal ? 100000 : 1000) +
 		" " +
 		(quintal ? t("quintals", "ኩንታል") : w("kg"));
@@ -189,7 +197,28 @@ export function MillReport({
 									"ሙሉ በሙሉ ለተሸጡ ምርቶች እስከተመረጠው የመጨረሻ ቀን ከተገኘው ሽያጭ የምርት ወጪ ተቀንሷል። የሥራ ማስኬጃ ወጪ አልተቀነሰም።",
 								)}
 							</p>
-							{report.runs.map((r) => (
+							<details onToggle={event=>setMovementOpen(event.currentTarget.open)}>
+ <summary>{t("Batch sales and remaining stock","የሎት ሽያጭና ቀሪ ክምችት")} · {report.batchFlow.rows.length}</summary>
+ <p>{t("Includes earlier batches. Stock and shop movements are at cost. Sales exclude VAT. Gross profit excludes operating expenses.","የቀድሞ ሎቶችን ይጨምራል። ክምችትና የሱቅ ዝውውር በወጪ ዋጋ ነው። ሽያጭ ተ.እ.ታን አይጨምርም። ጠቅላላ ትርፍ የሥራ ማስኬጃ ወጪን አይጨምርም።")}</p>
+ {!report.batchFlow.valid&&<p role="alert">{w("closeMismatch")}</p>}
+ <label>{t("Original batch","የመጀመሪያ ሎት")}<input type="search" value={findLot} onChange={e=>{search(e.target.value);showMore(12)}}/></label>
+ {movementOpen&&!movements.length&&<p>{t("No matching batches","የሚዛመድ ሎት የለም")}</p>}
+ {movements.slice(0,limit).map(r=><article key={r.lot}>
+ <strong>{r.lot} · {date(r.date)}</strong>
+ <p>{t("Sales excluding VAT","ሽያጭ ያለ ተ.እ.ታ")} · {money(r.netSales)}<br/>
+ {t("Cost of sales","የተሸጠ ምርት ወጪ")} · {money(r.sold)}<br/>
+ {t("Gross profit","ጠቅላላ ትርፍ")} · {money(r.netSales-r.sold)}</p>
+ <details><summary>{t("Closing stock","ቀሪ ክምችት")} · {money(r.factoryEnd+r.shopEnd)}</summary>
+ <p>{t("Opening factory / shop","መነሻ ፋብሪካ / ሱቅ")} · {money(r.factoryStart)} / {money(r.shopStart)}</p>
+ <div>{t("Wheat used","ጥቅም ላይ የዋለ ስንዴ")} · {money(r.material)}</div>
+ <div>{t("Added production costs","ተጨማሪ የምርት ወጪ")} · {money(r.payments)}</div>
+ <div>{t("Sent to shop","ወደ ሱቅ የተላከ")} · {money(r.sent)}</div>
+ <div>{t("Returned to factory","ወደ ፋብሪካ የተመለሰ")} · {money(r.returned)}</div>
+ <p>{t("Closing factory / shop","መዝጊያ ፋብሪካ / ሱቅ")} · {money(r.factoryEnd)} / {money(r.shopEnd)}</p>
+ </details></article>)}
+ {movements.length>limit&&<button type="button" onClick={()=>showMore(limit+12)}>{t("Show more","ተጨማሪ አሳይ")}</button>}
+ </details>
+ {report.runs.map((r) => (
 								<article key={r.lot}>
 									<strong>
 										{date(r.date)} · {r.source} → {r.lot}
