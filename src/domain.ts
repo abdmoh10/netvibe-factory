@@ -1,3 +1,4 @@
+import {draw} from "./inventoryCost";
 import {chart,defaultCodes} from "./chart";
 import { z } from "zod";
 import { allowed, type Scope } from "./access";
@@ -101,7 +102,7 @@ export const schema = z.discriminatedUnion("action", [
 	...operational.options,
  z.strictObject({action:z.literal("accountCode"),account:z.enum(Object.keys(chart) as [keyof typeof chart,...(keyof typeof chart)[]]),code:z.string().regex(/^[0-9]{3,8}$/),previousCode:z.string().regex(/^[0-9]{3,8}$/)}),
  z.strictObject({action:z.literal("financeAccess"),invitation:z.uuid(),enabled:z.boolean(),previous:z.uuid().nullable()}),
- z.strictObject({action:z.literal("batchCost"),batchId:z.uuid(),reference:label,note:label,funds,...amount}),
+ z.strictObject({action:z.literal("batchCost"),batchId:z.uuid(),sharedWith:z.array(z.uuid()).min(1).max(49).optional(),reference:label,note:label,funds,...amount}),
  z.strictObject({action:z.literal("moveFunds"),fromFund:funds.unwrap(),toFund:funds.unwrap(),reference:label,...amount}),
  z.strictObject({action:z.literal("openingDebt"),direction:z.enum(["in","out"]),party:label,reference:label,...amount}),
  z.strictObject({action:z.literal("taxRates"),flourRate:z.int().min(0).max(10000),branRate:z.int().min(0).max(10000),note:label}),
@@ -590,7 +591,8 @@ export function apply(s: Scope, state: State, e: Entry) {
    break;
   }
   case "batchCost":{
-   if(!costableBatches(state).some(b=>b.id===c.batchId))throw Error("stock");
+   const held=new Set(costableBatches(state).map(b=>b.id));
+   for(const id of costTargets(c))if(!held.has(id))throw Error("stock");
    if(state.events.some(({command:p})=>p.action==="batchCost"&&p.reference.trim().toLowerCase()===c.reference.toLowerCase()))throw Error("duplicate");
    break;
   }
@@ -742,10 +744,32 @@ export function costableBatches(state:State){
  return state.events.flatMap(({id,command:c})=>c.action==="make"&&held.has(c.lot)&&(!c.bran||held.has(c.lot+"-B"))?[{id,lot:c.lot}]:[]);
 }
 
+type BatchPayment=Extract<Command,{action:"batchCost"}>;
+function costTargets(c:BatchPayment){
+ const ids=[c.batchId,...(c.sharedWith??[])];
+ if(new Set(ids).size!==ids.length||ids.length>50)throw Error("fields");
+ return ids;
+}
+
+// Allocate in journal order so selecting a different first lot cannot move a cent.
+export function splitPayment(c:BatchPayment,weights:Map<string,number>){
+ const ids=costTargets(c);
+ if(ids.length===1)return [[c.batchId,c.cents] as const];
+ const selected=new Set(ids);
+ const lots=Array.from(weights).filter(([id])=>selected.has(id));
+ const qty=lots.reduce((sum,[,weight])=>sum+weight,0);
+ if(lots.length!==ids.length||!Number.isSafeInteger(qty))throw Error("stock");
+ const pool={qty,used:0,cost:c.cents};
+ return lots.map(([id,weight])=>[id,draw(pool,weight)] as const);
+}
+
 export function batches(events: State["events"]) {
  const direct=new Map<string,number>();
- for(const {command:c} of events){
-  if(c.action==="batchCost")direct.set(c.batchId,(direct.get(c.batchId)??0)+c.cents);
+ const weights=new Map<string,number>();
+ for(const {id,command:c} of events){
+  if(c.action==="make")weights.set(id,c.qty+(c.bran??0));
+  if(c.action==="batchCost")for(const [batch,amount] of splitPayment(c,weights))
+   direct.set(batch,(direct.get(batch)??0)+amount);
  }
 	const inventory = new Map<
 		string,

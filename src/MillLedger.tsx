@@ -96,7 +96,7 @@ export function MillLedger({site,events,today,t,w,money,closeMonth,saveCode,bloc
  <p>{t("Net cash movement","የገንዘብ ለውጥ")} · {money(report.netCash)}</p>
  <details>
  <summary>{t("Stock at cost","የክምችት ዋጋ")} · {money(report.trial.wheat.closing+report.trial.goods.closing+report.trial.shop.closing)}</summary>
- <p>{to} · {t("Wheat plus recorded direct costs. Flour and bran share the batch cost by weight. Shop stock remains a factory asset.","ስንዴና የተመዘገቡ ቀጥተኛ ወጪዎች። ዱቄትና ፉርሽካ ወጪውን በክብደት ይጋራሉ። በሱቅ ያለ ክምችት የፋብሪካው ንብረት ነው።")}</p>
+ <p>{to} · {t("Wheat plus recorded batch payments. Flour and bran share the batch cost by weight. Shop stock remains a factory asset.","ስንዴና የተመዘገቡ የምርት ወጪዎች። ዱቄትና ፉርሽካ ወጪውን በክብደት ይጋራሉ። በሱቅ ያለ ክምችት የፋብሪካው ንብረት ነው።")}</p>
  {!report.stockValid&&<p role="alert">{t("Check stock dates and quantities before closing.","ከመዝጋትዎ በፊት የክምችት ቀናትና መጠን ያረጋግጡ።")}</p>}
  <label>{t("Find lot, supplier or shop","ሎት፣ አቅራቢ ወይም ሱቅ ይፈልጉ")}<input type="search" value={stockQuery} onChange={e=>{searchStock(e.target.value);moreStock(20)}}/></label>
  <p>{stock.length} · {money(stock.reduce((n,r)=>n+r.cents,0))}</p>

@@ -179,6 +179,7 @@ export function Workspace({
  const party=parties.find(d=>d.id===partyId);
  const internal=action==="sell"&&party?.kind==="ownShop";
  const [repeat,setRepeat]=useState("");
+ const [firstBatch,setFirstBatch]=useState("");
  const [unpaid,setUnpaid]=useState(false);
  const [kind,setKind]=useState("ownShop");
  const [mode, setMode] = useState("full");
@@ -207,7 +208,7 @@ export function Workspace({
 		element?.scrollIntoView?.({ block: "start" });
 	});
 	function navigate(next: string, target: string, id = "") {
-		setRepeat("");setUnpaid(false);setReceipt(id);setParty("");setKind("ownShop");
+		setFirstBatch("");setRepeat("");setUnpaid(false);setReceipt(id);setParty("");setKind("ownShop");
 		setMode("full");
 		setTotal(0);
 		setPaid(0);
@@ -269,7 +270,8 @@ export function Workspace({
 				const obj: Record<string, unknown> = { action: action==="expense"&&unpaid&&repeat?"expensePlan":action };
 				const extras = [];
 				for (const [k, v] of data.entries()) {
-					if (k === "attachment") {
+					if(k==="sharedWith"){obj.sharedWith=data.getAll(k);continue;}
+ if (k === "attachment") {
 						if (v instanceof File && v.name)
 							obj.attachment = await readAttachment(v);
 						continue;
@@ -818,11 +820,16 @@ export function Workspace({
  {(["flourRate","branRate"] as const).map(k=><label key={k}>{w(k)}<input type="number" required name={k} min="0" max="100" step="0.01" defaultValue={rates?rates[k]/100:""}/></label>)}
  {field("note")}</>}
  {action==="batchCost"&&view?.events&&<>
- <p>{t("Before quality approval, enter a direct payment such as milling power for one batch. Do not repeat a recorded expense or salary.","ከጥራት ማረጋገጫ በፊት ለአንድ ሎት የተከፈለ ቀጥተኛ ወጪ ያስገቡ። የተመዘገበ ወጪ ወይም ደመወዝ አይድገሙ።")}</p>
- <label>{w("batchId")}<select required name="batchId" defaultValue="">
+ <p>{t("Before quality approval, enter one payment such as milling power. Do not repeat a recorded expense or salary.","ከጥራት ማረጋገጫ በፊት የተከፈለ ወጪ ያስገቡ። የተመዘገበ ወጪ ወይም ደመወዝ አይድገሙ።")}</p>
+ <label>{w("batchId")}<select required name="batchId" value={firstBatch} onChange={e=>setFirstBatch(e.target.value)}>
  <option value="">{t("Choose a batch awaiting approval","ማረጋገጫ የሚጠብቅ ሎት ይምረጡ")}</option>
  {costableBatches({events:view.events,lots:view.lots}).map(b=><option key={b.id} value={b.id}>{b.lot}</option>)}
  </select></label>
+ {firstBatch&&<fieldset key={firstBatch}>
+ <legend>{t("Optional · split across more batches","አማራጭ · ለተጨማሪ ሎቶች ያከፋፍሉ")}</legend>
+ <p>{t("Enter the total once. Each selected batch shares the cost by flour and bran weight, including the first batch.","ጠቅላላ ወጪውን አንድ ጊዜ ያስገቡ። የመጀመሪያውን ጨምሮ የተመረጡ ሎቶች በዱቄትና በፉርሽካ ክብደት ወጪውን ይጋራሉ።")}</p>
+ {costableBatches({events:view.events,lots:view.lots}).filter(b=>b.id!==firstBatch).map(b=><label key={b.id}><input type="checkbox" name="sharedWith" value={b.id}/>{b.lot}</label>)}
+ </fieldset>}
  {field("note")}{field("reference")}{field("cents",w("cents"),"ETB")}<Funds t={t}/>
  </>}
  {action==="moveFunds"&&view?.events&&<>
