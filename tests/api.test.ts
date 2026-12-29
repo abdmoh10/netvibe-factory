@@ -267,3 +267,35 @@ test("mill shift limits receipt copies to the latest 20 personal confirmed sales
 	assert.equal((await read("sales", "/api/demo/bakery")).ownSales, undefined);
 	db.close();
 });
+
+test("mill close checks cutoff stock on the server, preserves journal and supports retries",async()=>{
+ const db=new DatabaseSync(":memory:");
+ const mill=local(db);
+ const send=(command:object,id=crypto.randomUUID(),role="owner")=>mill.request("/api/demo/mill",{
+  method:"POST",headers:{Authorization:role},body:JSON.stringify({id,command})
+ });
+ const expiry="2099-02-01";
+ for(const command of [
+  {action:"receive",lot:"W",qty:100000,cents:10000,supplier:"Demo",expiry},
+  {action:"release",lot:"W",record:"ok"},
+  {action:"make",source:"W",lot:"F",used:100000,qty:75000,bran:20000,expiry},
+  {action:"release",lot:"F",record:"ok"},
+  {action:"sell",lot:"F",qty:3000,cents:400,customer:"Demo"}
+ ]){
+  const response=await send(command);
+  assert.equal(response.status,200,await response.text());
+ }
+ // Simulate historical device dates in isolated SQLite only.
+ db.exec("UPDATE journal SET time=CASE WHEN seq=5 THEN '2025-01-30T10:00:00Z' ELSE '2025-02-01T10:00:00Z' END WHERE tenant='demo' AND branch='mill'");
+ const jan={action:"closePeriod",through:"2025-01-31",entries:5};
+ const refused=await send(jan);
+ assert.equal(refused.status,422);
+ assert.deepEqual(await refused.json(),{error:"closeMismatch"});
+ const feb={...jan,through:"2025-02-28"};
+ assert.equal((await send(feb,crypto.randomUUID(),"sales")).status,403);
+ const id=crypto.randomUUID();
+ assert.equal((await send(feb,id)).status,200);
+ assert.equal((await send(feb,id)).status,200);
+ assert.equal(db.prepare("SELECT count(*) AS n FROM journal WHERE tenant='demo' AND branch='mill'").get()?.n,6);
+ db.close();
+});

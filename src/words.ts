@@ -4,6 +4,7 @@ export const words: Record<string, [string, string]> = {
  closePeriod:["Close accounting period","የሂሳብ ጊዜ ዝጋ"],
  through:["Through","እስከ"],entries:["Journal entries","የመዝገብ ብዛት"],
  periodClosed:["Accounting period closed. Review this entry.","የሂሳብ ጊዜው ተዘግቷል። መዝገቡን ይፈትሹ።"],
+ closeMismatch:["Cannot close. Check stock dates, balances and payments in General ledger.","ሂሳቡን መዝጋት አልተቻለም። የክምችት ቀናትን፣ ቀሪ ሂሳብና ክፍያዎችን በዋና መዝገብ ያረጋግጡ።"],
  changedJournal:["Records changed. Refresh and review before closing.","መዝገቡ ተቀይሯል። ከመዝጋትዎ በፊት ያድሱና ይፈትሹ።"],
  badPeriod:["Choose a completed month after the last close.","ከመጨረሻው መዝጊያ በኋላ ያለቀ ወር ይምረጡ።"],
  openReview:["Resolve pending reviews before closing.","ከመዝጋትዎ በፊት የሚጠብቁ ግምገማዎችን ያጠናቅቁ።"],
