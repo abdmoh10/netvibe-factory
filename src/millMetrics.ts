@@ -1,4 +1,4 @@
-import {equipmentSchedule} from "./equipment";
+import {equipmentRegister} from "./equipment";
 import {draw,type Pool} from "./inventoryCost";
 import {recurringCosts} from "./accruals";
 import { type BatchShare,vatIncluded, batches, businessDay, summary, type State } from "./domain";
@@ -136,15 +136,16 @@ export function millReport(state: State, from: string, to: string) {
 			}
 		}
 	}
-	let depreciation=0,interestPaid=0;
+	let depreciation=0,interestPaid=0,gain=0;
+ for(const {schedule,exit} of equipmentRegister(through,to).values()){
+  if(exit&&exit.date>=from)gain+=exit.proceeds-schedule.book;
+  for(const charge of schedule.charges)if(charge.date>=from)depreciation+=charge.cents;
+ }
  for(const entry of through){
   const c=entry.command;
   if(c.action!=="capitalFlow")continue;
   if(c.kind==="repay"&&businessDay(entry)>=from)interestPaid+=c.interestCents??0;
-  if(c.kind!=="equipment")continue;
-  for(const charge of equipmentSchedule(businessDay(entry),c.cents,c.months??0,to).charges){
-   if(charge.date>=from)depreciation+=charge.cents;
-  }
+
  }
  const revenue = products.flour.revenue + products.bran.revenue;
 	return {
@@ -155,7 +156,7 @@ export function millReport(state: State, from: string, to: string) {
 		operating,
 		monthly,
 		expenses: Array.from(expenses),
-		interestPaid, depreciation, estimated: revenue - wheatCost - operating - depreciation - interestPaid,
+		gain, interestPaid, depreciation, estimated: revenue + gain - wheatCost - operating - depreciation - interestPaid,
 		received,
 		purchases,
 		used,

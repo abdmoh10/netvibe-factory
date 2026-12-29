@@ -109,6 +109,7 @@ export function MillReport({
 								<div>
 									{t("Production cost of goods sold", "የተሸጠ ምርት ወጪ")} ·{" "}
 									{money(report.wheatCost)}
+ {report.gain!==0&&<p>{t("Equipment gain or loss","የመሣሪያ ማስወገጃ ትርፍ ወይም ኪሳራ")} · {money(report.gain)}</p>}
  {report.interestPaid>0&&<p>{t("Interest paid","የተከፈለ ወለድ")} · {money(report.interestPaid)}</p>}
  {report.depreciation>0&&<p>{t("Depreciation","የዋጋ ቅናሽ")} · {money(report.depreciation)}</p>}
 								</div>
