@@ -57,7 +57,7 @@ export function MillLedger({site,events,today,t,w,money,closeMonth,blocked}:{blo
  </details>
  {(!report.reconciled||discrepancy)&&<p role="alert">{t("Review differences before closing. Check dates and sync devices.","ከመዝጋትዎ በፊት ልዩነቶችንና ቀኖችን ያረጋግጡ። መሣሪያዎችን ያመሳስሉ።")}</p>}
  <h3>{t("Profit and loss","ትርፍና ኪሳራ")}</h3>
- <p>{label("revenue")} · {money(report.trial.revenue.credit)}<br/>{label("cost")} · {money(report.trial.cost.debit)}<br/>{label("salary")} · {money(report.trial.salary.debit)}<br/>{label("expense")} · {money(report.trial.expense.debit)}</p>
+ <p>{label("revenue")} · {money(report.trial.revenue.credit)}<br/>{label("cost")} · {money(report.trial.cost.debit)}<br/>{t("Gross profit","ጠቅላላ ትርፍ")} · {money(report.gross)}<br/>{label("salary")} · {money(report.trial.salary.debit)}<br/>{label("expense")} · {money(report.trial.expense.debit)}</p>
  <p>{t("Period result","የጊዜው ውጤት")} · {money(report.result)}</p>
  <h3>{t("Cash flow","የገንዘብ ፍሰት")}</h3>
  {report.transferred>0&&<small>{t("Internal transfers excluded","የውስጥ ዝውውር አልተካተተም")} · {money(report.transferred)}</small>}
@@ -77,9 +77,24 @@ export function MillLedger({site,events,today,t,w,money,closeMonth,blocked}:{blo
  </article>)}
  {stock.length>stockLimit&&<button type="button" onClick={()=>moreStock(stockLimit+20)}>{t("Show more","ተጨማሪ አሳይ")}</button>}
  </details>
+ <details>
+ <summary>{t("Why profit differs from cash","ትርፍና ገንዘብ ለምን ይለያያሉ?")}</summary>
+ <p>{t("Start with profit. Positive amounts add cash and negative amounts reduce it.","ከትርፍ ይጀምሩ። አዎንታዊ ቁጥሮች ገንዘብ ይጨምራሉ፣ አሉታዊ ቁጥሮች ይቀንሳሉ።")}</p>
+ <strong>{t("Period result","የጊዜው ውጤት")} · {money(report.result)}</strong>
+ <div>{label("receivable")} · {money(report.adjustments.customers)}</div>
+ <div>{t("Stock including shops","ክምችት ከሱቆች ጋር")} · {money(report.adjustments.inventory)}</div>
+ <div>{label("prepaid")} · {money(report.adjustments.advances)}</div>
+ <div>{label("payable")} · {money(report.adjustments.suppliers)}</div>
+ <div>{t("Unpaid salary and expenses","ያልተከፈለ ደመወዝና ወጪ")} · {money(report.adjustments.obligations)}</div>
+ <div>{label("vat")} · {money(report.adjustments.tax)}</div>
+ <strong>{t("Net operating cash flow","የተጣራ የሥራ ገንዘብ ፍሰት")} · {money(report.operatingCash)}</strong>
+ </details>
  <h3>{t("Balance sheet","የሂሳብ ሚዛን")}</h3>
  {(["cash","bank","mobile","receivable","wheat","goods","shop","prepaid"] as const).map(a=><div key={a}>{label(a)} · {money(report.trial[a].closing)}</div>)}
  {(["payable","vat","accrued","wagesDue"] as const).map(a=><div key={a}>{label(a)} · {money(-report.trial[a].closing)}</div>)}
+ <p>{t("Opening equity","መነሻ የባለቤት ድርሻ")} · {money(report.openingEquity)}<br/>
+ {t("Period result","የጊዜው ውጤት")} · {money(report.result)}<br/>
+ <strong>{t("Closing equity","መዝጊያ የባለቤት ድርሻ")} · {money(report.closingEquity)}</strong></p>
  <p>{label("capital")} · {money(report.capital)}</p>
  <p>{t("Assets","ንብረት")} · {money(report.assets)}<br/>{t("Liabilities","ዕዳ")} · {money(report.liabilities)}<br/>{t("Cumulative result","ድምር ውጤት")} · {money(report.earnings)}</p>
  <details><summary>{t("Trial balance","የሙከራ ሚዛን")}</summary>
