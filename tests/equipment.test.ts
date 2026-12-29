@@ -1,6 +1,7 @@
+import {millReport} from "../src/millMetrics";
 import test from "node:test";
 import assert from "node:assert/strict";
-import {apply,type State,type Command} from "../src/domain";
+import {branchCodes,apply,type State,type Command} from "../src/domain";
 import {ledger} from "../src/ledger";
 
 test("financed mill equipment reconciles across leap month, principal payments and retries",()=>{
@@ -28,6 +29,10 @@ test("financed mill equipment reconciles across leap month, principal payments a
  assert.equal(report("2028-02-01","2028-02-28").result,0);
  const feb=report("2028-02-01","2028-02-29");
  assert.equal(feb.result,-3334);
+ const monthly=millReport(state,"2028-02-01","2028-02-29");
+ assert.equal(monthly.estimated,feb.result);
+ assert.equal(monthly.cash.net,feb.netCash);
+ assert.equal(millReport(state,"2028-02-29","2028-02-29").estimated,-3334);
  assert.equal(feb.netCash,-4000);
  assert.equal(feb.operatingCash,0);
  assert.equal(feb.assetsHeld[0].book,6667);
@@ -41,4 +46,15 @@ test("financed mill equipment reconciles across leap month, principal payments a
   assert.equal(r.debits,r.credits);
   assert.equal(r.reconciled,true);
  }
+});
+
+test("legacy branch codes survive the new equipment defaults",()=>{
+ const state:State={events:[],lots:[]};
+ apply({tenant:"test",branch:"a",industry:"mill",role:"owner"},state,{
+  id:crypto.randomUUID(),actor:"test",time:"2026-12-01T12:00:00Z",
+  command:{action:"accountCode",account:"cash",previousCode:"1010",code:"1500"}
+ });
+ const codes=branchCodes(state.events);
+ assert.equal(codes.cash,"1500");
+ assert.equal(new Set(Object.values(codes)).size,Object.keys(codes).length);
 });

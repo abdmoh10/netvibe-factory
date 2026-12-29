@@ -597,7 +597,8 @@ export function apply(s: Scope, state: State, e: Entry) {
 		case "accountCode":{
    const codes=branchCodes(state.events);
    if(c.previousCode!==codes[c.account])throw Error("changedJournal");
-   if(Object.values(codes).includes(c.code))throw Error("duplicate");
+   const conflict=Object.keys(codes).find(key=>codes[key as keyof typeof codes]===c.code);
+   if(conflict&&(!canRelocate(state.events,conflict)||conflict===c.account))throw Error("duplicate");
    break;
   }
   case "financeAccess":{
@@ -749,9 +750,25 @@ export function recalledSales({ lots, events }: State) {
 }
 
 // Allocate cents by cumulative consumption so a fully used lot reconciles exactly.
+// A branch could have assigned these codes before the new accounts existed.
+// Preserve its choices on replay. Never relocate a configured or used account.
+const additions=["equipment","accumulated","depreciation","loan"] as const;
+function canRelocate(events:Entry[],key:string){
+ return additions.some(a=>a===key)&&!events.some(({command:c})=>c.action==="capitalFlow"||
+  (c.action==="accountCode"&&c.account===key));
+}
 export function branchCodes(events:Entry[]){
  const codes={...defaultCodes};
- for(const {command:c} of events)if(c.action==="accountCode")codes[c.account]=c.code;
+ for(const {command:c} of events)if(c.action==="accountCode"){
+  const other=additions.find(a=>a!==c.account&&codes[a]===c.code);
+  if(other){
+   const used=new Set(Object.values(codes));
+   let candidate=90000000;
+   while(used.has(String(candidate)))candidate++;
+   codes[other]=String(candidate);
+  }
+  codes[c.account]=c.code;
+ }
  return codes;
 }
 export function financePermissions(events:Entry[]){
