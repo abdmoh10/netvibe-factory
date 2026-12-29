@@ -1,4 +1,6 @@
 export const words: Record<string, [string, string]> = {
+ taxRates:["Product VAT rates","የምርት ተ.እ.ታ ተመኖች"],flourRate:["Flour VAT (%)","የዱቄት ተ.እ.ታ (%)"],branRate:["Bran VAT (%)","የፉርሽካ ተ.እ.ታ (%)"],
+ taxChanged:["VAT rate changed. Check the original receipt before retrying.","የተ.እ.ታ ተመን ተቀይሯል። ዳግም ከመሞከርዎ በፊት ዋናውን ደረሰኝ ያረጋግጡ።"],
  closePeriod:["Close accounting period","የሂሳብ ጊዜ ዝጋ"],
  through:["Through","እስከ"],entries:["Journal entries","የመዝገብ ብዛት"],
  periodClosed:["Accounting period closed. Review this entry.","የሂሳብ ጊዜው ተዘግቷል። መዝገቡን ይፈትሹ።"],

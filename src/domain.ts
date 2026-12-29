@@ -98,6 +98,7 @@ export const operational = z.discriminatedUnion("action", [
 ]);
 export const schema = z.discriminatedUnion("action", [
 	...operational.options,
+ z.strictObject({action:z.literal("taxRates"),flourRate:z.int().min(0).max(10000),branRate:z.int().min(0).max(10000),note:label}),
  z.strictObject({action:z.literal("closePeriod"),through:z.iso.date(),entries:z.int().nonnegative()}),
  z.strictObject({action:z.literal("expensePlan"),frequency:z.enum(["daily","monthly"]),salary:z.literal(true).optional(),note:label,...amount}),
  z.strictObject({action:z.literal("openingFunds"),funds:z.enum(["cash","bank","mobile"]),...amount,note:label}),
@@ -125,7 +126,7 @@ export const schema = z.discriminatedUnion("action", [
 	}),
 	z.strictObject({
 		action: z.literal("review"),
-		reason: z.enum(["stock", "expiry", "duplicate", "creditLimit", "periodClosed"]),
+		reason: z.enum(["stock", "expiry", "duplicate", "creditLimit", "periodClosed", "taxChanged"]),
 		original: operational,
 	}),
 	z.strictObject({
@@ -194,6 +195,17 @@ export function returnable(events:Entry[],id:string){
  const original=events.find(e=>e.id===id)?.command;
  if(original?.action!=="transfer")return 0;
  return events.reduce((n,{command:c})=>c.action==="shopReturn"&&c.dispatchId===id?n-c.qty:n,original.qty);
+}
+export type Rates=Extract<Command,{action:"taxRates"}>;
+export function latestRates(events:Entry[]){
+ for(let i=events.length-1;i>=0;i--){
+  const c=events[i].command;
+  if(c.action==="taxRates")return c;
+ }
+ return undefined;
+}
+export function rateFor(rates:Rates,item:string|undefined){
+ return item==="flour"?rates.flourRate:item==="bran"?rates.branRate:undefined;
 }
 export function vatIncluded(c:{cents:number;vatBps?:number}){
  const rate=c.vatBps??0;
@@ -552,7 +564,11 @@ export function apply(s: Scope, state: State, e: Entry) {
  }
  case "transfer":
  case "sell":
- if(c.action==="sell" && (c.sellerTin||c.buyerTin||c.vatBps) && (s.industry!=="mill"||s.role!=="owner"))throw Error("denied");
+ if(c.action==="sell"){
+ const rates=latestRates(state.events);
+ if((c.sellerTin||c.buyerTin||(!rates&&c.vatBps)) && (s.industry!=="mill"||s.role!=="owner"))throw Error("denied");
+ if(rates&&get(c.lot)&&(c.vatBps??0)!==rateFor(rates,get(c.lot)?.item))throw Error("taxChanged");
+ }
  if(c.destinationId){
  if(s.industry!=="mill")throw Error("denied");
  const d=directory(state.events).find(v=>v.id===c.destinationId);

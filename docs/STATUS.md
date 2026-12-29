@@ -1,5 +1,11 @@
 # Development status · 28 December 2026
 
+### Product VAT rates · 29 December
+
+Online mill owners can configure separate inclusive rates for flour and bran. Both percentages are required. Zero means no VAT amount. Confirm applicable rates with a qualified local accountant. Prices are gross and posting rounds tax once per sale. Existing receipts and transfers are unchanged. Before configuration, optional owner-entered VAT still works.
+
+Sync all devices before changing rates and renew shifts afterward. Sales staff see rates without owner notes. The server checks the rate against the lot. Mismatched timestamped offline sales go to owner review without automatic repricing. Reconcile the provisional receipt, money and stock before recording a correction. Internal receipts are not certified fiscal invoices.
+
 ### Mill month close · 29 December
 
 Online owners can select a completed Gregorian month in General ledger and close through its last day. Reconcile opening balances and all earlier periods, sync every device and resolve pending reviews first. Closing is cumulative and irreversible in this version. A stale journal count rejects the request. The audit event retains the date and actor. There is no automatic year-end equity transfer.
