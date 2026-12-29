@@ -33,7 +33,7 @@ export function allowed(s: Scope, action: string) {
 		action === "skipExpense"
 	)
 		return s.industry === "mill" && s.role === "owner";
-	if(action==="taxRates"||action==="closePeriod"||action==="expensePlan"||action==="openingFunds"||action==="destination"||action==="shopReturn")return s.industry==="mill"&&s.role==="owner";
+	if(action==="taxRates"||action==="closePeriod"||action==="expensePlan"||action==="openingDebt"||action==="openingFunds"||action==="destination"||action==="shopReturn")return s.industry==="mill"&&s.role==="owner";
  if(action==="transfer")return s.industry==="mill"&&(s.role==="owner"||s.role==="sales");
  if (action === "review" || action === "resolve") return s.role === "owner";
 	return (

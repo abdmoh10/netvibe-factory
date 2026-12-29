@@ -44,7 +44,7 @@ export function ledger(scope:Scope,events:State["events"],from:string,to:string)
  const trial=Object.fromEntries(accounts.map(a=>[a,{opening:0,debit:0,credit:0,closing:0}])) as Record<Account,{opening:number;debit:number;credit:number;closing:number}>;
  for(const event of unique){
   const {command:c,id}=event;
-  let date=c.action==="openingFunds"?"":businessDay(event);
+  let date=c.action==="openingDebt"||c.action==="openingFunds"?"":businessDay(event);
   const funds=("funds" in c && c.funds)||"cash";
   function post(debit:Account,credit:Account,cents:number){
    if(!Number.isSafeInteger(cents)||cents<0)throw Error("amount");
@@ -58,6 +58,10 @@ export function ledger(scope:Scope,events:State["events"],from:string,to:string)
    rows.push({id,date,action:c.action,debit,credit,cents});
   }
   switch(c.action){
+   case "openingDebt":
+    if(c.direction==="in")post("receivable","capital",c.cents);
+    else post("capital","payable",c.cents);
+    break;
    case "openingFunds":post(c.funds,"capital",c.cents);break;
    case "receive":{
     const paid=c.paidCents??c.cents;
@@ -128,8 +132,8 @@ export function ledger(scope:Scope,events:State["events"],from:string,to:string)
  const flow={opening:0,incoming:0,outgoing:0,closing:0};
  for(const a of liquid){flow.opening+=a.opening;flow.incoming+=a.debit;flow.outgoing+=a.credit;flow.closing+=a.closing;}
  if(flow.opening+flow.incoming-flow.outgoing!==flow.closing)throw Error("balance");
- return {flow,capital:-capital.closing,trial,rows,debits:sum("debit"),credits:sum("credit"),
+ return {flow,capital:0-capital.closing,trial,rows,debits:sum("debit"),credits:sum("credit"),
   result:revenue.credit-cost.debit-expense.debit-salary.debit,netCash:flow.incoming-flow.outgoing,
   assets:prepaid.closing+flow.closing+receivable.closing+wheat.closing+products.closing+shop.closing,
-  liabilities:-accrued.closing-wagesDue.closing-payable.closing-vat.closing,earnings:-revenue.closing-cost.closing-expense.closing-salary.closing};
+  liabilities:0-accrued.closing-wagesDue.closing-payable.closing-vat.closing,earnings:0-revenue.closing-cost.closing-expense.closing-salary.closing};
 }

@@ -1,5 +1,9 @@
 # NetVibeFactory
 
+### Mill opening balances
+
+Before first close, the online owner can enter the outstanding part of each legacy customer or supplier document once per direction and branch. Use unique references. Exclude transactions already captured. Entry date is the statement registration date. The ledger offsets opening receivables and payables against opening capital without sales, VAT, purchases or cash movement. Settle through balances. These unlinked amounts do not count toward registered wholesale limits. Synthetic example in ETB: 100 due in, 30 due out, collect 40 and pay 30 via bank. Expect 60 due in, 10 bank, 70 capital and zero profit. Device and live recovery verification remain separate.
+
 ### Product VAT rates · 29 December
 
 Online mill owners can configure separate inclusive rates for flour and bran. Both percentages are required. Zero means no VAT amount. Confirm applicable rates with a qualified local accountant. Prices are gross and posting rounds tax once per sale. Existing receipts and transfers are unchanged. Before configuration, optional owner-entered VAT still works.

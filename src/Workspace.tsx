@@ -327,11 +327,12 @@ export function Workspace({
  obj.destinationId=party.id;obj.customer=party.name;
  if(internal)obj.action="transfer";
  }
+ if(action==="openingDebt"&&!confirm(t("Save this balance before all recorded activity?","ይህን ቀሪ ሂሳብ ከሁሉም መዝገቦች በፊት ላስቀምጥ?")))return;
  if(action==="openingFunds"&&!confirm(t("Confirm opening capital before all recorded activity. One entry per account.","ከሁሉም መዝገቦች በፊት ያለውን መነሻ ካፒታል ያረጋግጡ። በአንድ ሂሳብ አንድ ጊዜ ብቻ።")))return;
  if(obj.paidCents===0 || (obj.funds==="cash"&&action!=="openingFunds")) delete obj.funds;
  const result = schema.safeParse(scheduled ?? obj);
 				if (!result.success) return say("fields");
- if(view?.events&&!device&&(result.data.action==="skipExpense"||result.data.action==="stopExpense"||result.data.action==="openingFunds"||result.data.action==="destination"||result.data.action==="shopReturn"||party)){
+ if(view?.events&&!device&&(result.data.action==="skipExpense"||result.data.action==="stopExpense"||result.data.action==="openingDebt"||result.data.action==="openingFunds"||result.data.action==="destination"||result.data.action==="shopReturn"||party)){
  const snapshot:DispatchState={events:[...view.events],lots:view.lots.map(l=>({...l}))};
  apply(site,snapshot,{id:"preview",time:new Date().toISOString(),actor:"preview",command:result.data});
  }
@@ -732,6 +733,7 @@ export function Workspace({
 							{site.industry==="mill"&&site.role==="owner"&&!device&&!pending.length&&<>
  <button type="button" disabled={busy} onClick={()=>navigate("taxRates","form")}>{w("taxRates")}</button>
  <button type="button" disabled={busy} onClick={()=>navigate("openingFunds","form")}>{w("openingFunds")}</button>
+ <button type="button" disabled={busy} onClick={()=>navigate("openingDebt","form")}>{w("openingDebt")}</button>
  <button type="button" disabled={busy} onClick={()=>navigate("destination","form")}>{w("destination")}</button>
  {view.events?.some(e=>e.command.action==="transfer")&&<button type="button" disabled={busy} onClick={()=>navigate("shopReturn","form")}>{w("shopReturn")}</button>}
  </>}
@@ -805,6 +807,16 @@ export function Workspace({
  <p>{t("Included in the price on future sales. Enter 0 for no VAT. Sync all devices before changing rates.","ለቀጣይ ሽያጮች በዋጋው ውስጥ ይካተታል። ተ.እ.ታ ከሌለ 0 ያስገቡ። ከለውጥ በፊት መሣሪያዎችን ያመሳስሉ።")}</p>
  {(["flourRate","branRate"] as const).map(k=><label key={k}>{w(k)}<input type="number" required name={k} min="0" max="100" step="0.01" defaultValue={rates?rates[k]/100:""}/></label>)}
  {field("note")}</>}
+ {action==="openingDebt"&&<>
+ <p>{t("Only enter unpaid amounts from before setup. Skip invoices already recorded. Wholesale credit limits exclude these balances.","ከምዝገባ በፊት ያልተከፈለውን ብቻ ያስገቡ። የተመዘገቡ ደረሰኞችን አይድገሙ። ይህ በጅምላ ነጋዴ የብድር ገደብ አይካተትም።")}</p>
+ <label>{t("Balance type","የሂሳብ ዓይነት")}<select required name="direction" defaultValue="">
+ <option value="">{t("Choose","ይምረጡ")}</option>
+ <option value="in">{t("Customer owes us","ከደንበኛ የሚሰበሰብ")}</option>
+ <option value="out">{t("We owe a supplier","ለአቅራቢ የምንከፍለው")}</option></select></label>
+ {field("party",t("Customer or supplier name","የደንበኛ ወይም የአቅራቢ ስም"))}
+ {field("reference",t("Unique reference","ልዩ መለያ"))}
+ {field("cents",t("Outstanding amount","ቀሪ ሂሳብ"),"ETB")}
+ </>}
  {action==="openingFunds"&&<><p>{t("Owner capital before the first record. Exclude loans and sales.","ከመጀመሪያው መዝገብ በፊት የነበረ የባለቤት ካፒታል። ብድርና ሽያጭ አይካተቱም።")}</p><Funds t={t}/>{field("cents",w("cents"),"ETB")}{field("note")}</>}
  {action==="destination"&&<>
  <label>{t("Destination type","የመድረሻ ዓይነት")}<select name="kind" value={kind} onChange={e=>setKind(e.target.value)}><option value="ownShop">{w("ownShop")}</option><option value="wholesaler">{w("wholesaler")}</option></select></label>
