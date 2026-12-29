@@ -1,5 +1,9 @@
 # NetVibeFactory
 
+### Mill demo readability · 29 December 2026
+
+The white step card now sets its own dark foreground inside the blue panel. The metric labels and values can wrap independently. The synthetic Chromium check exercises all six steps in English and Amharic at 320 and 390 CSS pixels, including the payment selector. It requires Chrome in CI and skips locally if no browser is found. Physical device and authenticated staging checks remain separate.
+
 ### Mill sales and cash reconciliation · 29 December 2026
 
 Owner → General ledger → Sales by VAT rate groups sales including credit by the recorded rate, rounding per receipt. No recorded VAT implies no tax classification. This is an internal summary only. Receipts and payments separates collections, supplier settlements, purchases, batch costs, wages and other payments across cash, bank and mobile. Internal movements are excluded. Closing checks compare both breakdowns with the journal. The mill report retains journal allocation order for late offline entries while filtering sales by business day. Verify on staging with sample records before release.

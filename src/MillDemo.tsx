@@ -18,16 +18,16 @@ export default function MillDemo({t,w,close,examples}:{t:T;w:(key:string)=>strin
  ];
  const {snapshot,statement:r,owed,payable,sale}=examples[full?1:0][step];
  const title=t("Flour mill demo","የዱቄት ፋብሪካ ማሳያ");
- return <section>
+ return <section className="mill-demo">
  <button type="button" onClick={close}>{t("Exit demo","ከማሳያ ውጣ")}</button>
- <article aria-live="polite">
+ <article className="demo-summary" aria-live="polite">
  <small>{title} · {step+1} / {stages.length}</small>
  <h2>{stages[step][0]}</h2><p>{stages[step][1]}</p>
  {step>=4&&<label>{t("Payment at sale","በሽያጭ ጊዜ የተከፈለ")}<select value={full?"full":"part"} onChange={e=>pay(e.target.value==="full")}>
  <option value="part">{t("Partial","በከፊል")} · 50 ETB</option><option value="full">{t("Full","ሙሉ")} · 92 ETB</option></select></label>}
- {[[t("Liquid funds","ገንዘብ"),r.flow.closing],[t("Customer owes","ከደንበኛ የሚሰበሰብ"),owed],[t("Supplier due","ለአቅራቢ የሚከፈል"),payable],[t("Mill stock at cost","የፋብሪካ ክምችት ዋጋ"),r.trial.wheat.closing+r.trial.goods.closing],[t("Shop stock","የሱቅ ክምችት"),r.trial.shop.closing],[t("Profit","ትርፍ"),r.result]].map(([name,n])=><div key={name} style={{display:"flex",justifyContent:"space-between",gap:8,flexWrap:"wrap"}}>{name}<b>{money(Number(n))}</b></div>)}
+ {[[t("Liquid funds","ገንዘብ"),r.flow.closing],[t("Customer owes","ከደንበኛ የሚሰበሰብ"),owed],[t("Supplier due","ለአቅራቢ የሚከፈል"),payable],[t("Mill stock at cost","የፋብሪካ ክምችት ዋጋ"),r.trial.wheat.closing+r.trial.goods.closing],[t("Shop stock","የሱቅ ክምችት"),r.trial.shop.closing],[t("Profit","ትርፍ"),r.result]].map(([name,n])=><div key={name} className="demo-metric"><span>{name}</span><b>{money(Number(n))}</b></div>)}
  </article>
- <div style={{display:"flex",gap:8}}>
+ <div className="demo-actions">
  <button type="button" disabled={!step} onClick={()=>go(step-1)}>{t("Back","ተመለስ")}</button>
  <button type="button" onClick={()=>{if(step===5){pay(false);go(0)}else go(step+1)}}>{step===5?t("Restart","እንደገና ጀምር"):stages[step+1][0]}</button>
  </div>
