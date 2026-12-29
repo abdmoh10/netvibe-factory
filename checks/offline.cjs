@@ -300,7 +300,7 @@ async function run() {
 		await fill("cents", "50");
 		if (mill) {
 			await second
-				.getByRole("combobox", { name: "Payment" })
+				.getByRole("combobox", { name: "Payment", exact: true })
 				.selectOption("partial");
 			await fill("paidCents", "20");
 		}

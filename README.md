@@ -1,5 +1,9 @@
 # NetVibeFactory
 
+### Mill reconnect and stock confirmation · 29 December 2026
+
+A successful sale or own-shop dispatch stays pending until the refreshed branch snapshot confirms the operation ID for that user. Retry sync with the same ID if a read is stale. Do not enter the sale again. The prepared shift also rejects malformed stock before replacing its encrypted copy. Review responses remain separate from accepted sales. Synthetic API checks cover a lost reply, stale read, retry and final ledger for both prepared and signed-in sales. Physical devices and authenticated staging still need verification.
+
 ### Mill demo readability · 29 December 2026
 
 The white step card now sets its own dark foreground inside the blue panel. The metric labels and values can wrap independently. The synthetic Chromium check exercises all six steps in English and Amharic at 320 and 390 CSS pixels, including the payment selector. It requires Chrome in CI and skips locally if no browser is found. Physical device and authenticated staging checks remain separate.

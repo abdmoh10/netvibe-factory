@@ -14,6 +14,17 @@ export function confirmedReview(value: unknown, expectedId: string): boolean {
 	return value.review;
 }
 
+// An older branch read can follow a successful write. Never discard the local
+// reservation until this actor's accepted dispatches are visible in that read.
+export function verifyMillDispatches(site:Scope,snapshot:unknown,ids:string[]){
+ if(site.industry!=="mill"||!ids.length)return;
+ const v=snapshot as Partial<Scope>&{confirmedSales?:unknown;lots?:unknown};
+ if(!v||v.tenant!==site.tenant||v.branch!==site.branch||v.role!==site.role||
+  v.industry!==site.industry||!Array.isArray(v.lots)||!Array.isArray(v.confirmedSales))throw Error("retry");
+ const confirmed=new Set(v.confirmedSales);
+ if(ids.some(id=>!confirmed.has(id)))throw Error("retry");
+}
+
 export function commandId() {
 	if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
 	const bytes = crypto.getRandomValues(new Uint8Array(16));
@@ -149,6 +160,7 @@ export function queue<T>(session: Session, s: Scope) {
 				if (confirmedReview(response, id)) throw Error("retry");
 			}
 			const snapshot = await request<T>(session, path, undefined, s.role);
+			verifyMillDispatches(s,snapshot,entries.filter(({command:c})=>c.action==="sell"||c.action==="transfer").map(e=>e.id));
 			await db.pending.bulkDelete(entries.map((p) => p.id));
 			return snapshot;
 		},

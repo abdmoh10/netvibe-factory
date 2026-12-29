@@ -54,6 +54,7 @@ async function checkStage(send) {
 	])
 		assert(files.includes(path), path);
 	let mill = false;
+	let workspace = false;
 	for (const path of files) {
 		assert(
 			/^\/(?:factory(?:-\d+\.png|\.webmanifest)|assets\/[\w.-]+\.(?:css|js))?$/.test(
@@ -74,14 +75,16 @@ async function checkStage(send) {
 			assert.equal(manifest.display, "standalone");
 			assert.equal(manifest.start_url, "/");
 		}
+		if (path.startsWith("/assets/Workspace-") && path.endsWith(".js")) workspace = true;
+		// The demo and workspace share the receipt component in a split chunk.
 		if (
-			path.startsWith("/assets/Workspace-") &&
+			path.endsWith(".js") &&
 			bytes.includes("Sales awaiting sync")
 		)
 			mill = true;
 	}
 	console.log("Public shell verified", match[1], files.length);
-	assert(mill, "Missing pending mill receipt screen on this build");
+	assert(workspace && mill, "Missing pending mill receipt screen on this build");
 }
 module.exports = checkStage;
 if (require.main === module)

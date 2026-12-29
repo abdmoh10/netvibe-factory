@@ -1,5 +1,9 @@
 # Offline delivery plan
 
+### Mill reconnect and stock confirmation · 29 December 2026
+
+A successful sale or own-shop dispatch stays pending until the refreshed branch snapshot confirms the operation ID for that user. Retry sync with the same ID if a read is stale. Do not enter the sale again. The prepared shift also rejects malformed stock before replacing its encrypted copy. Review responses remain separate from accepted sales. Synthetic API checks cover a lost reply, stale read, retry and final ledger for both prepared and signed-in sales. Physical devices and authenticated staging still need verification.
+
 ### Mill chart of accounts · 29 December 2026
 
 Online owner → General ledger → Through today → Account code. Select the account and enter a unique 3–8 digit code. Changes apply to reports ending on or after the business day of entry, including authorized staff statements. Earlier reports retain their codes. Only codes change. Fixed account classifications and posting rules protect past amounts. Pending offline operations must sync first. Validate live staging and physical devices separately.
