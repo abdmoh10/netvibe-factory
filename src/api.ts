@@ -1,6 +1,7 @@
 import {staffName} from "./staffLogin";
 import {financePermissions,monthEnd} from "./domain";
-import {ledger,staffStatement} from "./ledger";
+import {reconcilePeriod} from "./reconcilePeriod";
+import {staffStatement} from "./ledger";
 import { cors } from "hono/cors";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -339,9 +340,7 @@ RETURNING seq`,
    if(command.action==="closePeriod"){
     const end=command.through;
     try{
-     const report=ledger(s,state.events,end.slice(0,7)+"-01",end);
-     if(!report.reconciled || report.assets!==report.liabilities+report.capital+report.earnings)
-      return c.json({error:"closeMismatch"},422);
+     reconcilePeriod(s,state,end);
     }catch{
      return c.json({error:"closeMismatch"},422);
     }
