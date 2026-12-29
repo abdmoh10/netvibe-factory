@@ -20,7 +20,9 @@ test("VAT sales and repeated own-shop returns stay with the original batch acros
   sent:2400,returned:1200,sold:4800,netSales:8000,factoryEnd:6000,shopEnd:1200});
  const day="2027-01-03";
  record(state,day,{action:"release",lot:"Returned",record:"checked"});
- const dispatchId=record(state,day,{action:"transfer",lot:"Returned",customer:"Outlet",qty:10000});
+ const shop=state.events.find(e=>e.command.action==="destination"&&e.command.kind==="ownShop");
+ assert.ok(shop);
+ const dispatchId=record(state,day,{action:"transfer",destinationId:shop.id,lot:"Returned",customer:"Outlet",qty:10000});
  record(state,day,{action:"shopReturn",dispatchId,lot:"Rechecked",qty:5000});
  record(state,day,{action:"release",lot:"Rechecked",record:"checked"});
  record(state,day,{action:"sell",lot:"Rechecked",customer:"Buyer",qty:5000,cents:1150,vatBps:1500});
