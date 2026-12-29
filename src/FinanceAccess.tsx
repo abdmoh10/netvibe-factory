@@ -1,4 +1,4 @@
-import {useState} from "react";
+import {useCallback,useEffect,useRef,useState} from "react";
 import type {Scope} from "./access";
 import {chart,accounts,type staffStatement} from "./ledger";
 import {commandId} from "./queue";
@@ -17,21 +17,45 @@ export function FinanceAccess({site,user,t,w,money,today,blocked,refresh}:{
  const [busy,wait]=useState(false);
  const [failed,fail]=useState(false);
  const path="/api/"+encodeURIComponent(site.tenant)+"/"+encodeURIComponent(site.branch);
+ const generation=useRef(0);
+ const clear=useCallback(()=>{
+  generation.current++;
+  setTeam(undefined);setReport(undefined);fail(false);
+ },[]);
+ useEffect(()=>{
+  const hide=()=>{if(document.hidden)clear();};
+  document.addEventListener("visibilitychange",hide);
+  window.addEventListener("pagehide",clear);
+  window.addEventListener("offline",clear);
+  return ()=>{
+   document.removeEventListener("visibilitychange",hide);
+   window.removeEventListener("pagehide",clear);
+   window.removeEventListener("offline",clear);
+  };
+ },[clear]);
  async function load(person?:Person){
   if(busy)return;
   if(person&&!confirm((person.enabled?t("Remove report access for ","የሪፖርት ፈቃድ ይወገድ "):t("Share branch financial totals with ","የቅርንጫፍ ሂሳብ ድምር ይጋራ "))+person.name+"?"))return;
-  wait(true);fail(false);setReport(undefined);setTeam(undefined);
+  clear();
+  const current=generation.current;
+  wait(true);
   try{
    if(person){
     await request(user,path,{id:commandId(),command:{action:"financeAccess",invitation:person.id,enabled:!person.enabled,previous:person.previous}},site.role);
     await refresh();
    }
-   if(owner)setTeam((await request<{team:Person[]}>(user,path+"?finance=team",undefined,site.role)).team);
-   else setReport(await request<Statement>(user,path+"?finance="+encodeURIComponent(month),undefined,site.role));
-  }catch{fail(true);}
+   if(current!==generation.current)return;
+   if(owner){
+    const data=await request<{team:Person[]}>(user,path+"?finance=team",undefined,site.role);
+    if(current===generation.current)setTeam(data.team);
+   }else{
+    const data=await request<Statement>(user,path+"?finance="+encodeURIComponent(month),undefined,site.role);
+    if(current===generation.current)setReport(data);
+   }
+  }catch{if(current===generation.current)fail(true);}
   finally{wait(false);}
  }
- return <details onToggle={e=>{if(!e.currentTarget.open){setReport(undefined);setTeam(undefined);}}}>
+ return <details onToggle={e=>{if(!e.currentTarget.open)clear();}}>
  <summary>{owner?w("financeAccess"):t("Monthly financial report","ወርሃዊ የፋይናንስ ሪፖርት")}</summary>
  {owner?<p>{t("Read only. Includes profit, salary totals and balances for all months in this branch. No individual records or closing rights.","ለንባብ ብቻ። የቅርንጫፉን የሁሉም ወራት ትርፍ፣ የደመወዝ ድምርና ሂሳብ ያሳያል። ዝርዝር መዝገብና የመዝጋት ፈቃድ አይሰጥም።")}</p>:
  <label>{t("Month","ወር")}<input type="month" disabled={busy} max={today.slice(0,7)} value={month} onChange={e=>{setReport(undefined);setMonth(e.target.value)}}/></label>}
@@ -45,6 +69,14 @@ export function FinanceAccess({site,user,t,w,money,today,blocked,refresh}:{
  <strong>{t("Profit or loss","ትርፍ ወይም ኪሳራ")} · {money(report.result)}</strong>
  <p>{t("Assets","ንብረት")} · {money(report.assets)}<br/>{t("Liabilities","ዕዳ")} · {money(report.liabilities)}<br/>{t("Equity","የባለቤት ድርሻ")} · {money(report.equity)}</p>
  <p>{t("Cash received","የገባ ገንዘብ")} · {money(report.flow.incoming)}<br/>{t("Paid","የተከፈለ")} · {money(report.flow.outgoing)}</p>
+ {Number.isSafeInteger(report.netCash)&&<details>
+ <summary>{t("Net cash movement","የገንዘብ ለውጥ")} · {money(report.netCash)}</summary>
+ <p>{t("Opening cash, bank and mobile","መነሻ ጥሬ ገንዘብ፣ ባንክና ሞባይል")} · {money(report.flow.opening)}</p>
+ <p>{t("Operations","ሥራዎች")} · {money(report.operatingCash)}<br/>
+ {t("Investing","ኢንቨስትመንት")} · {money(report.investing)}<br/>
+ {t("Financing","ፋይናንስ")} · {money(report.financing)}</p>
+ <strong>{t("Closing cash, bank and mobile","መዝጊያ ጥሬ ገንዘብ፣ ባንክና ሞባይል")} · {money(report.flow.closing)}</strong>
+ </details>}
  <details><summary>{t("Trial balance","የሙከራ ሚዛን")}</summary>
  {accounts.map(a=><article key={a}>{report.codes[a]} · {t(chart[a][0],chart[a][1])}<br/>{t("Debit","ዴቢት")} {money(report.trial[a].debit)} · {t("Credit","ክሬዲት")} {money(report.trial[a].credit)}</article>)}
  </details></>}
