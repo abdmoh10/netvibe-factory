@@ -1,5 +1,9 @@
 # NetVibeFactory
 
+30 December 2026 · Factory uses Firebase App and Auth directly at the same locked versions. The umbrella Firebase package pulled in unused Firestore, compatibility and gRPC packages. The root audit attributed four high findings to this chain and four to development tooling. No database or authentication policy changes.
+
+The dedicated production Worker already exists as a private placeholder, version 38c9f17f. Keep its public routes off until release approval checks pass. Never create a second target. Use the production D1 already specified in wrangler.production.json only after schema, restore and rollback verification. No application was published by this change.
+
 Sign-in keeps the 100,000-byte gzip limit. Owner setup and billing load together with the workspace after authentication, with the same sign-out path if files are unavailable. Offline installation still includes the complete shell. Mobile CI uses synthetic staging settings for the web build. Review high and critical npm findings against actual bundled code before release.
 
 Mill owners and staff with report access → Trial balance. Check debit and credit totals for opening balances, period movements and closing balances separately. Unused accounts are hidden until selected. Income and expense balances carry forward in the journal, while monthly profit uses only that period’s activity. Delegated reports show the profit breakdown using existing aggregate accounts. No journal access or posting rights are added. Account codes must be unique and every opening balance plus debits less credits must equal its closing balance. The synthetic customer example has 200 ETB per side at opening, 481 ETB per side in activity and 342 ETB per side at closing. Closing assets are 289 ETB because the trial balance also includes 53 ETB in costs and expenses.

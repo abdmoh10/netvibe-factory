@@ -10,6 +10,26 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Preview scoped dev package patches without installing or executing them
+        run: |
+          node <<'NODE'
+          const fs=require("node:fs");
+          const dir=fs.mkdtempSync(require("node:path").join(require("node:os").tmpdir(),"factory-lock-"));
+          const before=require("./package-lock.json");
+          const pkg=require("./package.json");
+          pkg.devDependencies.sharp="0.35.5";
+          pkg.overrides={miniflare:{sharp:"0.35.5",undici:"7.30.5",ws:"8.23.0"}};
+          fs.writeFileSync(dir+"/package.json",JSON.stringify(pkg));
+          fs.copyFileSync("package-lock.json",dir+"/package-lock.json");
+          require("node:child_process").execFileSync("npm",["install","--package-lock-only","--ignore-scripts","--no-fund","--no-audit"],{cwd:dir});
+          const next=require(dir+"/package-lock.json").packages;
+          for(const k of new Set([...Object.keys(before.packages),...Object.keys(next)])){
+            if(!k||JSON.stringify(before.packages[k])===JSON.stringify(next[k]))continue;
+            const v=next[k];
+            if(v&&(!v.dev||!v.resolved?.startsWith("https://registry.npmjs.org/")))throw Error("Review unexpected "+k);
+            console.log("Dev patch",JSON.stringify([k,v??null]));
+          }
+          NODE
       - run: npm ci --no-audit
       - name: Report high and critical dependencies by install scope
         run: node checks/dependencyReport.cjs
