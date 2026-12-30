@@ -1,5 +1,7 @@
 # NetVibeFactory
 
+The [daily retention command](docs/RECOVERY.md#daily-off-account-copy) can pull and verify both encrypted Factory archives on an independent Linux host. Live scheduling and alert delivery remain open.
+
 The scheduled recovery drill covers a three-part encrypted mill snapshot with thirteen private report files. See [recovery](docs/RECOVERY.md) for the limits of this synthetic check.
 
 Routine branch reads and sync now leave private report files in D1. Owners can download one report or include all files in a manual encrypted export. Each export query loads at most twelve files and checks ownership again. If a page fails, the API withholds the entire export. A retry compares the original file bytes. Synthetic checks cover 25 maximum-size reports and interrupted access. Manual exports remain separate from scheduled service backups. Verify a signed-in staging export and reopen it on the intended device before release.
