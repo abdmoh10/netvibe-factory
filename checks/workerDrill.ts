@@ -1,5 +1,6 @@
 // Local-only keys, database and identity provider. No external requests.
 import checkStage from "./stageHealth.cjs";
+import health from "./productionHealth.cjs";
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -271,4 +272,32 @@ try{
  console.log("Staging API identity and mixed shell rejection passed");
 }finally{
  await probe.dispose();
+}
+
+// Inject a synthetic build identity into an in-memory copy only. Never deploy
+// the fixture or call a real host. Exercise the same anonymous routes as release.
+const revision = "a".repeat(40);
+const approved = health.releaseId(revision,readFileSync("dist/sw.js"));
+const script = readFileSync(stage.main,"utf8");
+assert(script.includes("FACTORY_UNRELEASED"));
+const candidate = new Miniflare({
+ modules:true,script:script.replaceAll("FACTORY_UNRELEASED",approved),
+ assets:{directory:stage.assets.directory,routerConfig:{
+  has_user_worker:true,static_routing:{user_worker:stage.assets.run_worker_first},
+ }},
+ compatibilityDate:stage.compatibility_date,
+ d1Databases:["DB"],bindings:{FIREBASE_PROJECT_ID:"netvibefactory-production"},
+ outboundService:async()=>{throw Error("Unexpected call from local release fixture");},
+});
+try{
+ const send=(path:string,init?:RequestInit)=>candidate.dispatchFetch("https://factory.invalid"+path,{...init,redirect:"manual"});
+ await health.checkProduction(send,revision,approved);
+ await assert.rejects(health.checkProduction(send,"b".repeat(40),approved),/commit mismatch/);
+ await assert.rejects(health.checkProduction(async(path:string,init?:RequestInit)=>{
+  if(path==="/api/demo/mill"&&!init)return new Response(null,{status:401});
+  return send(path,init);
+ },revision,approved),/mixed production API/);
+ console.log("Isolated production health drill rejected incorrect commit and missing API identity");
+}finally{
+ await candidate.dispose();
 }
