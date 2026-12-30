@@ -1,5 +1,7 @@
 # NetVibeFactory
 
+The startup screen and sign-in panel use a night skyline palette. The skyline animation respects reduced motion.
+
 The [daily retention command](docs/RECOVERY.md#daily-off-account-copy) can pull and verify both encrypted Factory archives on an independent Linux host. Live scheduling and alert delivery remain open.
 
 The scheduled recovery drill covers a three-part encrypted mill snapshot with thirteen private report files. See [recovery](docs/RECOVERY.md) for the limits of this synthetic check.
