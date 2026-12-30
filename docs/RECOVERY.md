@@ -1,5 +1,11 @@
 # Historical records and branch recovery
 
+## Missed daily copy
+
+Add `--receipt` after the day count in the daily pull command below. After successful verification it publishes YYYY-MM-DD.success in the private directory and preserves existing receipts. A failed retry still requires immediate investigation.
+
+Run `node --import tsx checks/checkDaily.ts "$PRIVATE_DIRECTORY" "$DAYS"` independently at 02:00 UTC (05:00 Addis Ababa) from the repository root. The watchdog needs read access alone. It checks the due date, completion time, coverage, latest ciphertext digest and presence and size of earlier files. The pull performs the authenticated restores. Protect the directory since anyone able to replace both files could forge a success signal. Feed nonzero exits from both commands and absence of the watchdog itself into existing approved monitoring. Confirm receipt of an alert using a disposable empty directory before relying on delivery. No notification is sent by these commands.
+
 ## Daily off-account copy
 
 On an existing trusted independent Linux host with Node 24 and installed repository dependencies, use an owner-only directory outside the repository with an absolute canonical path, mode 0700 and hard link support. Keep the snapshot key and Factory D1 Read token separate from retained files. Supply them through private file descriptors. Use only existing approved credentials. Never place them in arguments, logs or GitHub. Run from the repository root after the 01:30 UTC monitor, for example at 01:45 UTC (04:45 Addis Ababa).

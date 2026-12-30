@@ -1,6 +1,8 @@
 # Development status · 30 December 2026
 
-The startup screen and sign-in panel use a night skyline palette. The skyline animation respects reduced motion. Basic HTML and CSS structure checks ran. Browser rendering, full build and startup size verification remain pending.
+The [retention watchdog](RECOVERY.md#missed-daily-copy) detects missing daily results, incorrect coverage and changed ciphertext without a snapshot key. External scheduling and alert delivery remain unverified.
+
+The startup screen and sign-in panel use a night skyline palette. The skyline animation respects reduced motion. [CI for 6810a78c8f1a](https://github.com/abdmoh10/netvibe-factory/actions/runs/52828331956) passed 166 tests and built a 97,272-byte compressed entry. Physical device rendering remains open.
 
 The daily copy command uses read-only queries against the two pinned Factory archive databases, validates the due UTC pair and restores in memory before publishing ciphertext. A synthetic SQLite transport tests the request and retry paths. The command has not run against live stores. Next verify independent custody, scheduled execution, missing-run detection and actual alert delivery on an approved host. See [recovery](RECOVERY.md#daily-off-account-copy).
 

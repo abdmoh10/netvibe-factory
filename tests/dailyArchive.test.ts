@@ -1,3 +1,4 @@
+import {watchDaily} from "../checks/watchDaily";
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
@@ -71,11 +72,27 @@ test("daily off-account pull verifies both pinned stores, restores and safely re
   const previous=await seal({source,created:"2026-12-29T00:15:00.000Z",version:1,rows},key);
   writeFileSync(join(folder,"2026-12-29.nvfs"),previous,{mode:0o600});
   assert.equal((await run(2)).days,2);
+  // A failed pull and a missed invocation must both be visible at the deadline.
+  const deadline=Date.parse(day+"T02:00:00.000Z");
+  const receipt=join(folder,day+".success");
+  const good={...saved,completed:day+"T01:45:10.000Z"};
+  assert.throws(()=>watchDaily(folder,1,deadline));
+  for(const invalid of [{...good,completed:day+"T02:01:00.000Z"},{...good,source:"staging"},
+   {...good,sha256:"0".repeat(64)},{...good,latest:good.latest.replace("30T","29T")}]){
+   writeFileSync(receipt,JSON.stringify(invalid));
+   assert.throws(()=>watchDaily(folder,1,deadline));
+  }
+  writeFileSync(receipt,JSON.stringify(good));
+  assert.equal(watchDaily(folder,1,deadline),day);
+  assert.throws(()=>watchDaily(folder,2,deadline));
+  assert.equal(watchDaily(folder,1,deadline+86400000-1),day);
+  assert.throws(()=>watchDaily(folder,1,deadline+86400000));
   const other=randomBytes(bytes.length);
   writeFileSync(file,other);
   await assert.rejects(run(),/Existing point differs/);
   assert(other.equals(readFileSync(file)));
-  assert.equal(readdirSync(folder).length,2);
+  assert.throws(()=>watchDaily(folder,1,deadline));
+  assert.equal(readdirSync(folder).length,3);
  }finally{
   for(const db of stores)db.close();
   rmSync(folder,{recursive:true,force:true});
