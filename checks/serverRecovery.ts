@@ -67,6 +67,34 @@ export async function drillArchive(bytes:Uint8Array<ArrayBuffer>,key:CryptoKey,s
   throw Error("Wrong retention date");
  return restore(snapshot,null);
 }
+// The schema predates onboarding. Sites without workplaces may have manual
+// memberships. Validate trigger-managed relationships without rewriting them.
+function checkAccess(db: DatabaseSync) {
+	const inconsistent = db.prepare(`
+		SELECT 1 FROM workplaces w
+		LEFT JOIN sites s USING (tenant,branch)
+		LEFT JOIN members m ON m.tenant=w.tenant AND m.branch=w.branch
+			AND m.uid=w.owner AND m.role='owner'
+		WHERE s.industry IS NOT w.industry OR m.uid IS NULL
+		UNION ALL
+		SELECT 1 FROM members m JOIN workplaces w USING (tenant,branch)
+		WHERE (m.role='owner' AND m.uid<>w.owner)
+			OR (m.role<>'owner' AND NOT EXISTS (
+				SELECT 1 FROM invitations i WHERE i.tenant=m.tenant AND i.branch=m.branch
+				AND i.accepted=m.uid AND i.role=m.role
+			))
+		UNION ALL
+		SELECT 1 FROM invitations i LEFT JOIN members m
+			ON m.tenant=i.tenant AND m.branch=i.branch AND m.uid=i.accepted AND m.role=i.role
+		WHERE i.accepted IS NOT NULL AND m.uid IS NULL
+		UNION ALL
+		SELECT 1 FROM invitations WHERE accepted IS NOT NULL
+		GROUP BY tenant,branch,accepted HAVING COUNT(*)>1
+		LIMIT 1
+	`).get();
+	if (inconsistent) throw Error("Inconsistent recovered access");
+}
+
 function restore(
 	snapshot: Awaited<ReturnType<typeof openSnapshot>>,
 	destination: string | null,
@@ -104,6 +132,7 @@ function restore(
 				}
 			}
 			for (const trigger of triggers) db.exec(String(trigger.sql));
+			checkAccess(db);
 			const asOf=day(new Date(snapshot.created));
 			let replayed=0;
 			for (const site of snapshot.rows.sites) {
