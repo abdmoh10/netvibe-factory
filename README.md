@@ -1,5 +1,9 @@
 # NetVibeFactory
 
+The 30 December staging check for PR #82 matched API and shell a766018bcb74, with all 20 files verified. The staging-configured web entry measured 97,167 gzip bytes. The synthetic API drill passed the sharing and revocation checks, chart configuration and the 200 / 481 / 342 ETB trial totals. Authenticated staging, physical devices and live recovery remain separate.
+
+For Miniflare 4.20260730.0, the root package pins the development-only Sharp 0.35.5, Undici 7.30.5 and ws 8.23.0 fixes. Recheck these overrides when updating Miniflare. The audit covers the root lockfile only. No major framework upgrades or forced fixes.
+
 30 December 2026 · Factory uses Firebase App and Auth directly at the same locked versions. The umbrella Firebase package pulled in unused Firestore, compatibility and gRPC packages. The root audit attributed four high findings to this chain and four to development tooling. No database or authentication policy changes.
 
 The dedicated production Worker already exists as a private placeholder, version 38c9f17f. Keep its public routes off until release approval checks pass. Never create a second target. Use the production D1 already specified in wrangler.production.json only after schema, restore and rollback verification. No application was published by this change.

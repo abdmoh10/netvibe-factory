@@ -1,9 +1,9 @@
-import { getApp, initializeApp, deleteApp } from "firebase/app";
+import { getApp, initializeApp, deleteApp } from "@firebase/app";
 import {
 	initializeAuth,
 	inMemoryPersistence,
 	createUserWithEmailAndPassword,
-} from "firebase/auth";
+} from "@firebase/auth";
 import { staffAddress } from "./staffLogin";
 
 // Keep the owner signed in. Never persist a staff credential on their device.
