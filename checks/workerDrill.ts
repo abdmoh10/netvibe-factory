@@ -170,6 +170,20 @@ try {
 		((await result.json()) as { totals: { costs: number } }).totals.costs,
 		350,
 	);
+	const reportId = crypto.randomUUID();
+	const reportFile = {type:"pdf",data:btoa("%PDF-synthetic")};
+	const upload = {id:reportId,command:{action:"archive",kind:"pastReport",
+		documentRef:"D1-1",details:"Synthetic",recordDate:"2025-01-01",attachment:reportFile}};
+	assert.equal((await request(owner,upload)).status,200);
+	assert.equal((await request(owner,upload)).status,200);
+	const listing = await (await request(owner)).text();
+	assert(listing.includes(reportId) && !listing.includes(reportFile.data));
+	const download = await mf.dispatchFetch("https://factory.invalid/api/demo/main?report="+reportId,{
+		headers:{Authorization:"Bearer "+owner},
+	});
+	assert.equal(download.status,200);
+	assert.deepEqual(await download.json(),reportFile);
+	console.log("Private D1 report metadata, exact retry and single download passed");
 	const alias = "millclerk@staff.netvibefactory.invalid";
 	const clerk = await token("clerk", false, project, now, now, alias);
 	const setup = (jwt: string, body?: unknown, path = "/api/setup") =>

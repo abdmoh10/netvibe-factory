@@ -1,3 +1,4 @@
+import { attachment } from "./attachment";
 import {nextClose} from "./closing";
 import {staffName} from "./staffLogin";
 import {businessDay,financePermissions,monthEnd} from "./domain";
@@ -145,6 +146,34 @@ export function api(
 			...(link ? [tenant, branch, String(link.id), uid, email, s.role] : [])];
 		const stillAllowed = async () => (await db.query(access, ...accessArgs)).length === 1;
 		const state: State = { lots: [], events: [] };
+		const reports = new Map<string, string>();
+		// Ordinary journal pages carry report metadata only. Load at most
+		// twelve 64 KiB originals per query, even for a full owner backup.
+		const loadReports = async (ids: string[]) => {
+			if (s.role !== "owner") return false;
+			const requested = new Set(ids);
+			const events = new Map(state.events.filter(e => requested.has(e.id)).map(e => [e.id,e]));
+			for (let offset = 0; offset < ids.length; offset += 12) {
+				const page = ids.slice(offset, offset + 12);
+				const rows = await db.query(
+					`SELECT id,payload FROM journal WHERE tenant=? AND branch=?
+					 AND id IN (SELECT value FROM json_each(?)) AND EXISTS (${access})`,
+					tenant, branch, JSON.stringify(page), ...accessArgs,
+				);
+				if (rows.length !== page.length) return false;
+				for (const row of rows) {
+					const id = String(row.id);
+					const event = events.get(id);
+					if (!event || event.command.action !== "archive" || !requested.delete(id)) return false;
+					const original = JSON.parse(String(row.payload));
+					const file = attachment.safeParse(original.attachment);
+					if (!file.success || file.data.type !== reports.get(id)) return false;
+					// Keep the original field order for exact retry comparison.
+					event.command = original;
+				}
+			}
+			return requested.size === 0;
+		};
 		// Pin the append-only journal boundary so concurrent writers cannot extend this read.
 		const [head] = await db.query(
 			"SELECT COALESCE(MAX(seq),0) AS last FROM journal WHERE tenant=? AND branch=?",
@@ -156,7 +185,10 @@ export function api(
 			return c.json({ error: "retry" }, 503);
 		while (state.events.length < last) {
 			const rows = await db.query(
-				"SELECT seq,id,actor,time,payload FROM journal WHERE tenant=? AND branch=? AND seq>? AND seq<=? ORDER BY seq LIMIT 200",
+				`SELECT seq,id,actor,time,
+				 CASE WHEN instr(payload,'"attachment"') THEN json_remove(payload,'$.attachment') ELSE payload END AS payload,
+				 CASE WHEN instr(payload,'"attachment"') THEN json_extract(payload,'$.attachment.type') END AS report_type
+				 FROM journal WHERE tenant=? AND branch=? AND seq>? AND seq<=? ORDER BY seq LIMIT 200`,
 				tenant,
 				branch,
 				state.events.length,
@@ -166,6 +198,7 @@ export function api(
 			for (const row of rows) {
 				if (row.seq !== state.events.length + 1)
 					return c.json({ error: "retry" }, 503);
+				if (typeof row.report_type === "string") reports.set(String(row.id), row.report_type);
 				apply({ ...s, role: "owner" }, state, {
 					id: String(row.id),
 					actor: String(row.actor),
@@ -189,11 +222,13 @@ export function api(
     const {checkId:id,command}=input.data;
     const event=state.events.find(e=>e.id===id);
     if(event){
+     if(reports.has(id)&&!(await loadReports([id])))return c.json({error:"denied"},403);
      const stored=event.command.action==="review"?event.command.original:event.command;
      if(event.actor!==uid||JSON.stringify(stored)!==JSON.stringify(command))return c.json({error:"retry"},409);
     }
     if((await db.query("SELECT 1 FROM journal WHERE tenant=? AND branch=? AND seq>? LIMIT 1",tenant,branch,last)).length)
      return c.json({error:"retry"},409);
+    if(event?.command.action==="archive")delete event.command.attachment;
     retryCheck={id,status:!event?"missing":event.command.action==="review"?"review":"saved"};
    }
 			const finance=c.req.query("finance");
@@ -244,20 +279,15 @@ export function api(
 			if ((report || full) && s.role !== "owner")
 				return c.json({ error: "denied" }, 403);
 			if (report) {
+				if (reports.has(report) && !(await loadReports([report]))) return c.json({error:"denied"},403);
 				const record = state.events.find((e) => e.id === report)?.command;
 				if (record?.action !== "archive" || !record.attachment)
 					return c.json({ error: "missing" }, 404);
 				return c.json(record.attachment);
 			}
-			const reportTypes: Record<string, string> = {};
-			if (!full && s.role === "owner") {
-				for (const event of state.events) {
-					if (event.command.action === "archive" && event.command.attachment) {
-						reportTypes[event.id] = event.command.attachment.type;
-						delete event.command.attachment;
-					}
-				}
-			}
+			if (full && reports.size && !(await loadReports([...reports.keys()])))
+				return c.json({error:"denied"},403);
+			const reportTypes = full || s.role !== "owner" ? {} : Object.fromEntries(reports);
 			return c.json({
 				...s,
     ...(delegated?{financeRead:true}:{}),
@@ -355,6 +385,7 @@ RETURNING seq`,
 		let review = false;
 		const previous = state.events.find((e) => e.id === id);
 		if (previous) {
+			if (reports.has(id) && !(await loadReports([id]))) return c.json({error:"denied"},403);
 			if (!(await stillAllowed())) return c.json({ error: "denied" }, 403);
 			const stored =
 				previous.command.action === "review"
