@@ -1,5 +1,7 @@
 # Development status · 30 December 2026
 
+Mill owner → General ledger → Sales by VAT rate → Check individual sales. Search the selected period by receipt, customer, lot or date. The original credit stays visible even after collection. VAT is included in the sale price and rounded per receipt. Later collections and own-shop movements add no VAT. This is an internal sales check only. Close and recovery compare individual revenue, tax, immediate receipts and VAT payments with journal lines. Payment references and confirmed balances follow acceptance order, while reporting uses business dates. Delegated summaries omit receipt details.
+
 Mill pending entries → Check if saved. A read-only check compares the signed-in user, branch, request ID and original entry with the journal. It never submits the entry for posting. Confirmed saves and owner reviews can leave the local retry list without replaying unrelated entries. Missing entries stay pending unless the user explicitly abandons the local retry. Removing a retry cannot cancel an in-flight request. Check history before entering anything again. An unavailable, mismatched or unsupported response keeps the local copy. Offline shifts still use Sync and renew.
 
 PR #76 passed 142 tests, synthetic recovery, bilingual Chromium and WebKit checks, Android debug packaging and Windows checks. These automated checks do not establish physical device acceptance.
