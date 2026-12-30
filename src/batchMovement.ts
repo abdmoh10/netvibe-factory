@@ -64,7 +64,14 @@ export function batchMovement(from:string,to:string){
 export function movementMatches(flow:ReturnType<ReturnType<typeof batchMovement>["finish"]>,book:ReturnType<typeof ledger>){
  const v=flow.totals;
  const {goods,shop,wheat,cost,revenue}=book.trial;
- return flow.valid&&v.factoryStart===goods.opening&&v.shopStart===shop.opening&&
+ // A transfer or return can conserve total value while assigning it to the wrong batch.
+ const remaining=new Map(book.batchStock);
+ for(const row of flow.rows){
+  const stock=remaining.get(row.lot);
+  if(row.factoryEnd!==(stock?.factory??0)||row.shopEnd!==(stock?.shop??0))return false;
+  remaining.delete(row.lot);
+ }
+ return remaining.size===0&&flow.valid&&v.factoryStart===goods.opening&&v.shopStart===shop.opening&&
   v.material===wheat.credit&&v.payments===book.direct.production&&
   v.sent===shop.debit&&v.returned===shop.credit&&v.sold===cost.debit&&
   v.netSales===revenue.credit&&v.factoryEnd===goods.closing&&v.shopEnd===shop.closing;

@@ -1,5 +1,9 @@
 # Development status · 30 December 2026
 
+Mill owner → General ledger → Production payments by batch. Find a payment by reference, note or batch and open it to see the funding account, flour plus bran weight and allocated cost for every selected batch. The payment date determines the period even when production was earlier. Each cumulative share is checked against its exact weight quota with half cents rounded up. Month close and isolated recovery compare the factory and own-shop value of each original batch, including stock returned under another lot number. No additional staff entries or changes to historical costs.
+
+PR #73 passed 133 tests and synthetic recovery. The public staging shell served revision 42f8364a4a44. Signed-in staging acceptance remains separate.
+
 Mill owner → General ledger → Receipts and payments → Cash, bank and mobile money. Each account shows its opening balance, external receipts and payments, transfers and closing balance. Close and isolated recovery cross-check gross movements per account against accepted commands, even if offsetting mistakes leave the same net cash. Internal transfers never count as external income or expense. Compare these books with actual counts and provider statements separately.
 
 PR #72 passed 132 tests, bilingual mobile checks, Windows checks and Android debug build. The synthetic D1 recovery drill restored three closed periods after simulated archive loss and verified equipment disposal, depreciation, loan principal and interest. This does not verify off-account retention or a live restore.

@@ -1,3 +1,4 @@
+import {productionAudit} from "./productionAudit";
 import {fundMovement,fundsMatch} from "./fundMovement";
 import {capitalMovement,capitalMatches} from "./capitalMovement";
 import {tradeStatements} from "./trade";
@@ -46,6 +47,8 @@ function calculate(unique:State["events"],from:string,to:string){
  const {plans}=recurringCosts(unique,from,to);
  type StockAccount="wheat"|"goods"|"shop";
  type Holding={account:StockAccount;lot:string;source:string;id:string;qty:number;cents:number;bran:number};
+ const audit=productionAudit(from,to);
+ const origin=new Map<Pool,string>();
  const weights=new Map<string,number>();
  const production=new Map<string,Pool>();
  const wheatLots=new Map<string,Pool>();
@@ -146,6 +149,8 @@ function calculate(unique:State["events"],from:string,to:string){
     const cost=inputs.reduce((n,i)=>n+take(wheatLots.get(i.source),i.used,i.source),0);
     const pool=add("goods",c.lot,inputs.map(i=>i.source).join(", "),c.qty+(c.bran??0),cost,c.bran);
     production.set(id,pool);
+    audit.make(id,c.lot,pool.qty);
+    origin.set(pool,c.lot);
     weights.set(id,pool.qty);
     goods.set(c.lot,pool);
     if(c.bran)goods.set(c.lot+"-B",pool);
@@ -153,7 +158,9 @@ function calculate(unique:State["events"],from:string,to:string){
     break;
    }
    case "batchCost":{
-    for(const [batch,amount] of splitPayment(c,weights)){
+    const split=splitPayment(c,weights);
+    audit.payment(date,c,split);
+    for(const [batch,amount] of split){
     const pool=production.get(batch);
     if(!pool||pool.used)throw Error("stock");
     const row=holdings.get(pool);
@@ -165,8 +172,13 @@ function calculate(unique:State["events"],from:string,to:string){
     break;
    }
    case "transfer":{
-    const cost=take(goods.get(c.lot),c.qty,c.lot);
-    sent.set(id,add("shop",c.lot,c.customer,c.qty,cost));
+    const source=goods.get(c.lot);
+    const batch=source&&origin.get(source);
+    if(!batch)throw Error("stock");
+    const cost=take(source,c.qty,c.lot);
+    const dispatch=add("shop",c.lot,c.customer,c.qty,cost);
+    origin.set(dispatch,batch);
+    sent.set(id,dispatch);
     post("shop","goods",cost);
     break;
    }
@@ -175,7 +187,11 @@ function calculate(unique:State["events"],from:string,to:string){
     const cost=take(dispatch,c.qty,c.lot);
     const original=dispatch&&holdings.get(dispatch);
     if(!original)throw Error("stock");
-    goods.set(c.lot,add("goods",c.lot,original.source+" · "+original.lot,c.qty,cost));
+    const batch=dispatch&&origin.get(dispatch);
+    if(!batch)throw Error("stock");
+    const returned=add("goods",c.lot,original.source+" · "+original.lot,c.qty,cost);
+    origin.set(returned,batch);
+    goods.set(c.lot,returned);
     post("goods","shop",cost);
     break;
    }
@@ -329,8 +345,19 @@ function calculate(unique:State["events"],from:string,to:string){
  const capitalValid=capitalMatches(movement,trial,financing,investing,interestPaid);
  const fundActivity=fundMovement(through,from);
  const fundsValid=fundsMatch(fundActivity,trial,flow,transferred);
- const reconciled=fundsValid&&capitalValid&&trade.matches&&scheduleMatch&&vat.closing<=0&&breakdownValid&&settlementsValid&&statementsMatch&&stockValid&&checks.every(row=>Number.isSafeInteger(row.expected)&&row.difference===0);
- return {fundActivity,fundsValid,movement,capitalValid,trade,schedules,oneTime,scheduleMatch,retired,proceeds,gain,vatPayments,ownerMovement,interestPaid,assetsHeld,loans,investing,financing,taxes,direct,invoices,aging,settlementsValid,codes:branchCodes(through),inventory,stockValid,checks,reconciled,flow,transferred,capital:0-capital.closing,trial,rows,debits:sum("debit"),credits:sum("credit"),
+ const payments=audit.finish(direct.production);
+ const batchStock=new Map<string,{factory:number;shop:number}>();
+ for(const [pool,lot] of origin){
+  const row=holdings.get(pool);
+  if(!row)throw Error("stock");
+  if(!row.cents)continue;
+  const balance=batchStock.get(lot)??{factory:0,shop:0};
+  if(row.account==="shop")balance.shop+=row.cents;
+  else balance.factory+=row.cents;
+  batchStock.set(lot,balance);
+ }
+ const reconciled=payments.valid&&fundsValid&&capitalValid&&trade.matches&&scheduleMatch&&vat.closing<=0&&breakdownValid&&settlementsValid&&statementsMatch&&stockValid&&checks.every(row=>Number.isSafeInteger(row.expected)&&row.difference===0);
+ return {payments,batchStock,fundActivity,fundsValid,movement,capitalValid,trade,schedules,oneTime,scheduleMatch,retired,proceeds,gain,vatPayments,ownerMovement,interestPaid,assetsHeld,loans,investing,financing,taxes,direct,invoices,aging,settlementsValid,codes:branchCodes(through),inventory,stockValid,checks,reconciled,flow,transferred,capital:0-capital.closing,trial,rows,debits:sum("debit"),credits:sum("credit"),
   gross,result,adjustments,operatingCash,openingEquity,closingEquity,statementsMatch,netCash:flow.incoming-flow.outgoing,
   assets:equipment.closing+accumulated.closing+prepaid.closing+flow.closing+receivable.closing+wheat.closing+products.closing+shop.closing,
   liabilities:0-loan.closing-accrued.closing-wagesDue.closing-payable.closing-vat.closing,earnings:0-revenue.closing-cost.closing-expense.closing-salary.closing-depreciation.closing-trial.disposal.closing};

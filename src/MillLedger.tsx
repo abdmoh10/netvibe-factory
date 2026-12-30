@@ -158,6 +158,7 @@ export function MillLedger({site,events,lots,today,t,w,money,closeMonth,saveCode
  <div>{t("Other expenses paid","ሌሎች የተከፈሉ ወጪዎች")} · {money(report.direct.expenses)}</div><div>{w("interestCents")} · {money(report.interestPaid)}</div><div>{w("draw")} · {money(report.trial.capital.debit)}</div><div>{label("loan")} (−) · {money(report.trial.loan.debit)}</div><div>{label("equipment")} · {money(report.trial.equipment.debit)}</div>
  </details>
  <p>{t("Net cash movement","የገንዘብ ለውጥ")} · {money(report.netCash)}</p>
+ {!readOnly&&report.payments.entries.length>0&&<ProductionPayments key={prefix} payments={report.payments} money={money} t={t} label={label}/>}
  <details>
  <summary>{t("Stock at cost","የክምችት ዋጋ")} · {money(report.trial.wheat.closing+report.trial.goods.closing+report.trial.shop.closing)}</summary>
  <p>{to} · {t("Wheat plus recorded batch payments. Flour and bran share the batch cost by weight. Shop stock remains a factory asset.","ስንዴና የተመዘገቡ የምርት ወጪዎች። ዱቄትና ፉርሽካ ወጪውን በክብደት ይጋራሉ። በሱቅ ያለ ክምችት የፋብሪካው ንብረት ነው።")}</p>
@@ -364,4 +365,33 @@ function CapitalDetail({movement,t,money}:{movement:ReturnType<typeof ledger>["m
  </article>)}
  {Math.max(assets.length,loans.length)>limit&&<button type="button" onClick={()=>more(limit+10)}>{t("Show more","ተጨማሪ አሳይ")}</button>}
  </div>;
+}
+
+function ProductionPayments({payments,money,t,label}:{payments:ReturnType<typeof ledger>["payments"];
+ money:(n:number)=>string;t:(en:string,am:string)=>string;label:(fund:"cash"|"bank"|"mobile")=>string}){
+ const [open,expand]=useState(false);
+ const [query,search]=useState("");
+ const [limit,more]=useState(10);
+ const [selected,select]=useState("");
+ const q=query.trim().toLowerCase();
+ const matches=useMemo(()=>open?payments.entries.filter(p=>!q||p.reference.toLowerCase().includes(q)||
+  p.note.toLowerCase().includes(q)||p.shares.some(s=>s.lot.toLowerCase().includes(q))):[],[open,q,payments]);
+ return <details onToggle={e=>expand(e.currentTarget.open)} style={{overflowWrap:"anywhere"}}>
+  <summary>{t("Production payments by batch","የምርት ክፍያዎች በባች")} · {money(payments.paid)}</summary>
+  {!payments.valid?<p role="alert">{t("Check payment amounts and batch weights before closing.","ከመዝጋትዎ በፊት ክፍያዎችንና የባች ክብደትን ያረጋግጡ።")}</p>:open&&<>
+   <p>{t("Each payment is split by flour and bran weight. Search shows the whole payment. The period total stays the same.","ክፍያው በዱቄትና በፉርሽካ ክብደት ይከፈላል። ፍለጋው ሙሉ ክፍያውን ያሳያል። የጊዜው ድምር አይቀየርም።")}</p>
+   <label>{t("Find payment, note or batch","ክፍያ፣ ማስታወሻ ወይም ባች ይፈልጉ")}<input type="search" value={query} onChange={e=>{search(e.target.value);more(10);select("")}}/></label>
+   {!matches.length&&<p>{t("No matching payments","ተዛማጅ ክፍያ የለም")}</p>}
+   {matches.slice(0,limit).map(p=><article key={p.reference}>
+    <button type="button" aria-expanded={selected===p.reference} onClick={()=>select(selected===p.reference?"":p.reference)}>
+     {p.date} · {p.reference} · {money(p.total)}
+    </button>
+    {selected===p.reference&&<>
+     <p>{p.note} · {label(p.funds)}</p>
+     {p.shares.map(s=><div key={s.lot}>{s.lot} · {s.grams/1000} {t("kg","ኪግ")} · {money(s.cents)}</div>)}
+    </>}
+   </article>)}
+   {matches.length>limit&&<button type="button" onClick={()=>more(limit+10)}>{t("Show more","ተጨማሪ አሳይ")}</button>}
+  </>}
+ </details>;
 }
