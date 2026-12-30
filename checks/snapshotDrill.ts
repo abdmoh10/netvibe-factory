@@ -57,14 +57,24 @@ try {
 		await app.batch(statements.map(row => app.prepare(String(row.sql))));
 		await app.prepare("INSERT INTO workplaces VALUES ('mill','main','Demo','East','owner','mill')").run();
 		const journal:State["events"]=[];
-  const {sale,invoice}=await millScenario(async(actor,command)=>{
+  async function append(actor:string,command:State["events"][number]["command"],date:string){
    const id=crypto.randomUUID();
-   const time="2026-12-01T08:00:00Z";
+   const time=date+"T08:00:00Z";
    await app.prepare("INSERT INTO journal (tenant,branch,seq,id,actor,time,payload) VALUES ('mill','main',?,?,?,?,?)")
     .bind(journal.length+1,id,actor,time,JSON.stringify(command)).run();
    journal.push({id,actor,time,command});
    return id;
-  });
+  }
+  // A completed financing cycle before the operating demo leaves bank cash at zero.
+  const flow={action:"capitalFlow",funds:"bank",note:"Synthetic"} as const;
+  const loanId=await append("owner",{...flow,kind:"borrow",reference:"L1",cents:10000},"2026-09-12");
+  const assetId=await append("owner",{...flow,kind:"equipment",reference:"A1",cents:9000,months:3},"2026-09-13");
+  await append("owner",{action:"disposeEquipment",funds:"bank",assetId,note:"Synthetic",reference:"D1",cents:9500},"2026-11-14");
+  await append("owner",{...flow,kind:"repay",loanId,reference:"R1",cents:10500,interestCents:500},"2026-11-15");
+  const {sale,invoice}=await millScenario((actor,command)=>append(actor,command,"2026-12-01"));
+  for(const through of ["2026-09-30","2026-10-31","2026-11-30"]){
+   await append("owner",{action:"closePeriod",through,entries:journal.length},"2026-12-02");
+  }
   const scope={tenant:"mill",branch:"main",industry:"mill",role:"owner"} as const;
   const before=ledger(scope,journal,"2026-12-01","2026-12-31");
   assert.equal(before.reconciled,true);
@@ -122,6 +132,14 @@ try {
     id:String(row.id),actor:String(row.actor),time:String(row.time),command:JSON.parse(String(row.payload))
    }));
    assert.deepEqual(events,journal);
+   const october=ledger(scope,events,"2026-10-01","2026-10-31");
+   assert.equal(october.reconciled,true);
+   assert.equal(october.movement.assets[0].closing,6000);
+   const november=ledger(scope,events,"2026-11-01","2026-11-30");
+   assert.equal(november.reconciled,true);
+   assert.deepEqual([november.gain,november.result,november.investing,november.financing,november.operatingCash],[3500,3000,9500,-10000,-500]);
+   assert.equal(november.flow.closing,20000);
+   console.log("Recovered closed mill periods, depreciation, disposal, principal and interest passed");
    const after=ledger(scope,events,"2026-12-01","2026-12-31");
    assert.deepEqual(after,before);
    assert.equal(after.result,2700);

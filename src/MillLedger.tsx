@@ -8,6 +8,7 @@ import {unresolvedReviews,closedThrough,monthEnd,type State} from "./domain";
 import type {Scope} from "./access";
 
 export function MillLedger({site,events,lots,today,t,w,money,closeMonth,saveCode,blocked,readOnly=false}:{readOnly?:boolean;blocked:boolean;closeMonth:(date:string)=>void;saveCode:(change:{account:Account;code:string;previousCode:string})=>void;site:Scope;lots:State["lots"];events:State["events"];today:string;t:(a:string,b:string)=>string;w:(key:string)=>string;money:(n:number)=>string}){
+ const [capitalOpen,expandCapital]=useState(false);
  const [inspect,setInspect]=useState<Account>("cash");
  const [activityOpen,expand]=useState(false);
  const [lineLimit,moreLines]=useState(15);
@@ -210,12 +211,12 @@ export function MillLedger({site,events,lots,today,t,w,money,closeMonth,saveCode
  {w("draw")} (−) · {money(report.trial.capital.debit)}<br/>
  {t("Period result","የጊዜው ውጤት")} · {money(report.result)}<br/>
  <strong>{t("Closing equity","መዝጊያ የባለቤት ድርሻ")} · {money(report.closingEquity)}</strong></p>
- <details><summary>{w("capitalFlow")}</summary>
- <p>{label("equipment")} · {money(report.trial.equipment.closing)}<br/>{label("accumulated")} · {money(-report.trial.accumulated.closing)}</p>
- {report.retired.map(r=><p key={r.reference}>{r.date} · {r.asset} → {r.reference}<br/>{t("Book value / received","ቀሪ ዋጋ / የተቀበሉት")} · {money(r.book)} / {money(r.proceeds)}</p>)}
- {report.assetsHeld.map(a=><p key={a.reference}>{a.acquired} · {a.reference} · {a.note}<br/>{t("Cost / book value","ግዢ / ቀሪ ዋጋ")} · {money(a.cost)} / {money(a.book)}</p>)}
- <strong>{label("loan")} · {money(-report.trial.loan.closing)}</strong>
- {Array.from(report.loans).map(([id,l])=><div key={id}>{l.reference} · {money(l.due)}</div>)}
+ <details onToggle={e=>expandCapital(e.currentTarget.open)}>
+ <summary>{w("capitalFlow")}</summary>
+ <p>{label("equipment")} · {money(report.trial.equipment.closing)}<br/>{label("accumulated")} · {money(-report.trial.accumulated.closing)}<br/>
+ {label("loan")} · {money(-report.trial.loan.closing)}</p>
+ {!report.capitalValid?<p role="alert">{t("Check equipment and loan totals before closing.","ከመዝጋትዎ በፊት የመሣሪያና የብድር ድምር ያረጋግጡ።")}</p>:
+ capitalOpen&&<CapitalDetail key={prefix} movement={report.movement} t={t} money={money}/>}
  </details>
  <p>{label("capital")} · {money(report.capital)}</p>
  <p>{t("Assets","ንብረት")} · {money(report.assets)}<br/>{t("Liabilities","ዕዳ")} · {money(report.liabilities)}<br/>{t("Cumulative result","ድምር ውጤት")} · {money(report.earnings)}</p>
@@ -317,4 +318,35 @@ function TradePanel({trade,t,money}:{trade:ReturnType<typeof ledger>["trade"];t:
    {matches.length>limit&&<button type="button" onClick={()=>more(limit+10)}>{t("More accounts","ተጨማሪ ሂሳቦች")}</button>}
   </>}
  </details>;
+}
+
+function CapitalDetail({movement,t,money}:{movement:ReturnType<typeof ledger>["movement"];t:(en:string,am:string)=>string;money:(n:number)=>string}){
+ const [limit,more]=useState(10);
+ const {assets,loans,funds:f}=movement;
+ return <div style={{overflowWrap:"anywhere"}}>
+ <p>{t("Owner deposits / withdrawals","የባለቤት ገቢ / ወጪ")} · {money(f.contributed)} / {money(f.drawn)}</p>
+ {loans.length>0&&<p>{t("Only principal reduces debt. Paid interest is an operating expense.","ዕዳን የሚቀንሰው የዋናው ብድር ክፍያ ብቻ ነው። የተከፈለ ወለድ የሥራ ወጪ ነው።")}</p>}
+ {loans.slice(0,limit).map(l=><article key={l.reference}>
+ <strong>{l.reference} · {t("Principal remaining","ቀሪ ዋና ዕዳ")} · {money(l.closing)}</strong>
+ <div>{t("Opening loan","መነሻ ብድር")} · {money(l.opening)}</div>
+ <div>{t("Borrowed","የተበደሩት")} · {money(l.borrowed)}</div>
+ <div>{t("Principal paid","የተከፈለ ዋና ዕዳ")} · {money(l.principal)}</div>
+ <div>{t("Interest paid","የተከፈለ ወለድ")} · {money(l.interest)}</div>
+ </article>)}
+ {assets.length>0&&<p>{t("Depreciation starts the month after purchase and stops before the disposal month.","የዋጋ ቅናሽ ከግዢው ቀጣይ ወር ጀምሮ እስከ ማስወገጃው ወር በፊት ይሰላል።")}</p>}
+ {assets.slice(0,limit).map(a=><article key={a.reference}>
+ <strong>{a.reference} · {a.note}</strong>
+ <div>{a.acquired} · {money(a.cost)} · {a.months} {t("months","ወራት")}</div>
+ <div>{t("Opening book value","መነሻ የመዝገብ ዋጋ")} · {money(a.opening)}</div>
+ {a.added>0&&<div>{t("Purchase","ግዢ")} · {money(a.added)}</div>}
+ <div>{t("Period depreciation","የጊዜው የዋጋ ቅናሽ")} · {money(a.charge)}</div>
+ {a.exit&&<>
+ <div>{a.exit.date} · {a.exit.reference}</div>
+ <div>{t("Book value / received","ቀሪ ዋጋ / የተቀበሉት")} · {money(a.removed)} / {money(a.exit.proceeds)}</div>
+ <div>{t("Gain or loss","ትርፍ ወይም ኪሳራ")} · {money(a.exit.proceeds-a.removed)}</div>
+ </>}
+ <strong>{t("Closing book value","መዝጊያ የመዝገብ ዋጋ")} · {money(a.closing)}</strong>
+ </article>)}
+ {Math.max(assets.length,loans.length)>limit&&<button type="button" onClick={()=>more(limit+10)}>{t("Show more","ተጨማሪ አሳይ")}</button>}
+ </div>;
 }
