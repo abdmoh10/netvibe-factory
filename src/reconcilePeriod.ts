@@ -11,7 +11,8 @@ export function periodChecks(book:ReturnType<typeof ledger>,state:State,end:stri
  return {
   closeBalances:book.reconciled&&book.assets===book.liabilities+book.closingEquity&&
    book.capital+book.earnings===book.closingEquity,
-  closeProduction:movementMatches(mill.batchFlow,book)&&book.trial.wheat.debit===mill.purchases&&
+  closeProduction:book.wheatValid&&book.wheatFlow.totals.received===mill.received&&
+   book.wheatFlow.totals.used===mill.used&&movementMatches(mill.batchFlow,book)&&book.trial.wheat.debit===mill.purchases&&
    book.trial.cost.debit===mill.productCost.flour+mill.productCost.bran,
   closeIncome:book.trial.revenue.credit===mill.revenue&&book.gain===mill.gain&&
    book.result===mill.estimated&&book.interestPaid===mill.interestPaid&&

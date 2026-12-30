@@ -158,6 +158,7 @@ export function MillLedger({site,events,lots,today,t,w,money,closeMonth,saveCode
  <div>{t("Other expenses paid","ሌሎች የተከፈሉ ወጪዎች")} · {money(report.direct.expenses)}</div><div>{w("interestCents")} · {money(report.interestPaid)}</div><div>{w("draw")} · {money(report.trial.capital.debit)}</div><div>{label("loan")} (−) · {money(report.trial.loan.debit)}</div><div>{label("equipment")} · {money(report.trial.equipment.debit)}</div>
  </details>
  <p>{t("Net cash movement","የገንዘብ ለውጥ")} · {money(report.netCash)}</p>
+ {!readOnly&&report.wheatFlow.rows.length>0&&<WheatLots key={"wheat-"+prefix} flow={report.wheatFlow} valid={report.wheatValid} t={t} money={money}/>}
  {!readOnly&&report.payments.entries.length>0&&<ProductionPayments key={"payments-"+prefix} payments={report.payments} money={money} t={t} label={label}/>}
  <details>
  <summary>{t("Stock at cost","የክምችት ዋጋ")} · {money(report.trial.wheat.closing+report.trial.goods.closing+report.trial.shop.closing)}</summary>
@@ -392,6 +393,47 @@ function ProductionPayments({payments,money,t,label}:{payments:ReturnType<typeof
     </>}
    </article>)}
    {matches.length>limit&&<button type="button" onClick={()=>more(limit+10)}>{t("Show more","ተጨማሪ አሳይ")}</button>}
+  </>}
+ </details>;
+}
+
+function WheatLots({flow,valid,t,money}:{flow:ReturnType<typeof ledger>["wheatFlow"];valid:boolean;
+ t:(en:string,am:string)=>string;money:(cents:number)=>string}){
+ const [open,expand]=useState(false);
+ const [query,find]=useState("");
+ const [selected,choose]=useState("");
+ const [limit,more]=useState(10);
+ const [runLimit,show]=useState(12);
+ const q=query.trim().toLowerCase();
+ const rows=useMemo(()=>open?flow.rows.filter(r=>!q||[r.lot,r.supplier].some(v=>v.toLowerCase().includes(q))||
+  r.runs.some(x=>x.batch.toLowerCase().includes(q)||(x.batch+"-B").toLowerCase()===q)):[],[open,flow,q]);
+ const kg=(n:number)=>n/1000+" "+t("kg","ኪግ");
+ const amounts=(grams:number,cents:number)=>kg(grams)+" · "+money(cents);
+ return <details onToggle={e=>expand(e.currentTarget.open)} style={{overflowWrap:"anywhere"}}>
+  <summary>{t("Wheat by supplier lot","ስንዴ በአቅራቢ ሎት")} · {kg(flow.totals.remaining)}</summary>
+  {!valid?<p role="alert">{t("Check wheat quantities and costs before closing.","ከመዝጋትዎ በፊት የስንዴ መጠንና ዋጋ ያረጋግጡ።")}</p>:open&&<>
+   <p>{t("Closing stock includes held and blocked wheat. Milling costs here include wheat only.","የመዝጊያ ክምችት በጥበቃ ላይ ያለና የታገደ ስንዴን ያካትታል። እዚህ የሚታየው የስንዴ ወጪ ብቻ ነው።")}</p>
+   <label>{t("Find wheat lot, supplier or output batch","የስንዴ ሎት፣ አቅራቢ ወይም የምርት ባች ይፈልጉ")}<input type="search" value={query} onChange={e=>{find(e.target.value);choose("");more(10)}}/></label>
+   {!rows.length&&<p>{t("No matching lots","ተዛማጅ ሎት የለም")}</p>}
+   {rows.slice(0,limit).map(r=><article key={r.id}>
+    <button type="button" aria-expanded={selected===r.id} onClick={()=>{choose(selected===r.id?"":r.id);show(12)}}>
+     {r.lot} · {r.supplier} · {kg(r.remaining)}
+    </button>
+    {selected===r.id&&<>
+     <p>{t("Received on","የገባበት ቀን")} · {r.date}<br/>{t("Expiry","የሚያበቃበት ቀን")} · {r.expiry}</p>
+     {!r.checks.length&&<p>{t("Awaiting quality approval","የጥራት ማረጋገጫ ይጠብቃል")}</p>}
+     {r.checks.map(c=><div key={c.action}>{c.date} · {c.action==="release"?t("Approved","ጸድቋል"):t("Blocked","ታግዷል")} · {c.record}</div>)}
+     <p>{t("Opening","መነሻ")} · {amounts(r.opening,r.openingCost)}<br/>
+     {t("Purchased","የተገዛ")} · {amounts(r.received,r.purchase)}<br/>
+     {t("Milled","የተፈጨ")} · {amounts(r.used,r.material)}<br/>
+     <strong>{t("Closing","መዝጊያ")} · {amounts(r.remaining,r.value)}</strong></p>
+     {r.runs.slice(0,runLimit).map(x=><p key={x.batch}>{x.date} · {amounts(x.grams,x.cents)}<br/>
+      {t("Flour","ዱቄት")} · {x.batch} · {kg(x.flour)}<br/>
+      {t("Bran","ፉርሽካ")} · {x.batch}-B · {kg(x.bran)}</p>)}
+     {r.runs.length>runLimit&&<button type="button" onClick={()=>show(runLimit+12)}>{t("More batches","ተጨማሪ ባቾች")}</button>}
+    </>}
+   </article>)}
+   {rows.length>limit&&<button type="button" onClick={()=>more(limit+10)}>{t("Show more","ተጨማሪ አሳይ")}</button>}
   </>}
  </details>;
 }
