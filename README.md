@@ -1,5 +1,7 @@
 # NetVibeFactory
 
+After a successful mill retry, the home screen links to confirmed receipts and internal transfer notes from that batch. Staff see only their own entries still in the latest twenty dispatches. Dismissing the links leaves history intact. Synthetic tests cover scope and partial payments. Check a dropped acknowledgement on signed-in staging and physical devices before release.
+
 Mill reconnect checks pending entries before sending each retry and compares the ordered queue inside the transaction that clears it. If another tab changes the queue, reload the branch and retry remaining entries. Removing a local copy cannot cancel a request already sent. Synthetic tests simulate removal, a new sale during refresh and competing syncs. Confirm on physical devices separately.
 
 The [retention watchdog](docs/RECOVERY.md#missed-daily-copy) detects missing daily results, incorrect coverage and changed ciphertext without a snapshot key. External scheduling and alert delivery remain unverified.
