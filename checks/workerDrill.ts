@@ -126,11 +126,6 @@ try {
 	}
 	console.log("Verified routed shell files", Object.keys(digests).length);
 	const db = await mf.getD1Database("DB");
-	// Discover only the emulator's own objects before installing any Factory SQL.
-	const baseline = await db.prepare(schemaPreflight()).all();
-	const internal = baseline.results.filter(row => row.result === "unexpected");
-	assert(internal.every(row => row.kind === "table" && /^_(mf|cf)_/i.test(String(row.object_name))), JSON.stringify(internal));
-	console.log("Local D1 internal tables", JSON.stringify(internal));
 	const source = new DatabaseSync(":memory:");
 	migrate(source);
 	const schema = source
@@ -141,9 +136,8 @@ try {
 	source.close();
 	await db.batch(schema.map((row) => db.prepare(String(row.sql))));
 	const comparison = await db.prepare(schemaPreflight()).all();
-	assert.deepEqual(comparison.results.filter(row=>row.result === "unexpected"), internal);
-	assert.equal(comparison.results.filter(row => row.result === "match").length, schema.length, JSON.stringify(comparison.results));
-	assert.equal(comparison.results.length, schema.length + internal.length);
+	assert.equal(comparison.results.length, schema.length, JSON.stringify(comparison.results));
+	assert(comparison.results.every(row => row.result === "match"), JSON.stringify(comparison.results));
 	console.log("Local D1 schema matches Factory tables, indexes and triggers");
 	await db
 		.prepare(

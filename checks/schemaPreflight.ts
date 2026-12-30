@@ -24,7 +24,7 @@ actual AS (
  SELECT type AS kind, name AS object_name,
  hex(replace(sql,char(13)||char(10),char(10))) AS definition
  FROM sqlite_schema WHERE sql IS NOT NULL AND name NOT GLOB 'sqlite_*'
- AND NOT (type='table' AND name IN ('_cf_KV','d1_migrations'))
+ AND NOT (type='table' AND name IN ('_cf_KV','_cf_METADATA','d1_migrations'))
 ),
 comparison AS (
  SELECT e.kind, e.object_name,

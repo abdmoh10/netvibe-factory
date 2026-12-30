@@ -13,7 +13,7 @@ test("Factory schema comparison detects changed protections even at identical ob
 		assert.equal(check().length, 14);
 		assert(check().every(row => row.result === "missing"));
 		migrate(db);
-		db.exec("CREATE TABLE _cf_KV(k TEXT); CREATE TABLE d1_migrations(id INTEGER);");
+		db.exec("CREATE TABLE _cf_KV(k TEXT); CREATE TABLE _cf_METADATA(k TEXT); CREATE TABLE d1_migrations(id INTEGER);");
 		db.exec("INSERT INTO reviewers VALUES('private-synthetic-value')");
 		db.exec("PRAGMA query_only=ON");
 		assert(check().every(row => row.result === "match"));
