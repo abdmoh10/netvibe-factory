@@ -1,5 +1,7 @@
 # NetVibeFactory
 
+The native mill drill saves an expense offline and drops the first response after the server commits it. Retrying must send the same request and leave exactly one journal entry. The disposable hosted Windows runner also installs the synthetic per-user NSIS package, compares the EXE and app archive with the build, and reinstalls the same version while the encrypted entry is pending. No installer is distributed. Trusted signing, cross-version upgrades, physical devices and authenticated staging still need separate evidence.
+
 PR #84 cleared the unchanged 100,000-byte sign-in limit at 95,420 compressed bytes in the staging-configured build. The [staging check](https://github.com/abdmoh10/netvibe-factory/actions/runs/52703212157/job/163110388964) matched revision 2db2b5e5b165 across API and shell and verified all 20 files.
 
 Android and Windows staging builds use only https://netvibefactory-staging.netvibefactory.workers.dev for the Factory API. The intercepted synthetic host requires both fixture settings. Node 24 packaging pins the complete script and stylesheet list to the local page with SHA-256. An incomplete or mismatched list fails the offline check. Preserve the app profile and pending records if this happens. Do not clear storage. This check detects inconsistent files and still requires a trusted signed installer. Real owner and staff staging sessions, installed device restarts, recovery evidence and production checks remain open.
