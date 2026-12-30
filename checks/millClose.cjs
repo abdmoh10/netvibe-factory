@@ -14,6 +14,12 @@ module.exports = async function checkClose(context,url){
    export async function show(lang){
     const steps=await demoMill(false);
     const events=steps[steps.length-1].snapshot.events;
+    const loanId="31000000-0000-4000-8000-000000000001";
+    const add=(id,command)=>events.push({id,actor:"owner",time:"2026-12-30T10:00:00Z",command});
+    const flow={action:"capitalFlow",note:"Synthetic",funds:"bank"};
+    add(loanId,{...flow,kind:"borrow",cents:10000,reference:"Bank"});
+    add("31000000-0000-4000-8000-000000000002",{...flow,kind:"repay",loanId,cents:2300,interestCents:300,reference:"Payment"});
+    add("31000000-0000-4000-8000-000000000003",{...flow,kind:"equipment",cents:7000,months:10,reference:"Scale"});
     root.render(<MillLedger lots={steps[steps.length-1].snapshot.lots} key={lang} site={demoSite} events={events} today="2027-01-02"
      t={(en,am)=>lang?am:en} w={key=>words[key]?.[lang]??key}
      money={v=>(v/100).toFixed(2)+" ETB"} blocked={false}
@@ -37,6 +43,9 @@ module.exports = async function checkClose(context,url){
    await page.getByRole("button",{name:/Demo buyer.*22\.00/}).click();
    await page.getByText(lang?/ወዲያው የተከፈለ.*50\.00/:/Paid immediately.*50\.00/).waitFor();
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   await summary(lang?"መሣሪያ፣ ብድርና ካፒታል":"Equipment, loans and capital").click();
+   await page.getByText(lang?/ቀሪ ዋና ዕዳ.*80\.00/:/Principal remaining.*80\.00/).waitFor();
+   await page.getByText(lang?/መዝጊያ የመዝገብ ዋጋ.*70\.00/:/Closing book value.*70\.00/).waitFor();
    await summary(lang?"የክምችት ዋጋ":"Stock at cost").click();
    await page.getByRole("button",{name:lang?/ክምችት ይቁጠሩ/:/Count stock/}).click();
    const bran=page.getByLabel(/F-B · /);

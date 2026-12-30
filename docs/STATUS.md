@@ -1,5 +1,9 @@
 # Development status · 30 December 2026
 
+Mill owner → General ledger → Equipment, loans and capital. See opening principal, borrowing, repayments, interest and remaining principal per loan, including loans paid off this period. Equipment shows opening value, purchases, depreciation, disposal proceeds, gain or loss and closing value. A separate elapsed-month calculation checks the monthly postings at close and recovery. Straight-line charges start at the end of the first month after acquisition and exclude the disposal month. Paid interest is operating cash, principal is financing and equipment cash is investing. No new entries or changes to staff reports.
+
+PRs #70 and #71 passed combined CI with 130 tests and synthetic restore. Public staging revision 6776a96f9bd1 verified. Signed-in staging, signed packages, physical devices, independent retention and live alert delivery remain separate release checks.
+
 Mill owner → General ledger → Customer and supplier statements. Search by name or period entry (lot, record ID or settlement reference). The selected period shows opening debt, gross sales including recorded VAT or wheat purchases, immediate payments, settlements and running amounts due. Fully paid activity stays visible. Registered buyers use their ID. Other names, including imported opening debt, group by exact spelling and direction only, so check namesakes against individual records. Own-shop movements are excluded. Branch close and recovery check the movements against receivables and payables and compare each outstanding invoice. Only unpaid purchases enter payables. No changes to staff reports, stored records or sync.
 
 PR #68 passed 124 tests and synthetic restore after correcting the shop reference and required bran in test fixtures. Staging and production acceptance remain separate.
