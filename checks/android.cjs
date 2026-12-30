@@ -90,7 +90,18 @@ function verifyApk(path) {
 if (require.main === module) {
 	verifyProject()
 		.then(() => {
-			if (process.argv[2]) verifyApk(process.argv[2]);
+			if (process.argv[2]) {
+				verifyApk(process.argv[2]);
+				if (process.env.GITHUB_ACTIONS === "true" && process.env.VITE_FIREBASE_API_KEY === "synthetic") {
+					const { verifyAndroid, androidInfo } = require("./nativeSigning.cjs");
+					const base = join(process.env.ANDROID_HOME, "build-tools");
+					const tools = readdirSync(base).filter(name => /^\d+\.\d+\.\d+$/.test(name))
+						.sort((a,b) => a.localeCompare(b,"en",{numeric:true})).at(-1);
+					const info = androidInfo(process.argv[2], join(base,tools));
+					assert.throws(() => verifyAndroid(...info, "0".repeat(64), "0"), /Debug APK|Debug certificate/);
+					console.log("Synthetic debug APK rejected by the Android signing check");
+				}
+			}
 		})
 		.catch((e) => {
 			console.error(e);
