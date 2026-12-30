@@ -7,14 +7,15 @@ const keys = createRemoteJWKSet(
 		"https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com",
 	),
 );
+declare const __FACTORY_SHELL__:string;
 export default {
-	fetch(
+ async fetch(
 		request: Request,
 		env: { DB: D1Database; FIREBASE_PROJECT_ID: string },
 	) {
 		const project = env.FIREBASE_PROJECT_ID;
 		if (!project || !env.DB) return new Response(null, { status: 503 });
-		return api(
+		const response=await api(
 			{
 				async query(sql, ...args) {
 					return (
@@ -64,5 +65,10 @@ export default {
 					: "";
 			},
 		).fetch(request);
+  if(response.status===401&&request.method==="GET"&&
+   project==="netvibefactory-staging"&&typeof __FACTORY_SHELL__==="string"){
+   response.headers.set("X-Factory-Shell",__FACTORY_SHELL__);
+  }
+  return response;
 	},
 };

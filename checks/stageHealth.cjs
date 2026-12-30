@@ -19,10 +19,18 @@ function verifyRevision(revisions,expected){
  }
  return actual;
 }
+function verifyApiShell(observed,shell,required){
+ if(!required&&observed.every(value=>value===null))return false;
+ assert(observed.length===2&&observed.every(value=>value===shell),
+  "Staging API and web shell do not match or the API build identifier is missing");
+ return true;
+}
 async function checkStage(send,expected) {
+ const observed=[];
  const revisions=new Set();
 	for (const path of ["/api", "/api/demo/mill"]) {
 		const denied = await send(path);
+  observed.push(denied.headers.get("x-factory-shell"));
 		assert.equal(denied.status, 401, path);
 		assert.match(denied.headers.get("cache-control") || "", /no-store/);
 		assert.equal((await denied.json()).error, "signin");
@@ -108,9 +116,13 @@ async function checkStage(send,expected) {
 	}
 	console.log("Public shell verified", match[1], files.length);
 	assert(workspace && mill, "Missing pending mill receipt screen on this build");
+ const matched=verifyApiShell(observed,match[1],expected!==undefined);
+ if(matched)console.log("Staging API matches web shell",match[1]);
+ else if(require.main===module)console.log("API build unverified. Legacy staging response.");
  if(expected!==undefined||require.main===module)return verifyRevision(revisions,expected);
 }
 module.exports = checkStage;
+module.exports.verifyApiShell=verifyApiShell;
 module.exports.stageRevision=stageRevision;
 module.exports.verifyRevision=verifyRevision;
 if (require.main === module)

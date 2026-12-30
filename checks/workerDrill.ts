@@ -67,7 +67,9 @@ const request = async (auth: string, body?: unknown) =>
 		...(body ? { method: "POST", body: JSON.stringify(body) } : {}),
 	});
 try {
-	await checkStage((path: string, init: RequestInit) =>
+ const anonymous=await mf.dispatchFetch("https://factory.invalid/api");
+ assert.equal(anonymous.headers.get("x-factory-shell"),null);
+ await checkStage((path: string, init: RequestInit) =>
 		mf.dispatchFetch("https://factory.invalid" + path, {
 			...init,
 			redirect: "manual",
@@ -240,4 +242,28 @@ try {
 	);
 } finally {
 	await mf.dispose();
+}
+
+// Exercise the built staging header in an isolated runtime with no external calls.
+const probe=new Miniflare({
+ modules:true,scriptPath:stage.main,compatibilityDate:stage.compatibility_date,
+ d1Databases:["DB"],bindings:{FIREBASE_PROJECT_ID:stage.vars.FIREBASE_PROJECT_ID},
+ outboundService:async()=>{throw Error("External call during anonymous shell check");}
+});
+try{
+ const version=readFileSync("dist/sw.js","utf8").match(/^const version="([^"]+)"/)?.[1];
+ assert(version);
+ const headers=[];
+ for(const path of ["/api","/api/demo/mill"]){
+  const result=await probe.dispatchFetch("https://factory.invalid"+path);
+  assert.equal(result.status,401);
+  headers.push(result.headers.get("x-factory-shell"));
+ }
+ assert.equal(checkStage.verifyApiShell(headers,version,true),true);
+ assert.throws(()=>checkStage.verifyApiShell([version,"old"],version,false));
+ assert.throws(()=>checkStage.verifyApiShell([null,null],version,true));
+ assert.equal(checkStage.verifyApiShell([null,null],version,false),false);
+ console.log("Staging API identity and mixed shell rejection passed");
+}finally{
+ await probe.dispose();
 }
