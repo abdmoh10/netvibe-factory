@@ -1,5 +1,7 @@
 # Offline delivery plan
 
+The native mill drill saves an expense offline and drops the first response after the server commits it. Retrying must send the same request and leave exactly one journal entry. The disposable hosted Windows runner also installs the synthetic per-user NSIS package, compares the EXE and app archive with the build, and reinstalls the same version while the encrypted entry is pending. No installer is distributed. Trusted signing, cross-version upgrades, physical devices and authenticated staging still need separate evidence.
+
 Android and Windows staging builds use only https://netvibefactory-staging.netvibefactory.workers.dev for the Factory API. The intercepted synthetic host requires both fixture settings. Node 24 packaging pins the complete script and stylesheet list to the local page with SHA-256. An incomplete or mismatched list fails the offline check. Preserve the app profile and pending records if this happens. Do not clear storage. This check detects inconsistent files and still requires a trusted signed installer. Real owner and staff staging sessions, installed device restarts, recovery evidence and production checks remain open.
 
 Sign-in keeps the 100,000-byte gzip limit. Owner setup and billing load together with the workspace after authentication, with the same sign-out path if files are unavailable. Offline installation still includes the complete shell. Mobile CI uses synthetic staging settings for the web build. Review high and critical npm findings against actual bundled code before release.

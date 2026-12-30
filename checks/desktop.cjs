@@ -12,7 +12,7 @@ const {
 const { tmpdir } = require("node:os");
 const { join, resolve } = require("node:path");
 const { _electron } = require("playwright-core");
-async function drill() {
+async function drill(installed) {
 	const dir = mkdtempSync(join(tmpdir(), "factory-desktop-"));
 	const client = join(dir, "client");
 	let app;
@@ -32,18 +32,27 @@ async function drill() {
 			missing
 				? renameSync(file, file + ".missing")
 				: renameSync(file + ".missing", file);
+		let launches = 0;
 		const restart = async () => {
 			if (app) await app.close();
-			const executablePath = require("../native/windows/node_modules/electron");
+			// The third launch follows an offline save. Exercise the installer
+			// with the pending, encrypted profile still on disk.
+			launches++;
+			if (installed && launches === 3) await installed.reinstall();
+			const executablePath = installed?.exe ?? require("../native/windows/node_modules/electron");
 			const args = [
 				"--user-data-dir=" + join(dir, "profile"),
 				"--disable-gpu",
 				...(process.platform === "linux" && !process.env.DISPLAY
 					? ["--ozone-platform=headless"]
 					: []),
-				client,
+				...(installed ? [] : [client]),
 			];
 			app = await _electron.launch({ executablePath, args, timeout: 20000 });
+			if (installed) {
+				assert(await app.evaluate(({ app }) => app.isPackaged));
+				assert.equal(await app.evaluate(({ app }) => app.getPath("userData")), join(dir, "profile"));
+			}
 			const page = await app.firstWindow();
 			await page.setViewportSize({ width: 1100, height: 760 });
 			await page
@@ -76,7 +85,7 @@ async function drill() {
 		await require("./nativeSession.cjs")(
 			await restart(),
 			"factory://desktop",
-			hide,
+			installed ? undefined : hide,
 			restart,
 		);
 		console.log(
@@ -88,4 +97,12 @@ async function drill() {
 		rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
 	}
 }
-drill();
+async function run() {
+	await drill();
+	if (process.platform === "win32" && process.env.GITHUB_ACTIONS === "true") {
+		const installed = await require("./installWindows.cjs")();
+		await drill(installed);
+		console.log("Installed Windows EXE preserved pending mill work across same-version reinstall");
+	}
+}
+run();
