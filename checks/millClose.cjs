@@ -38,6 +38,16 @@ module.exports = async function checkClose(context,url){
    const summary=name=>page.locator("summary").filter({hasText:name});
    await summary(lang?"ዋና መዝገብ":"General ledger").click();
    await page.getByRole("button",{name:lang?/ቀጥሎ የሚዘጋው/:/Next month to close/}).click();
+   const rates=summary(lang?"ሽያጭ በተጨማሪ እሴት ታክስ መጠን":"Sales by VAT rate");
+   await rates.click();
+   await summary(lang?"እያንዳንዱን ሽያጭ ያረጋግጡ":"Check individual sales").click();
+   const receipt=page.getByLabel(lang?"ደረሰኝ፣ ደንበኛ፣ የምርት ቡድን ወይም ቀን":"Receipt, customer, batch or date");
+   await receipt.fill("missing-sale");
+   await page.getByText(lang?"ተዛማጅ ሽያጭ የለም":"No matching sales").waitFor();
+   await receipt.fill("Demo buyer");
+   await page.getByText(lang?/የመጀመሪያ ዱቤ.*42\.00/:/Original credit.*42\.00/).waitFor();
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   await rates.click();
    await summary(lang?"የደንበኛና የአቅራቢ ሂሳብ ዝርዝር":"Customer and supplier statements").click();
    await page.getByLabel(lang?"የሂሳብ ዝርዝር ይፈልጉ":"Search statements").fill("C-1");
    await page.getByRole("button",{name:/Demo buyer.*22\.00/}).click();
