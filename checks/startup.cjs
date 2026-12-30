@@ -7,7 +7,11 @@ const assets = [
 ];
 if (!assets.some((a) => a.endsWith(".js"))) throw Error("Missing entry script");
 const bytes = assets.reduce(
-	(n, file) => n + gzipSync(readFileSync(`${dir}${file}`)).length,
+	(n, file) => {
+  const size=gzipSync(readFileSync(`${dir}${file}`)).length;
+  console.log("Startup asset",file,size);
+  return n+size;
+ },
 	gzipSync(html).length,
 );
 console.log("Initial compressed bytes", bytes);

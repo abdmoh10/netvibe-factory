@@ -12,7 +12,7 @@ async function generate() {
 		await sharp(Buffer.from(logo[1], "base64"))
 			.extract({ left: 86, top: 43, width: 212, height: 170 })
 			.resize(size, size, { fit: "contain", background: "#040a1f" })
-			.png({ palette: true, colours: 128 })
+			.png({ palette: true, colours: 32, dither: 0, compressionLevel: 9 })
 			.toFile(`${dir}/factory-${size}.png`);
 	}
 	const paths = [

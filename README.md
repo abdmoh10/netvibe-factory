@@ -1,5 +1,7 @@
 # NetVibeFactory
 
+The dependency update cleared the root npm audit but its first web build exceeded the sign-in limit at 103,971 bytes. The entry now keeps only sign-in labels. Demo, offline and authenticated screens load their complete bilingual labels on demand. The generated install icons use a smaller palette. The original in-app logo is unchanged. CI reports each initial asset separately.
+
 The 30 December staging check for PR #82 matched API and shell a766018bcb74, with all 20 files verified. The staging-configured web entry measured 97,167 gzip bytes. The synthetic API drill passed the sharing and revocation checks, chart configuration and the 200 / 481 / 342 ETB trial totals. Authenticated staging, physical devices and live recovery remain separate.
 
 For Miniflare 4.20260730.0, the root package pins the development-only Sharp 0.35.5, Undici 7.30.5 and ws 8.23.0 fixes. Recheck these overrides when updating Miniflare. The audit covers the root lockfile only. No major framework upgrades or forced fixes.

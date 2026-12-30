@@ -1,4 +1,6 @@
+import {entryWords} from "./entryWords";
 export const words: Record<string, [string, string]> = {
+ ...entryWords,
  capitalFlow:["Equipment, loans and capital","መሣሪያ፣ ብድርና ካፒታል"],
  contribute:["Owner contribution","የባለቤት ተጨማሪ ካፒታል"],draw:["Owner withdrawal","ባለቤት ያወጣው ገንዘብ"],interestCents:["Interest paid","የተከፈለ ወለድ"],
  disposeEquipment:["Sell or retire equipment","መሣሪያ ይሽጡ ወይም ከአገልግሎት ያውጡ"],
@@ -99,16 +101,12 @@ export const words: Record<string, [string, string]> = {
 	documentRef: ["Unique reference", "ልዩ መለያ"],
 	details: ["Details or report summary", "ዝርዝር ወይም የሪፖርት ማጠቃለያ"],
 	futureDate: ["Choose today or an earlier date.", "የዛሬን ወይም ያለፈ ቀን ይምረጡ።"],
-	reviewer: ["Payment reviewer", "የክፍያ አረጋጋጭ"],
 	pending: ["Pending", "በመጠባበቅ ላይ"],
 	approved: ["Approved", "ጸድቋል"],
 	setupError: [
 		"Check access, invitation or duplicate name.",
 		"መዳረሻ፣ ግብዣ ወይም ተደጋጋሚ ስም ያረጋግጡ።",
 	],
-	verify: ["Verify your email, then sign in.", "ኢሜይልዎን ያረጋግጡና ይግቡ።"],
-	newowner: ["New owner", "አዲስ ባለቤት"],
-	newstaff: ["New staff", "አዲስ ሠራተኛ"],
 	pack: ["Add pack size", "የማሸጊያ መጠን ያክሉ"],
 	packName: ["Pack name", "የማሸጊያ ስም"],
 	product: ["Product", "ምርት"],
@@ -125,11 +123,6 @@ export const words: Record<string, [string, string]> = {
 	sugar: ["Sugar", "ስኳር"],
 	waste: ["Waste", "ብክነት"],
 	extras: ["Other inputs", "ተጨማሪ ግብዓቶች"],
-	owner: ["Owner", "ባለቤት"],
-	operator: ["Production", "ምርት"],
-	store: ["Storekeeper", "የመጋዘን ሠራተኛ"],
-	quality: ["Quality", "ጥራት"],
-	sales: ["Sales", "ሽያጭ"],
 	bakery: ["Bakery", "ዳቦ ቤት"],
 	mill: ["Flour mill", "ዱቄት ፋብሪካ"],
 	dairy: ["Dairy", "ወተት ፋብሪካ"],
@@ -180,7 +173,6 @@ export const words: Record<string, [string, string]> = {
 		"Cannot read pending work. Keep this browser data and contact the owner.",
 		"በመጠበቅ ላይ ያለውን ሥራ ማንበብ አልተቻለም። የአሳሹን መረጃ ሳያጠፉ ባለቤቱን ያነጋግሩ።",
 	],
-	denied: ["Access denied", "መዳረሻ የለዎትም"],
 	staffName: [
 		"Choose a different username with 3–32 letters or numbers.",
 		"ከ3 እስከ 32 የላቲን ፊደላት ወይም ቁጥሮች ያሉት ሌላ ስም ይምረጡ።",
@@ -193,14 +185,7 @@ export const words: Record<string, [string, string]> = {
 		"Could not create the login. Check the connection and try a new username.",
 		"መለያው አልተፈጠረም። ግንኙነቱን ያረጋግጡና ሌላ ስም ይሞክሩ።",
 	],
- workspaceUnavailable:["Workspace files unavailable. Reconnect and reload before signing in again.","የሥራ ቦታ ፋይሎች አልተገኙም። እንደገና ከመግባትዎ በፊት ኢንተርኔት ያገናኙና ያድሱ።"],
- sessionCleanup:["Sign-out failed. Close this tab or app before sharing the device.","መውጣት አልተቻለም። መሣሪያውን ለሌላ ሰው ከመስጠትዎ በፊት ገጹን ወይም መተግበሪያውን ይዝጉ።"],
- signin: [
-		"Check username and password. Owners must verify their email.",
-		"ስምና የይለፍ ቃል ያረጋግጡ። ባለቤቶች ኢሜይላቸውን ያረጋግጡ።",
-	],
  alreadySaved:["Already saved. Local retry cleared.","ቀድሞ ተቀምጧል። ከዳግም ሙከራ ወረፋ ተወግዷል።"],
  retryKept:["Kept on this device. Use Retry sync.","በመሣሪያው ላይ ቆይቷል። እንደገና ያመሳስሉ።"],
  retryRemoved:["Local retry removed. Check history before entering it again.","የዳግም ሙከራ ቅጂ ተወግዷል። እንደገና ከማስገባትዎ በፊት ታሪኩን ያረጋግጡ።"],
-	retry: ["Check connection and retry.", "ግንኙነትዎን ያረጋግጡና ይድገሙ።"],
 };

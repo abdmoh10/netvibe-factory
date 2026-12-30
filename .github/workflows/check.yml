@@ -37,7 +37,7 @@ jobs:
           signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
           "$signer" verify "$apk"
   mill-mobile:
-    if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'verify/factory-clients-')
+    if: github.event_name == 'pull_request' && (startsWith(github.head_ref, 'verify/factory-clients-') || startsWith(github.head_ref, 'feat/factory-auth-'))
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
