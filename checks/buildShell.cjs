@@ -9,11 +9,32 @@ async function generate() {
 	if (!logo) throw Error("Missing brand image");
 	const sizes = [180, 192, 512];
 	for (const size of sizes) {
-		await sharp(Buffer.from(logo[1], "base64"))
-			.extract({ left: 86, top: 43, width: 212, height: 170 })
-			.resize(size, size, { fit: "contain", background: "#040a1f" })
-			.png({ palette: true, colours: 32, dither: 0, compressionLevel: 9 })
-			.toFile(`${dir}/factory-${size}.png`);
+  const image=sharp(Buffer.from(logo[1],"base64"))
+   .extract({left:86,top:43,width:212,height:170})
+   .resize(size,size,{fit:"contain",background:"#040a1f"});
+  const file=`${dir}/factory-${size}.png`;
+  if(size===180){
+   // The Apple touch icon is linked from every sign-in page. Reduce
+   // compression noise in the WebP source before lossless PNG encoding.
+   // Keep 16 levels per channel and preserve the original navy background.
+   const bg=[4,10,31];
+   const pixels=await image.flatten({background:"#040a1f"}).toColourspace("srgb").raw().toBuffer();
+   if(pixels.length!==size*size*3)throw Error("Unexpected touch icon channels");
+   const original=Buffer.from(pixels);
+   for(let i=0;i<pixels.length;i+=3){
+    const navy=bg.every((v,c)=>Math.abs(pixels[i+c]-v)<=10);
+    for(let c=0;c<3;c++)pixels[i+c]=navy?bg[c]:17*Math.round(pixels[i+c]/17);
+   }
+   await sharp(pixels,{raw:{width:size,height:size,channels:3}})
+    .png({compressionLevel:9,adaptiveFiltering:false}).toFile(file);
+   const result=await sharp(file).raw().toBuffer({resolveWithObject:true});
+   if(result.info.width!==size||result.info.height!==size||result.data.length!==original.length||
+    result.data.some((v,i)=>Math.abs(v-original[i])>10))throw Error("Touch icon differs from source");
+
+  }else{
+   await image.png({palette:true,colours:128,compressionLevel:9}).toFile(file);
+  }
+
 	}
 	const paths = [
 		"/",
