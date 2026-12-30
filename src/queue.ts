@@ -193,6 +193,23 @@ export function queue<T>(session: Session, s: Scope) {
 			await db.pending.bulkDelete(entries.map((p) => p.id));
 			return snapshot;
 		},
+  async checkRetry(id:string){
+   if(s.industry!=="mill")throw Error("denied");
+   const entry=(await list()).find(row=>row.id===id);
+   if(!entry)throw Error("deviceChanged");
+   const {command}=entry;
+   const url=path+"?inspect=retry"+(command.action==="archive"&&command.attachment?"&upload=report":"");
+   const snapshot=await request<T&Scope&{lots:unknown;retryCheck?:{id:string;status:string}}>(
+    session,url,{checkId:id,command},s.role);
+   const receipt=snapshot?.retryCheck;
+   if(!receipt||receipt.id!==id||snapshot.tenant!==s.tenant||snapshot.branch!==s.branch||
+    snapshot.role!==s.role||snapshot.industry!==s.industry||!Array.isArray(snapshot.lots))throw Error("retry");
+   const status=receipt.status;
+   if(status!=="saved"&&status!=="review"&&status!=="missing")throw Error("retry");
+   if(status==="saved"&&(command.action==="sell"||command.action==="transfer"))
+    verifyMillDispatches(s,snapshot,[id]);
+   return {snapshot,status};
+  },
 		async discard(id: string) {
 			await db.pending.where({ id, key }).delete();
 		},

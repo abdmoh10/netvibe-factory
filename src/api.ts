@@ -170,7 +170,8 @@ export function api(
 		// branch-wide sequence or other staff activity. Count only this actor.
 		const sync=s.industry==="mill"&&c.req.query("sync")==="1";
 		const ownCount=sync?state.events.reduce((n,e)=>n+Number(e.actor===uid),0):0;
-		if (c.req.method === "GET") {
+		const inspect=c.req.query("inspect")==="retry";
+		if (c.req.method === "GET"||inspect) {
 			const current = await db.query(
 				`${membership} AND tenant=? AND branch=? AND role=? AND industry=?`,
 				uid,
@@ -181,6 +182,22 @@ export function api(
 			);
 			if (!current.length) return c.json({ error: "denied" }, 403);
 
+   // Inspect without posting. A distinct body also fails closed on older Workers.
+   let retryCheck:{id:string;status:"saved"|"review"|"missing"}|undefined;
+   if(inspect){
+    if(s.industry!=="mill"||c.req.method!=="POST")return c.json({error:"denied"},403);
+    const input=z.strictObject({checkId:z.uuid(),command:schema}).safeParse(await c.req.json().catch(()=>null));
+    if(!input.success)return c.json({error:"fields"},400);
+    const {checkId:id,command}=input.data;
+    const event=state.events.find(e=>e.id===id);
+    if(event){
+     const stored=event.command.action==="review"?event.command.original:event.command;
+     if(event.actor!==uid||JSON.stringify(stored)!==JSON.stringify(command))return c.json({error:"retry"},409);
+    }
+    if((await db.query("SELECT 1 FROM journal WHERE tenant=? AND branch=? AND seq>? LIMIT 1",tenant,branch,last)).length)
+     return c.json({error:"retry"},409);
+    retryCheck={id,status:!event?"missing":event.command.action==="review"?"review":"saved"};
+   }
 			const finance=c.req.query("finance");
    const permissions=financePermissions(state.events);
    const delegated=s.industry==="mill"&&s.role!=="owner"&&permissions.size>0&&
@@ -230,6 +247,7 @@ export function api(
 				...s,
     ...(delegated?{financeRead:true}:{}),
     ...(sync?{ownCount}:{}),
+    ...(retryCheck?{retryCheck}:{}),
 				lots:
 					s.role === "sales"
 						? state.lots.map(
