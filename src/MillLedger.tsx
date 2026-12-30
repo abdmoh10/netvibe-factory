@@ -130,6 +130,21 @@ export function MillLedger({site,events,lots,today,t,w,money,closeMonth,saveCode
  <p>{t("Opening","መነሻ")} · {money(report.flow.opening)}<br/>{t("Received","የተቀበሉት")} · {money(report.flow.incoming)}<br/>{t("Paid","የተከፈለ")} · {money(report.flow.outgoing)}<br/>{t("Closing","መዝጊያ")} · {money(report.flow.closing)}</p>
  <details>
  <summary>{t("Receipts and payments","ገቢና ክፍያዎች")}</summary>
+ <details>
+ <summary>{t("Cash, bank and mobile money","ጥሬ ገንዘብ፣ ባንክና ሞባይል ገንዘብ")}</summary>
+ {!report.fundsValid?<p role="alert">{t("Check payment accounts before closing.","ከመዝጋትዎ በፊት የክፍያ ሂሳቦችን ያረጋግጡ።")}</p>:
+ (["cash","bank","mobile"] as const).map(key=>{
+  const a=report.fundActivity[key];
+  return <article key={key}>
+   <strong>{label(key)} · {money(a.closing)}</strong>
+   <div>{t("Opening","መነሻ")} · {money(a.opening)}</div>
+   <div>{t("Received","የተቀበሉት")} · {money(a.received)}</div>
+   <div>{t("Paid","የተከፈለ")} · {money(a.paid)}</div>
+   {a.transferIn>0&&<div>{t("Transferred in","ወደ ሂሳቡ የተዘዋወረ")} · {money(a.transferIn)}</div>}
+   {a.transferOut>0&&<div>{t("Transferred out","ከሂሳቡ የተዘዋወረ")} · {money(a.transferOut)}</div>}
+  </article>;
+ })}
+ </details>
  <strong>{t("Received","የተቀበሉት")} · {money(report.flow.incoming)}</strong>
  <div>{t("Paid at sale","በሽያጭ ጊዜ የተከፈለ")} · {money(report.direct.sales)}</div>
  <div>{t("Equipment proceeds","ከመሣሪያ ሽያጭ የተገኘ")} · {money(report.proceeds)}</div>

@@ -1,5 +1,9 @@
 # Development status · 30 December 2026
 
+Mill owner → General ledger → Receipts and payments → Cash, bank and mobile money. Each account shows its opening balance, external receipts and payments, transfers and closing balance. Close and isolated recovery cross-check gross movements per account against accepted commands, even if offsetting mistakes leave the same net cash. Internal transfers never count as external income or expense. Compare these books with actual counts and provider statements separately.
+
+PR #72 passed 132 tests, bilingual mobile checks, Windows checks and Android debug build. The synthetic D1 recovery drill restored three closed periods after simulated archive loss and verified equipment disposal, depreciation, loan principal and interest. This does not verify off-account retention or a live restore.
+
 Mill owner → General ledger → Equipment, loans and capital. See opening principal, borrowing, repayments, interest and remaining principal per loan, including loans paid off this period. Equipment shows opening value, purchases, depreciation, disposal proceeds, gain or loss and closing value. A separate elapsed-month calculation checks the monthly postings at close and recovery. Straight-line charges start at the end of the first month after acquisition and exclude the disposal month. Paid interest is operating cash, principal is financing and equipment cash is investing. No new entries or changes to staff reports.
 
 PRs #70 and #71 passed combined CI with 130 tests and synthetic restore. Public staging revision 6776a96f9bd1 verified. Signed-in staging, signed packages, physical devices, independent retention and live alert delivery remain separate release checks.
