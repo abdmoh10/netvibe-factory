@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { Response as LocalResponse, Miniflare } from "miniflare";
+import { schemaPreflight } from "./schemaPreflight";
 import { migrate } from "./serverRecovery";
 
 const project = "factory-synthetic";
@@ -134,6 +135,10 @@ try {
 		.all();
 	source.close();
 	await db.batch(schema.map((row) => db.prepare(String(row.sql))));
+	const comparison = await db.prepare(schemaPreflight()).all();
+	assert.equal(comparison.results.length, schema.length);
+	assert(comparison.results.every(row => row.result === "match"));
+	console.log("Local D1 schema matches Factory tables, indexes and triggers");
 	await db
 		.prepare(
 			"INSERT INTO workplaces VALUES ('demo','main','Sample','North','owner','mill')",
