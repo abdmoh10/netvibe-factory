@@ -6,7 +6,7 @@ import {millScenario} from "../tests/millScenario";
 import {balances,type State} from "../src/domain";
 import {ledger} from "../src/ledger";
 import { archiveSchema, d1Archive } from "../src/snapshots/d1";
-import { verifyPair } from "../src/snapshots/d1Monitor";
+import d1Monitor, { verifyPair } from "../src/snapshots/d1Monitor";
 // No account, network storage, or production configuration is used by this drill.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -135,6 +135,49 @@ try {
         assert.equal(memory.sites,1);
         const fixtureKey = await retentionKey(key);
         const original = await openSnapshot(bytes,fixtureKey,source);
+        // Isolated namespace in the temporary stores. Only synthetic empty
+        // snapshots are needed to exercise the UTC boundary and marker checks.
+        const clockSource="netvibe-factory-deadline";
+        const clockEnv={...bindings,FACTORY_SOURCE:clockSource};
+        const cutoff=Date.parse("2027-01-01T01:30:00.000Z");
+        async function point(created:string,verified:string,folder=created.slice(0,10)) {
+         const data=structuredClone(original);
+         data.created=created;
+         data.source=clockSource;
+         for(const rows of Object.values(data.rows)) rows.length=0;
+         const file=await seal(data,fixtureKey);
+         const path=clockSource+"/"+folder+"/"+crypto.randomUUID()+".nvfs";
+         const marker=new TextEncoder().encode(JSON.stringify({created,verified,path,bytes:file.length}));
+         return async (store:typeof primary)=>{
+          const archive=d1Archive(store);
+          await archive.write(path,file);
+          await archive.write(path+".verified",marker);
+         };
+        }
+        const yesterday=await point("2026-12-31T00:15:00.000Z","2026-12-31T00:15:01.000Z");
+        await yesterday(primary);
+        await yesterday(secondary);
+        await verifyPair(clockEnv,cutoff-1);
+        await assert.rejects(verifyPair(clockEnv,cutoff),/Daily pair missing/);
+        const disguised=await point("2026-12-31T00:16:00.000Z","2026-12-31T00:16:01.000Z","2027-01-01");
+        await disguised(primary);
+        await disguised(secondary);
+        await assert.rejects(verifyPair(clockEnv,cutoff),/Daily pair missing/);
+        const today=await point("2027-01-01T00:15:00.000Z","2027-01-01T00:15:01.000Z");
+        await today(primary);
+        await assert.rejects(verifyPair(clockEnv,cutoff),/Archive mismatch/);
+        await today(secondary);
+        await verifyPair(clockEnv,cutoff);
+        const early=await point("2027-01-01T00:16:00.000Z","2027-01-01T00:15:00.000Z");
+        await early(primary);
+        await assert.rejects(verifyPair(clockEnv,cutoff),/Invalid marker/);
+        const future=await point("2027-01-01T00:17:00.000Z","2027-01-01T01:30:00.001Z");
+        await future(primary);
+        await assert.rejects(verifyPair(clockEnv,cutoff),/Invalid marker/);
+        await assert.rejects(d1Monitor.scheduled({} as ScheduledController,{
+         ...bindings, FACTORY_SOURCE:"netvibe-factory-absent",
+        }),{message:"Factory archive verification failed. Daily pair missing by 01:30 UTC."});
+        console.log("Daily D1 deadline, shifted date, mismatched copies and marker chronology passed");
         for (const problem of ["owner","role","branch","orphan","duplicate","extraOwner"]) {
          const snapshot = structuredClone(original);
          const {members,invitations,workplaces} = snapshot.rows;
