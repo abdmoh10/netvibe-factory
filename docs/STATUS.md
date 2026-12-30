@@ -1,5 +1,7 @@
 # Development status · 30 December 2026
 
+The startup screen and sign-in panel use a night skyline palette. The skyline animation respects reduced motion. Basic HTML and CSS structure checks ran. Browser rendering, full build and startup size verification remain pending.
+
 The daily copy command uses read-only queries against the two pinned Factory archive databases, validates the due UTC pair and restores in memory before publishing ciphertext. A synthetic SQLite transport tests the request and retry paths. The command has not run against live stores. Next verify independent custody, scheduled execution, missing-run detection and actual alert delivery on an approved host. See [recovery](RECOVERY.md#daily-off-account-copy).
 
 The D1 reader checks the stored part count against the first part before joining bytes. The local scheduled drill includes thirteen 64 KiB synthetic report attachments across three encrypted parts. It simulates primary loss, rejects incomplete, duplicate, reordered and altered exports, then restores the replica and checks owner file contents, staff restrictions and the mill ledger together. This leaves the live snapshot and monitor Workers unchanged. Before release verify an independently retained service copy in isolation and confirm failure notification delivery. A manual owner export cannot satisfy either check.

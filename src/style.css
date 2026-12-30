@@ -458,3 +458,53 @@ form button.another[type=submit] {
  .mill-demo, .mill-demo .demo-summary { padding: 12px; }
  .demo-actions button { padding: 8px; }
 }
+
+/* Dusk over the mill */
+body:has(.entry .gate) {
+ background: radial-gradient(ellipse at 15% 8%,#c4f3ff,transparent 55%),linear-gradient(145deg,#eff6ff,#d6e2fa);
+ min-height: 100vh;
+}
+.entry header button { background: #ffffffba; border-radius: 24px; padding-inline: 16px; }
+.entry .gate { box-shadow: 0 24px 60px #123d7526; }
+.gate .brand {
+ background: radial-gradient(ellipse at 75% 105%,#007ec8,transparent 55%),linear-gradient(#040a1f 48%,#102960);
+ isolation: isolate;
+}
+.gate .brand:before {
+ content: "";
+ position: absolute;
+ inset: 0;
+ background: radial-gradient(circle,#adfaff 1px,transparent 1.5px) 0 0/73px 61px,
+ radial-gradient(circle,#65afff 1px,transparent 1.5px) 21px 8px/97px 79px;
+ opacity: .46;
+}
+.gate .brand img { mix-blend-mode: lighten; }
+.gate .brand svg { opacity: 1; height: 41px; z-index: 2; }
+.gate h1:before {
+ content: "";
+ display: block;
+ width: 42px;
+ height: 5px;
+ background: linear-gradient(90deg,#075ccd,#00cbde);
+ border-radius: 5px;
+ margin-bottom: 14px;
+}
+.gate input:focus { background: white; }
+.gate form button[type=submit]:first-of-type {
+ background: linear-gradient(108deg,#113cb9,#0073b8);
+ color: white;
+ box-shadow: 0 6px 16px #075ccd30;
+}
+@media (min-width:760px) {
+ .entry .gate { grid-template-rows: auto 1fr; }
+ .gate .brand { grid-row: 1 / 3; }
+ .gate .brand svg { height: 25%; }
+ .gate form { grid-column: 2; }
+ .gate .brand span { z-index: 1; color: #94f4ff; }
+}
+@media (prefers-reduced-motion:no-preference) {
+ .gate .brand:before { animation: starlight 4s ease-in-out infinite alternate; }
+ .gate .brand svg { animation: sunrise .65s ease-out; }
+}
+@keyframes starlight { to { opacity: .16; } }
+@keyframes sunrise { from { transform: translateY(35%); opacity: .2; } }
