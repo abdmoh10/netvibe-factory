@@ -87,6 +87,16 @@ try {
   }
   // Revoking membership leaves the old report grant in the immutable journal.
   await app.prepare("DELETE FROM invitations WHERE id=?").bind(revoked).run();
+  // Cross both the archive chunk boundary and the owner export page boundary.
+  const files = new Map<string,string>();
+  for (let i=0;i<13;i++) {
+   const data=btoa("%PDF-"+String(i).padStart(2,"0")+"x".repeat(65529));
+   const id=await append("owner",{
+    action:"archive",kind:"pastReport",recordDate:"2024-01-01",
+    documentRef:"P-"+i,details:"Sample",attachment:{type:"pdf",data},
+   },"2026-12-04");
+   files.set(id,data);
+  }
   const scope={tenant:"mill",branch:"main",industry:"mill",role:"owner"} as const;
   const before=ledger(scope,journal,"2026-12-01","2026-12-31");
   assert.equal(before.reconciled,true);
@@ -109,7 +119,15 @@ try {
 			SNAPSHOT_KEY: { get: async () => "invalid" },
 		}, Date.now()), /Invalid snapshot key/);
 		await assert.rejects(verifyPair(bindings, Date.now() + 37 * 3600000));
-		await primary.prepare("DELETE FROM factory_archive WHERE path LIKE '%.nvfs'").run();
+        // A shortened first-row declaration must never hide trailing BLOBs.
+        const path = await primary.prepare("SELECT path FROM factory_archive WHERE path LIKE '%.nvfs'").first<string>("path");
+        assert(path);
+        await primary.prepare("UPDATE factory_archive SET parts=1 WHERE path=? AND part=0").bind(path).run();
+        await assert.rejects(d1Archive(primary).read(path),/Missing archive part/);
+        await primary.prepare("UPDATE factory_archive SET parts=3 WHERE path=? AND part=0").bind(path).run();
+        await primary.prepare("DELETE FROM factory_archive WHERE path=? AND part=1").bind(path).run();
+        await assert.rejects(d1Archive(primary).read(path),/Missing archive part/);
+        await primary.prepare("DELETE FROM factory_archive WHERE path LIKE '%.nvfs'").run();
 		await assert.rejects(verifyPair(bindings, Date.now()));
 		const name = await secondary.prepare("SELECT path FROM factory_archive WHERE path LIKE '%.nvfs'").first<string>("path");
 		assert(name);
@@ -123,7 +141,21 @@ try {
         const retain = (timestamp:string) => spawnSync(process.execPath,
             ["--import","tsx","checks/retainD1.ts",source,timestamp,exported,retained],
             {input:key,encoding:"utf8"});
-        writeFileSync(exported,JSON.stringify([{success:true,results:exportRows.results}]));
+        const rows=exportRows.results;
+        assert.equal(rows.length,3);
+        const saveRows=(results:unknown[])=>writeFileSync(exported,JSON.stringify([{success:true,results}]));
+        const hex=String(rows[1].payload);
+        const changed={...rows[1],payload:(hex[0]==="0"?"1":"0")+hex.slice(1)};
+        for(const invalid of [
+         [rows[0],rows[2]], [rows[0],rows[0],rows[2]],
+         [rows[1],rows[0],rows[2]], [rows[0],changed,rows[2]],
+        ]){
+         saveRows(invalid);
+         const rejected=retain(metadata.created);
+         assert.equal(rejected.status,1);
+         assert(!existsSync(retained));
+        }
+        saveRows(rows);
         assert.notEqual(retain(new Date(Date.parse(metadata.created)+1).toISOString()).status,0);
         assert(!existsSync(retained));
         const saved = retain(metadata.created);
@@ -204,6 +236,28 @@ try {
    },async uid=>uid==="owner"?uid:{uid,email:uid+"@staff.netvibefactory.invalid",staff:true});
    const read = (uid:string,query="finance=2026-11",branch="main") =>
     service.request("/api/mill/"+branch+"?"+query,{headers:{Authorization:uid}});
+   const full = await read("owner","attachments=full");
+   assert.equal(full.status,200);
+   const exportedState = await full.json() as State;
+   const ordinary = await read("owner","");
+   assert.equal(ordinary.status,200);
+   const summary = await ordinary.json() as State & {reportTypes:Record<string,string>};
+   for(const [id,data] of files){
+    const file=exportedState.events.find(event=>event.id===id)?.command;
+    assert(file?.action==="archive" && file.attachment?.type==="pdf" && file.attachment.data===data);
+    const record=summary.events.find(event=>event.id===id)?.command;
+    assert(record?.action==="archive" && !record.attachment);
+    assert.equal(summary.reportTypes[id],"pdf");
+   }
+   const lastId=journal[journal.length-1].id;
+   const query="report="+lastId;
+   const download=await read("owner",query);
+   assert.equal(download.status,200);
+   const single=await download.json() as {type:string;data:string};
+   assert(single.type==="pdf" && single.data===files.get(lastId));
+   for(const uid of ["clerk","former"]) assert.equal((await read(uid,query)).status,403);
+   assert.equal((await read("owner",query,"other")).status,403);
+   console.log("Recovered multipart private reports, exact owner downloads and staff restrictions passed");
    const team = await read("owner","finance=team");
    assert.equal(team.status,200);
    const roster = await team.json() as {team:{id:string;enabled:boolean}[]};

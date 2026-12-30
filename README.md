@@ -1,5 +1,7 @@
 # NetVibeFactory
 
+The scheduled recovery drill covers a three-part encrypted mill snapshot with thirteen private report files. See [recovery](docs/RECOVERY.md) for the limits of this synthetic check.
+
 Routine branch reads and sync now leave private report files in D1. Owners can download one report or include all files in a manual encrypted export. Each export query loads at most twelve files and checks ownership again. If a page fails, the API withholds the entire export. A retry compares the original file bytes. Synthetic checks cover 25 maximum-size reports and interrupted access. Manual exports remain separate from scheduled service backups. Verify a signed-in staging export and reopen it on the intended device before release.
 
 The API pins username-based staff requests to their original invitation during journal replay. Replacing a worker at the same role interrupts an in-flight read, retry check, duplicate acknowledgement or append. A fresh authorized request can retry the same operation ID. Preserve pending records and confirm the account and branch before syncing. This does not revoke offline access on a disconnected device. The owner report roster checks membership and journal revision together. Finance changes also require the target invitation at append. Synthetic race tests cover these cases. Signed-in staging acceptance remains pending.
