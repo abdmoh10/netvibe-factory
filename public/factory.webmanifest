@@ -4,7 +4,7 @@
  "start_url":"/",
  "scope":"/",
  "display":"standalone",
- "background_color":"#eff4fb",
+ "background_color":"#040a1f",
  "theme_color":"#040a1f",
  "icons":[
  {"src":"/factory-192.png","sizes":"192x192","type":"image/png"},
