@@ -77,7 +77,7 @@ export function api(
 			if (tenant === "setup" || tenant === "billing")
 				return c.json({ error: "denied" }, 403);
 			linked = await db.query(
-				"SELECT tenant,branch,role FROM invitations WHERE accepted=? AND email=?",
+				"SELECT id,tenant,branch,role FROM invitations WHERE accepted=? AND email=?",
 				uid,
 				email,
 			);
@@ -136,6 +136,14 @@ export function api(
 		const expectedRole = c.req.header("X-Factory-Role");
 		if (expectedRole && expectedRole !== s.role)
 			return c.json({ error: "denied" }, 403);
+		// A username can be removed and re-added during replay. The replacement
+		// invitation must not authorize the previous request, even at the same role.
+		const link = linked?.find(i => i.tenant === tenant && i.branch === branch && i.role === s.role);
+		const access = `${membership} AND tenant=? AND branch=? AND role=? AND industry=?` +
+			(link ? ` AND EXISTS (${activeStaff} AND i.id=? AND i.accepted=? AND i.email=? AND i.role=?)` : "");
+		const accessArgs = [uid, tenant, branch, s.role, s.industry,
+			...(link ? [tenant, branch, String(link.id), uid, email, s.role] : [])];
+		const stillAllowed = async () => (await db.query(access, ...accessArgs)).length === 1;
 		const state: State = { lots: [], events: [] };
 		// Pin the append-only journal boundary so concurrent writers cannot extend this read.
 		const [head] = await db.query(
@@ -172,16 +180,6 @@ export function api(
 		const ownCount=sync?state.events.reduce((n,e)=>n+Number(e.actor===uid),0):0;
 		const inspect=c.req.query("inspect")==="retry";
 		if (c.req.method === "GET"||inspect) {
-			const current = await db.query(
-				`${membership} AND tenant=? AND branch=? AND role=? AND industry=?`,
-				uid,
-				tenant,
-				branch,
-				s.role,
-				s.industry,
-			);
-			if (!current.length) return c.json({ error: "denied" }, 403);
-
    // Inspect without posting. A distinct body also fails closed on older Workers.
    let retryCheck:{id:string;status:"saved"|"review"|"missing"}|undefined;
    if(inspect){
@@ -202,23 +200,23 @@ export function api(
    const permissions=financePermissions(state.events);
    const delegated=s.industry==="mill"&&s.role!=="owner"&&permissions.size>0&&
     (await db.query(activeStaff+" AND i.accepted=? AND i.role=?",tenant,branch,uid,s.role))
-     .find(row=>permissions.get(String(row.id))?.enabled);
+     .find(row=>(!link || row.id===link.id) && permissions.get(String(row.id))?.enabled);
    if(finance!==undefined){
     c.header("Cache-Control","private, no-store");
     if(s.industry!=="mill")return c.json({error:"retry"},409);
     // Membership can be revoked without appending a journal record.
     // Read the current grant and journal boundary in the same D1 statement.
-    if(delegated){
-     const [guard]=await db.query(
-      `SELECT EXISTS(${activeStaff} AND i.accepted=? AND i.role=? AND i.id=? AND i.email=?) AS authorized,
-       EXISTS(SELECT 1 FROM journal WHERE tenant=? AND branch=? AND seq>?) AS advanced`,
-      tenant,branch,uid,s.role,String(delegated.id),String(delegated.email),tenant,branch,last);
-     if(guard?.authorized!==1)return c.json({error:"denied"},403);
-     if(guard.advanced!==0)return c.json({error:"retry"},409);
-    }else if((await db.query("SELECT 1 FROM journal WHERE tenant=? AND branch=? AND seq>? LIMIT 1",tenant,branch,last)).length>0)
-     return c.json({error:"retry"},409);
     if(finance==="team"&&s.role==="owner"){
-     const team=(await db.query(activeStaff,tenant,branch)).map(row=>{
+     // One snapshot for owner access, grant revision and roster, including an empty team.
+     const rows=await db.query(
+      `SELECT guard.*, staff.* FROM
+       (SELECT EXISTS(${access}) AS authorized,
+        EXISTS(SELECT 1 FROM journal WHERE tenant=? AND branch=? AND seq>?) AS advanced) guard
+       LEFT JOIN (${activeStaff}) staff ON guard.authorized=1 AND guard.advanced=0`,
+      ...accessArgs,tenant,branch,last,tenant,branch);
+     if(rows[0]?.authorized!==1)return c.json({error:"denied"},403);
+     if(rows[0].advanced!==0)return c.json({error:"retry"},409);
+     const team=rows.filter(row=>row.id!=null).map(row=>{
       const id=String(row.id),email=String(row.email);
       const prior=permissions.get(id);
       return {id,name:staffName(email)||email,role:String(row.role),enabled:prior?.enabled??false,previous:prior?.id??null};
@@ -226,6 +224,12 @@ export function api(
      return c.json({team});
     }
     if(!delegated)return c.json({error:"denied"},403);
+     const [guard]=await db.query(
+      `SELECT EXISTS(${activeStaff} AND i.accepted=? AND i.role=? AND i.id=? AND i.email=?) AS authorized,
+       EXISTS(SELECT 1 FROM journal WHERE tenant=? AND branch=? AND seq>?) AS advanced`,
+      tenant,branch,uid,s.role,String(delegated.id),String(delegated.email),tenant,branch,last);
+     if(guard?.authorized!==1)return c.json({error:"denied"},403);
+     if(guard.advanced!==0)return c.json({error:"retry"},409);
     const today=day(new Date());
     if(!/^20\d\d-(0[1-9]|1[0-2])$/.test(finance)||finance>today.slice(0,7))return c.json({error:"fields"},400);
     const from=finance+"-01",to=monthEnd(from)<today?monthEnd(from):today;
@@ -234,7 +238,8 @@ export function api(
      return c.json(staffStatement(s,state.events,String(delegated.id),from,to));
     }catch{return c.json({error:"closeMismatch"},422);}
    }
-   const report = c.req.query("report");
+   if (!(await stillAllowed())) return c.json({ error: "denied" }, 403);
+			const report = c.req.query("report");
 			const full = c.req.query("attachments") === "full";
 			if ((report || full) && s.role !== "owner")
 				return c.json({ error: "denied" }, 403);
@@ -350,6 +355,7 @@ RETURNING seq`,
 		let review = false;
 		const previous = state.events.find((e) => e.id === id);
 		if (previous) {
+			if (!(await stillAllowed())) return c.json({ error: "denied" }, 403);
 			const stored =
 				previous.command.action === "review"
 					? previous.command.original
@@ -407,9 +413,13 @@ RETURNING seq`,
 				review = true;
 			} else return c.json({ error }, error === "denied" ? 403 : 422);
 		}
+		// A revocation does not advance the journal. Guard the target invitation
+		// inside the append as well as the caller's current authority.
+		const target = command.action === "financeAccess" ? command.invitation : null;
 		const result = await db.query(
 			`INSERT OR IGNORE INTO journal
-SELECT ?,?,?,?,?,?,? WHERE EXISTS (${membership} AND tenant=? AND branch=? AND role=? AND industry=?) RETURNING seq`,
+SELECT ?,?,?,?,?,?,? WHERE EXISTS (${access})
+${target ? `AND EXISTS (${activeStaff} AND i.id=?)` : ""} RETURNING seq`,
 			tenant,
 			branch,
 			last + 1,
@@ -417,11 +427,8 @@ SELECT ?,?,?,?,?,?,? WHERE EXISTS (${membership} AND tenant=? AND branch=? AND r
 			uid,
 			time,
 			payload,
-			uid,
-			tenant,
-			branch,
-			s.role,
-			s.industry,
+			...accessArgs,
+			...(target ? [tenant, branch, target] : []),
 		);
 		return result.length
 			? c.json({ id, ok: true, review,...(sync?{ownCount:ownCount+1}:{}) })
