@@ -1,5 +1,5 @@
 import { bundled, checkBundle } from "./native";
-import Dexie, { type Table } from "dexie";
+import Dexie, { liveQuery, type Table } from "dexie";
 import type { Scope } from "./access";
 import { derive } from "./backup";
 import {
@@ -35,6 +35,7 @@ type Data = {
 type Locked = {
 	ownerTag?: string;
 	scopeTag?: string;
+	closeTag?: string;
 	suspended?: boolean;
 	rev: string;
 	salt: Uint8Array<ArrayBuffer>;
@@ -77,6 +78,30 @@ async function tag(salt: Locked["salt"], uid: string, site?: Scope) {
 		new TextEncoder().encode(data),
 	);
 	return Array.from(new Uint8Array(bytes)).join(".");
+}
+// Advisory local check only. Never expose another user's queue, identity or count.
+// The marker is replaced atomically with the ciphertext on every save.
+async function closeTag(salt: Locked["salt"], site: Scope, pending: boolean) {
+	const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(
+		JSON.stringify(["mill-close", Array.from(salt), site.tenant, site.branch, pending]),
+	));
+	return btoa(String.fromCharCode(...new Uint8Array(bytes)));
+}
+export async function needsDeviceSync(uid: string, site: Scope) {
+	const slot = await db.slot.get(id);
+	if (!slot || site.industry !== "mill") return false;
+	if (slot.closeTag)
+		return slot.closeTag === await closeTag(slot.salt, site, true);
+	// A legacy copy has no pending marker. Require renewal for its matching owner.
+	return slot.ownerTag === await tag(slot.salt, uid) &&
+		slot.scopeTag === await tag(slot.salt, uid, site);
+}
+export function watchDeviceSync(uid: string, site: Scope, update: (blocked: boolean) => void) {
+	const subscription = liveQuery(() => needsDeviceSync(uid, site)).subscribe({
+		next: update,
+		error: () => update(true),
+	});
+	return () => subscription.unsubscribe();
 }
 async function suspend(expected: string) {
 	await db.transaction("rw", db.slot, async () => {
@@ -139,12 +164,15 @@ async function write(
 	const rev = commandId();
 	const ownerTag = await tag(salt, data.uid);
 	const scopeTag = await tag(salt, data.uid, data.sheet);
+	const marker = data.sheet.industry === "mill"
+		? await closeTag(salt, data.sheet, data.pending.length > 0)
+		: undefined;
 	await db.transaction("rw", db.slot, async () => {
 		const old = await db.slot.get(id);
 		if (old?.rev !== expected) throw Error("deviceChanged");
 		// Encryption and waiting for another tab can outlast the shift.
 		checkTime(data);
-		await db.slot.put({ rev, salt, iv, cipher, ownerTag, scopeTag }, id);
+		await db.slot.put({ rev, salt, iv, cipher, ownerTag, scopeTag, closeTag: marker }, id);
 	});
 	return rev;
 }

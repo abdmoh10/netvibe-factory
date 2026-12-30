@@ -8,7 +8,7 @@ import {periodChecks} from "./reconcilePeriod";
 import {unresolvedReviews,closedThrough,monthEnd,type State} from "./domain";
 import type {Scope} from "./access";
 
-export function MillLedger({site,events,lots,today,t,w,money,closeMonth,saveCode,blocked,readOnly=false}:{readOnly?:boolean;blocked:boolean;closeMonth:(date:string)=>void;saveCode:(change:{account:Account;code:string;previousCode:string})=>void;site:Scope;lots:State["lots"];events:State["events"];today:string;t:(a:string,b:string)=>string;w:(key:string)=>string;money:(n:number)=>string}){
+export function MillLedger({site,events,lots,today,t,w,money,closeMonth,saveCode,blocked,syncBeforeClose=false,readOnly=false}:{syncBeforeClose?:boolean;readOnly?:boolean;blocked:boolean;closeMonth:(date:string)=>void;saveCode:(change:{account:Account;code:string;previousCode:string})=>void;site:Scope;lots:State["lots"];events:State["events"];today:string;t:(a:string,b:string)=>string;w:(key:string)=>string;money:(n:number)=>string}){
  const [capitalOpen,expandCapital]=useState(false);
  const [inspect,setInspect]=useState<Account>("cash");
  const [activityOpen,expand]=useState(false);
@@ -289,7 +289,8 @@ export function MillLedger({site,events,lots,today,t,w,money,closeMonth,saveCode
  </>}
  {(preview===null||preview?.matches===false)&&<p role="alert">{w("closeMismatch")}</p>}
  {discrepancy&&<p role="alert">{t("Check physical counts and account balances above.","ከላይ ያለውን ቆጠራና የሂሳብ ቀሪ ያረጋግጡ።")}</p>}
- <button type="button" disabled={blocked||!preview?.matches||!!preview?.pending||discrepancy} onClick={()=>{
+ {syncBeforeClose&&<p role="alert">{t("Sync this branch on this device before closing. The enrolled user must sign in and choose Offline access → Sync and renew.","ጊዜውን ከመዝጋት በፊት ይህን ቅርንጫፍ በዚህ መሣሪያ ያመሳስሉ። የተመዘገበው ተጠቃሚ ገብቶ ያለ ኢንተርኔት መግቢያ → ያመሳስሉና ያድሱ ይምረጥ።")}</p>}
+ <button type="button" disabled={blocked||syncBeforeClose||!preview?.matches||!!preview?.pending||discrepancy} onClick={()=>{
  if(window.confirm(t("Permanently close all periods through ","እስከዚህ ቀን ያሉትን ሁሉንም ጊዜያት በቋሚነት ይዝጉ ")+to+"?"))closeMonth(to);
  }}>{w("closePeriod")} · {to}</button>
  </details>}

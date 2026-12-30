@@ -7,6 +7,14 @@ module.exports = async function session(page, origin, hideAsset, restart) {
 	const db = new DatabaseSync(":memory:");
 	try {
 		const api = local(db);
+		const { demoMill, demoSite } = require("../src/demoMill.ts");
+		const { ledger } = require("../src/ledger.ts");
+		const prior = (await demoMill(false)).at(-1).snapshot.events;
+		// Seed the completed demo in an earlier month so today's offline expense
+		// must stay outside the closing balances.
+		const insert = db.prepare("INSERT INTO journal VALUES ('demo','mill',?,?,?,?,?)");
+		for (const [i, event] of prior.entries())
+			insert.run(i + 1, event.id, event.actor, "2025-12-29T08:00:00.000Z", JSON.stringify(event.command));
 		// Give this synthetic owner exactly one branch, independent of sort order.
 		db.exec("INSERT INTO members VALUES ('mill-owner','demo','mill','owner')");
 		const uid = "mill-owner",
@@ -78,7 +86,11 @@ module.exports = async function session(page, origin, hideAsset, restart) {
 			if (req.method() === "POST" && writes.length === 1) {
 				// Commit on the server, then lose only the acknowledgement.
 				assert.equal(res.ok, true);
-				assert.equal(db.prepare("SELECT id FROM journal WHERE tenant='demo' AND branch='mill'").get().id, writes[0].id);
+				assert.equal(db.prepare("SELECT id FROM journal WHERE tenant='demo' AND branch='mill' ORDER BY seq DESC LIMIT 1").get().id, writes[0].id);
+				return route.abort("failed");
+			}
+			if (req.method() === "POST" && writes.at(-1).command.action === "closePeriod") {
+				assert(res.ok, "Month close rejected by local API");
 				return route.abort("failed");
 			}
 			return route.fulfill({
@@ -158,8 +170,17 @@ module.exports = async function session(page, origin, hideAsset, restart) {
 		await click("Lock and return to sign-in");
 		offline = false;
 		await signIn();
+		const summary = name => page.locator("summary").filter({hasText:name});
+		await summary("General ledger").click();
+		await page.getByRole("button", {name:/Next month to close/}).click();
+		await summary("Close accounting period").click();
+		const close = page.getByRole("button", {name:/Close accounting period.*2025-12-31/});
+		const warning = page.getByText(/Sync this branch on this device/);
+		await warning.waitFor();
+		assert(await close.isDisabled());
 		await click("Sync and renew");
 		await page.getByText(/Sync not confirmed/).waitFor();
+		assert(await close.isDisabled());
 		assert.equal(writes.length, 1);
 		await fill("deviceSecret", password);
 		if (hideAsset) {
@@ -178,11 +199,25 @@ module.exports = async function session(page, origin, hideAsset, restart) {
 			.waitFor();
 		assert.equal(writes.length, 2);
 		assert.deepEqual(writes[1], writes[0]);
-		const rows = db.prepare("SELECT * FROM journal").all();
+		const rows = db.prepare("SELECT * FROM journal WHERE seq > ?").all(prior.length);
 		assert.equal(rows.length, 1);
 		assert.equal(rows[0].actor, uid);
 		assert.equal(rows[0].branch, "mill");
 		assert.equal(rows[0].id, writes[0].id);
+		await warning.waitFor({state:"hidden"});
+		page.once("dialog", dialog => dialog.accept());
+		await close.click();
+		await page.getByText(/Closed through.*2025-12-31/).first().waitFor();
+		assert.equal(writes.length, 3);
+		const events = db.prepare("SELECT * FROM journal ORDER BY seq").all()
+			.map(row => ({...row,command:JSON.parse(row.payload)}));
+		assert.equal(events.length, prior.length + 2);
+		assert.deepEqual(events.at(-1).command, {action:"closePeriod",through:"2025-12-31",entries:prior.length+1});
+		const report = ledger({...demoSite,tenant:"demo",branch:"mill"},events,"2025-12-01","2025-12-31");
+		assert.equal(report.debits, report.credits);
+		assert.deepEqual([report.result,report.assets,report.liabilities,report.closingEquity],
+			[2700,28900,6200,22700]);
+		console.log("Pending shift blocked close. Lost close response recovered once and 289 = 62 + 227 ETB");
 		assert.deepEqual(unexpected, []);
 		console.log(
 			"Mill offline restart and lost acknowledgement retry passed with one journal entry",
