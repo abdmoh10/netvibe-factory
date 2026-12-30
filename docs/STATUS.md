@@ -1,5 +1,15 @@
 # Development status · 30 December 2026
 
+The dependency update cleared the root npm audit but its first web build exceeded the sign-in limit at 103,971 bytes. The entry now keeps only sign-in labels. Demo, offline and authenticated screens load their complete bilingual labels on demand. The generated install icons use a smaller palette. The original in-app logo is unchanged. CI reports each initial asset separately.
+
+The 30 December staging check for PR #82 matched API and shell a766018bcb74, with all 20 files verified. The staging-configured web entry measured 97,167 gzip bytes. The synthetic API drill passed the sharing and revocation checks, chart configuration and the 200 / 481 / 342 ETB trial totals. Authenticated staging, physical devices and live recovery remain separate.
+
+For Miniflare 4.20260730.0, the root package pins the development-only Sharp 0.35.5, Undici 7.30.5 and ws 8.23.0 fixes. Recheck these overrides when updating Miniflare. The audit covers the root lockfile only. No major framework upgrades or forced fixes.
+
+30 December 2026 · Factory uses Firebase App and Auth directly at the same locked versions. The umbrella Firebase package pulled in unused Firestore, compatibility and gRPC packages. The root audit attributed four high findings to this chain and four to development tooling. No database or authentication policy changes.
+
+The dedicated production Worker already exists as a private placeholder, version 38c9f17f. Keep its public routes off until release approval checks pass. Never create a second target. Use the production D1 already specified in wrangler.production.json only after schema, restore and rollback verification. No application was published by this change.
+
 Sign-in keeps the 100,000-byte gzip limit. Owner setup and billing load together with the workspace after authentication, with the same sign-out path if files are unavailable. Offline installation still includes the complete shell. Mobile CI uses synthetic staging settings for the web build. Review high and critical npm findings against actual bundled code before release.
 
 Mill owners and staff with report access → Trial balance. Check debit and credit totals for opening balances, period movements and closing balances separately. Unused accounts are hidden until selected. Income and expense balances carry forward in the journal, while monthly profit uses only that period’s activity. Delegated reports show the profit breakdown using existing aggregate accounts. No journal access or posting rights are added. Account codes must be unique and every opening balance plus debits less credits must equal its closing balance. The synthetic customer example has 200 ETB per side at opening, 481 ETB per side in activity and 342 ETB per side at closing. Closing assets are 289 ETB because the trial balance also includes 53 ETB in costs and expenses.
@@ -83,7 +93,7 @@ Paired service archive exports can now be compared and restored in memory before
 
 ### Factory release evidence · 29 December 2026, 16:10 EAT
 
-Owner dashboard evidence confirms scheduled production archive and replica objects at the same path (237 bytes each plus 177-byte markers), one successful invocation each for snapshot and monitor, and staging build 6ddb4ca1be7c with staging D1. Public walkthrough balances matched. Independent retention, isolated restore of a real copy, failure notification delivery, signed clients, physical devices and authenticated staging remain unverified. The production web Worker netvibefactory-production is absent. Do not create services or deploy to the snapshot, monitor or staging Worker as a substitute. Confirm the dedicated web target, current schema, Firebase settings and first-release rollback before publishing.
+Owner dashboard evidence confirms scheduled production archive and replica objects at the same path (237 bytes each plus 177-byte markers), one successful invocation each for snapshot and monitor, and staging build 6ddb4ca1be7c with staging D1. Public walkthrough balances matched. Independent retention, isolated restore of a real copy, failure notification delivery, signed clients, physical devices and authenticated staging remain unverified. The web Worker was subsequently created on 30 December as a private placeholder. Do not create services or deploy to the snapshot, monitor or staging Worker as a substitute. Confirm the dedicated web target, current schema, Firebase settings and first-release rollback before publishing.
 
 ### Independent retention verification · 29 December 2026
 

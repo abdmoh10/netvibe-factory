@@ -21,8 +21,9 @@
   "author": "",
   "type": "module",
   "dependencies": {
+    "@firebase/app": "0.13.2",
+    "@firebase/auth": "1.10.8",
     "dexie": "^4.4.7",
-    "firebase": "^11.10.0",
     "hono": "^4.13.28",
     "jose": "^6.3.1",
     "papaparse": "^5.7.2",
@@ -43,10 +44,17 @@
     "jsdom": "^31.3.0",
     "miniflare": "^4.20260730.0",
     "playwright-core": "^1.58.2",
-    "sharp": "^0.35.2",
+    "sharp": "0.35.5",
     "tsx": "^4.23.16",
     "typescript": "^5.9.3",
     "vite": "^7.3.8"
   },
-  "private": true
+  "private": true,
+  "overrides": {
+    "miniflare": {
+      "sharp": "0.35.5",
+      "undici": "7.30.5",
+      "ws": "8.23.0"
+    }
+  }
 }

@@ -58,7 +58,7 @@ test("owner creates a mill login without sending a password to Factory, clerk si
 			{
 				name: "test-identity",
 				setup(b) {
-					b.onResolve({ filter: /^firebase\// }, (args) => ({
+					b.onResolve({ filter: /^@firebase\/(app|auth)$/ }, (args) => ({
 						path: args.path,
 						namespace: "test",
 					}));

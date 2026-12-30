@@ -18,7 +18,7 @@ export async function login(
 	const staff = !email.includes("@");
 	if (email.endsWith(staffSuffix) || (staff && register)) throw Error("signin");
 	if (staff) email = staffAddress(email);
-	const { initializeApp, getApps } = await import("firebase/app");
+	const { initializeApp, getApps } = await import("@firebase/app");
 	const {
 		getAuth,
 		signInWithEmailAndPassword,
@@ -27,7 +27,7 @@ export async function login(
 		signOut,
 		setPersistence,
 		browserSessionPersistence,
-	} = await import("firebase/auth");
+	} = await import("@firebase/auth");
 	const app =
 		getApps()[0] ??
 		initializeApp({

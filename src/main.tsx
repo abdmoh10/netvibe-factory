@@ -6,23 +6,25 @@ import { grants, type Scope } from "./access";
 import { Brand } from "./Brand";
 import { logo } from "./logo";
 import { login, request, type Session } from "./session";
-import { words } from "./words";
+import {entryWords} from "./entryWords";
 import "./style.css";
 
 type T = (en: string, am: string) => string;
 const MillDemo=import.meta.env.VITE_FIREBASE_PROJECT_ID==="netvibefactory-staging"?lazy(async()=>{
  try{
-  const {default:Demo}=await import("./MillDemo");
+  const [{default:Demo},{words}]=await Promise.all([import("./MillDemo"),import("./words")]);
   const {demoMill}=await import("./demoMill");
   const examples=await Promise.all([demoMill(false),demoMill(true)]);
-  return {default:(props:{t:T;w:(key:string)=>string;close:()=>void})=><Demo {...props} examples={examples}/>};
+  return {default:(props:{t:T;w:(key:string)=>string;close:()=>void})=><Demo {...props} w={k=>words[k]?props.t(...words[k]):k} examples={examples}/>};
  }catch{
   return {default:({t,close}:{t:T;w:(key:string)=>string;close:()=>void})=><button type="button" onClick={close}>{t("Demo unavailable. Back to sign in","ማሳያው አይገኝም። ወደ መግቢያ ይመለሱ")}</button>};
  }
 }):null;
 const Offline = lazy(async () => {
 	try {
-		return await import("./Offline");
+		const [{default:Local},{words}]=await Promise.all([import("./Offline"),import("./words")]);
+  return {default:({t,close}:{t:T;close:()=>void})=>
+   <Local t={t} close={close} w={k=>words[k]?t(...words[k]):k}/>};
 	} catch {
 		return {
 			default: ({ t }: { t: T }) => (
@@ -48,6 +50,7 @@ function App() {
  const [local, openLocal] = useState(false);
 	const [am, set] = useState(preferredLanguage);
 	const t: T = (en, et) => (am ? et : en);
+	const [words,setWords]=useState(entryWords);
 	const w = (name: string) => words[name]?.[am ? 1 : 0] ?? name;
 	const [offline, setOffline] = useState(false);
 	const [cacheError, setCacheError] = useState(false);
@@ -206,7 +209,7 @@ function App() {
 			)}
 			{demo&&MillDemo&&!user ? <Suspense fallback={<p>{t("Loading…","በመጫን ላይ…")}</p>}><MillDemo t={t} w={w} close={()=>openDemo(false)}/></Suspense> : local ? (
 				<Suspense fallback={<p>{t("Loading…", "በመጫን ላይ…")}</p>}>
-					<Offline t={t} w={w} close={() => openLocal(false)} />
+					<Offline t={t} close={() => openLocal(false)} />
 				</Suspense>
 			) : !user ? (
 				<div className="gate">
@@ -235,12 +238,13 @@ function App() {
 								const {scopes,workspace}=await startSession(
          u,()=>request<Scope[]>(u,"/api"),()=>Promise.all([
           import("./Workspace"),
-          u.staff?undefined:import("./OwnerPanels")
+          u.staff?undefined:import("./OwnerPanels"),import("./words")
          ]),
          async(uid,branches)=>(await import("./device")).checkEnrollment(uid,branches)
         );
         setWorkspace(() => workspace[0].Workspace);
         setPanels(workspace[1]);
+        setWords(workspace[2].words);
 
 								load(scopes);
 								pick(0);
