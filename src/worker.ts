@@ -8,6 +8,7 @@ const keys = createRemoteJWKSet(
 	),
 );
 declare const __FACTORY_SHELL__:string;
+declare const __FACTORY_RELEASE__:string;
 export default {
  async fetch(
 		request: Request,
@@ -68,6 +69,11 @@ export default {
   if(response.status===401&&request.method==="GET"&&
    project==="netvibefactory-staging"&&typeof __FACTORY_SHELL__==="string"){
    response.headers.set("X-Factory-Shell",__FACTORY_SHELL__);
+  }
+  if(response.status===401&&request.method==="GET"&&
+   project==="netvibefactory-production"&&typeof __FACTORY_RELEASE__==="string"&&
+   /^[0-9a-f]{64}$/.test(__FACTORY_RELEASE__)){
+   response.headers.set("X-Factory-Release",__FACTORY_RELEASE__);
   }
   return response;
 	},
