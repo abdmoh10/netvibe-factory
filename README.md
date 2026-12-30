@@ -1,5 +1,9 @@
 # NetVibeFactory
 
+PR #84 cleared the unchanged 100,000-byte sign-in limit at 95,420 compressed bytes in the staging-configured build. The [staging check](https://github.com/abdmoh10/netvibe-factory/actions/runs/52703212157/job/163110388964) matched revision 2db2b5e5b165 across API and shell and verified all 20 files.
+
+Android and Windows staging builds use only https://netvibefactory-staging.netvibefactory.workers.dev for the Factory API. The intercepted synthetic host requires both fixture settings. Node 24 packaging pins the complete script and stylesheet list to the local page with SHA-256. An incomplete or mismatched list fails the offline check. Preserve the app profile and pending records if this happens. Do not clear storage. This check detects inconsistent files and still requires a trusted signed installer. Real owner and staff staging sessions, installed device restarts, recovery evidence and production checks remain open.
+
 30 December · PR #83 passed 152 tests, the synthetic client login, offline checks, Android debug assembly and local recovery. The root audit returned zero findings. Its 99,313-byte staging-configured build left only 687 bytes below the 100,000-byte cap. Optimize the 180 px Apple touch icon separately and verify the decoded dimensions and per-channel difference against the resized source. This does not change the logo used inside the app or the startup threshold.
 
 The dependency update cleared the root npm audit but its first web build exceeded the sign-in limit at 103,971 bytes. The entry now keeps only sign-in labels. Demo, offline and authenticated screens load their complete bilingual labels on demand. The generated install icons use a smaller palette. The original in-app logo is unchanged. CI reports each initial asset separately.

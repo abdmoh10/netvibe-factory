@@ -30,7 +30,12 @@ function verifyAssets(read) {
 	assert.equal(config.server.url, undefined);
 	assert.equal(config.server.cleartext, false);
 	assert.equal(config.server.hostname, "netvibefactory.localhost");
-	const manifest = JSON.parse(read("public/factory-files.json"));
+	const bytes = read("public/factory-files.json");
+	const manifest = JSON.parse(bytes);
+	const pin = createHash("sha256").update(bytes).digest("base64");
+	assert(read("public/index.html").toString().includes(
+		`<meta name="factory-files" content="${pin}">`,
+	));
 	const files = readdirSync(join(root, "web/assets")).filter((name) =>
 		/\.(css|js)$/.test(name),
 	);
