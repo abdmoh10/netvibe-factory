@@ -71,7 +71,8 @@ test("daily off-account pull verifies both pinned stores, restores and safely re
   await assert.rejects(run(2),/2026-12-29/);
   const previous=await seal({source,created:"2026-12-29T00:15:00.000Z",version:1,rows},key);
   writeFileSync(join(folder,"2026-12-29.nvfs"),previous,{mode:0o600});
-  assert.equal((await run(2)).days,2);
+  const pair=await run(2);
+  assert.equal(pair.days,2);
   // A failed pull and a missed invocation must both be visible at the deadline.
   const deadline=Date.parse(day+"T02:00:00.000Z");
   const receipt=join(folder,day+".success");
@@ -87,6 +88,14 @@ test("daily off-account pull verifies both pinned stores, restores and safely re
   assert.throws(()=>watchDaily(folder,2,deadline));
   assert.equal(watchDaily(folder,1,deadline+86400000-1),day);
   assert.throws(()=>watchDaily(folder,1,deadline+86400000));
+  writeFileSync(receipt,JSON.stringify({...pair,completed:good.completed}));
+  assert.equal(watchDaily(folder,2,deadline),day);
+  const pathYesterday=join(folder,"2026-12-29.nvfs");
+  writeFileSync(pathYesterday,randomBytes(previous.length));
+  assert.throws(()=>watchDaily(folder,2,deadline),/Changed retention window/);
+  writeFileSync(pathYesterday,previous);
+  assert.equal(watchDaily(folder,2,deadline),day);
+  writeFileSync(receipt,JSON.stringify(good));
   const other=randomBytes(bytes.length);
   writeFileSync(file,other);
   await assert.rejects(run(),/Existing point differs/);

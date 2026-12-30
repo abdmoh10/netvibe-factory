@@ -5,7 +5,7 @@ import {requiredArchiveDay} from "../src/snapshots/deadline";
 import {validArchiveSize,loadKey} from "../src/snapshots/format";
 import {decodeParts} from "./archiveExport";
 import {drillArchive} from "./serverRecovery";
-import {checkRetention,readPoint} from "./retention";
+import {coverageHash,checkRetention,readPoint} from "./retention";
 
 const source="netvibe-factory-production";
 const account="a5a4634df8fa7c2986136e0c2cf198d5";
@@ -85,6 +85,7 @@ export async function dailyArchive(folder:string,days:number,token:string,secret
  if(point.created!==a.created||now-Date.parse(point.created)>36*3600000)throw Error("Wrong snapshot time");
  const status=publish(folder,day,a.bytes);
  // Preserve today's verified point even when an earlier day is missing.
- const coverage=await checkRetention(source,folder,days,secret,now);
- return {...coverage,status,sha256:createHash("sha256").update(a.bytes).digest("hex")};
+ const windowHash=coverageHash();
+ const coverage=await checkRetention(source,folder,days,secret,now,windowHash);
+ return {...coverage,windowSha256:windowHash.finish(),status,sha256:createHash("sha256").update(a.bytes).digest("hex")};
 }
