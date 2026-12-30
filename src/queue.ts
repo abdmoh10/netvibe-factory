@@ -139,6 +139,14 @@ export function queue<T>(session: Session, s: Scope) {
 		(await db.pending.where({ key }).toArray()).sort(
 			(a, b) => (a.order ?? 0) - (b.order ?? 0),
 		);
+	// Another tab may have completed a replay or removed an unsent entry
+	// while this tab was waiting for the network. IDs are immutable and ordered.
+	async function unchanged(entries: Pending[]) {
+		const current = await rows();
+		if (current.length !== entries.length ||
+			current.some((row,index) => row.id !== entries[index].id))
+			throw Error("deviceChanged");
+	}
 	const list = async () => {
 		const stored = await rows();
 		if (!stored.length) return [];
@@ -180,6 +188,12 @@ export function queue<T>(session: Session, s: Scope) {
 			const entries = await list();
    const sync=millSync(s);
 			for (const { id, command } of entries) {
+				if (s.industry === "mill") {
+					// Read only the indexed keys between requests, never all report bytes.
+					if (await db.pending.where("key").equals(key).count() !== entries.length ||
+						!(await db.pending.where(":id").equals(id).count()))
+						throw Error("deviceChanged");
+				}
 				const url =
 					command.action === "archive" && command.attachment
 						? `${path}?upload=report`
@@ -190,12 +204,16 @@ export function queue<T>(session: Session, s: Scope) {
 			const snapshot = await request<T>(session, sync.read(path), undefined, s.role);
    sync.verify(snapshot);
 			verifyMillDispatches(s,snapshot,entries.filter(({command:c})=>c.action==="sell"||c.action==="transfer").map(e=>e.id));
-			await db.pending.bulkDelete(entries.map((p) => p.id));
+			await db.transaction("rw", db.pending, async () => {
+				if (s.industry === "mill") await unchanged(entries);
+				await db.pending.bulkDelete(entries.map((p) => p.id));
+			});
 			return snapshot;
 		},
   async checkRetry(id:string){
    if(s.industry!=="mill")throw Error("denied");
-   const entry=(await list()).find(row=>row.id===id);
+   const entries=await list();
+   const entry=entries.find(row=>row.id===id);
    if(!entry)throw Error("deviceChanged");
    const {command}=entry;
    const url=path+"?inspect=retry"+(command.action==="archive"&&command.attachment?"&upload=report":"");
@@ -208,6 +226,7 @@ export function queue<T>(session: Session, s: Scope) {
    if(status!=="saved"&&status!=="review"&&status!=="missing")throw Error("retry");
    if(status==="saved"&&(command.action==="sell"||command.action==="transfer"))
     verifyMillDispatches(s,snapshot,[id]);
+   await unchanged(entries);
    return {snapshot,status};
   },
 		async discard(id: string) {
