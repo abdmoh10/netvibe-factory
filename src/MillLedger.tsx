@@ -158,7 +158,7 @@ export function MillLedger({site,events,lots,today,t,w,money,closeMonth,saveCode
  <div>{t("Other expenses paid","ሌሎች የተከፈሉ ወጪዎች")} · {money(report.direct.expenses)}</div><div>{w("interestCents")} · {money(report.interestPaid)}</div><div>{w("draw")} · {money(report.trial.capital.debit)}</div><div>{label("loan")} (−) · {money(report.trial.loan.debit)}</div><div>{label("equipment")} · {money(report.trial.equipment.debit)}</div>
  </details>
  <p>{t("Net cash movement","የገንዘብ ለውጥ")} · {money(report.netCash)}</p>
- {!readOnly&&report.payments.entries.length>0&&<ProductionPayments key={prefix} payments={report.payments} money={money} t={t} label={label}/>}
+ {!readOnly&&report.payments.entries.length>0&&<ProductionPayments key={"payments-"+prefix} payments={report.payments} money={money} t={t} label={label}/>}
  <details>
  <summary>{t("Stock at cost","የክምችት ዋጋ")} · {money(report.trial.wheat.closing+report.trial.goods.closing+report.trial.shop.closing)}</summary>
  <p>{to} · {t("Wheat plus recorded batch payments. Flour and bran share the batch cost by weight. Shop stock remains a factory asset.","ስንዴና የተመዘገቡ የምርት ወጪዎች። ዱቄትና ፉርሽካ ወጪውን በክብደት ይጋራሉ። በሱቅ ያለ ክምችት የፋብሪካው ንብረት ነው።")}</p>
@@ -204,7 +204,7 @@ export function MillLedger({site,events,lots,today,t,w,money,closeMonth,saveCode
  <h3>{t("Balance sheet","የሂሳብ ሚዛን")}</h3>
  {(["cash","bank","mobile","receivable","wheat","goods","shop","prepaid"] as const).map(a=><div key={a}>{label(a)} · {money(report.trial[a].closing)}</div>)}
  {(["payable","vat","accrued","wagesDue"] as const).map(a=><div key={a}>{label(a)} · {money(-report.trial[a].closing)}</div>)}
- {!readOnly&&<TradePanel key={prefix} trade={report.trade} t={t} money={money}/>}
+ {!readOnly&&<TradePanel key={"trade-"+prefix} trade={report.trade} t={t} money={money}/>}
  <details>
  <summary>{t("Open customer and supplier balances","ያልተከፈለ የደንበኛና የአቅራቢ ሂሳብ")} · {report.invoices.length}</summary>
  {!report.settlementsValid?<p role="alert">{t("Payment records do not match invoices. Check the journal before closing.","ክፍያዎች ከሂሳቡ ጋር አይዛመዱም። ከመዝጋት በፊት መዝገቡን ያረጋግጡ።")}</p>:<>
