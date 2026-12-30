@@ -30,12 +30,14 @@ function windowsInfo(file) {
 	// Pass the path as data, never as PowerShell source.
 	const command = [
 		"$ErrorActionPreference='Stop'",
+		"$env:PSModulePath=[IO.Path]::Combine($PSHOME,'Modules')",
+		"Import-Module Microsoft.PowerShell.Security",
 		"$s=Get-AuthenticodeSignature -LiteralPath $env:FACTORY_VERIFY_FILE",
 		"$cert=''",
 		"if ($s.SignerCertificate) { $cert=[BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($s.SignerCertificate.RawData)).Replace('-','') }",
 		"@{status=$s.Status.ToString();cert=$cert} | ConvertTo-Json -Compress",
 	].join("; ");
-	return JSON.parse(execFileSync("powershell.exe", ["-NoProfile","-NonInteractive","-Command",command], {
+	return JSON.parse(execFileSync("pwsh.exe", ["-NoProfile","-NonInteractive","-Command",command], {
 		encoding:"utf8", env:{...process.env,FACTORY_VERIFY_FILE:resolve(file)},
 	}));
 }
