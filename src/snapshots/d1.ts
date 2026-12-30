@@ -30,7 +30,9 @@ export function d1Archive(db: D1Database): Destination {
 			let total = 0;
 			let count = 1;
 			for (let part = 0; part < count; part++) {
-				const row = await db.prepare("SELECT parts,data FROM factory_archive WHERE path=? AND part=?")
+				const row = await db.prepare(`SELECT parts,data FROM factory_archive
+					WHERE path=?1 AND part=?2 AND
+					(part<>0 OR parts=(SELECT count(*) FROM factory_archive WHERE path=?1))`)
 					.bind(path, part).first<{ parts: number; data: number[] | ArrayBuffer }>();
 				if (!row || !Number.isInteger(row.parts) || row.parts < 1 || row.parts > 17 ||
 					(part > 0 && row.parts !== count)) throw Error("Missing archive part");
