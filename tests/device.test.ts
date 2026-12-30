@@ -7,6 +7,7 @@ import {
 	deviceExists,
 	enroll,
 	localShift,
+	needsDeviceSync,
 	reconcile,
 	shift,
 } from "../src/device";
@@ -176,6 +177,7 @@ test("offline mill balances, holds and revoked sync retain pending records", asy
 		assert(res.ok);
 	}
 	await enroll(user, site, password);
+	assert.equal(await needsDeviceSync(user.uid, site), false);
 	const localCopy = await localShift(password);
 	await localCopy.add({
 		action: "make",
@@ -201,6 +203,10 @@ test("offline mill balances, holds and revoked sync retain pending records", asy
 
 	const reopened = await localShift(password);
 	assert.equal(reopened.count(), 2);
+	assert(await needsDeviceSync(user.uid, site));
+	assert(await needsDeviceSync("another-owner", site));
+	assert.equal(await needsDeviceSync(user.uid, {...site, tenant:"other"}), false);
+	assert.equal(await needsDeviceSync(user.uid, {...site, branch:"other"}), false);
 	const sheet = await reopened.read();
 	assert.equal(sheet.lots.find((l) => l.lot === "grain")?.qty, 20000);
 	assert.equal(sheet.lots.find((l) => l.lot === "first")?.qty, 2500);
@@ -212,9 +218,11 @@ test("offline mill balances, holds and revoked sync retain pending records", asy
 	await assert.rejects(reconcile(user, site, password), /denied/);
 	await assert.rejects(localShift(password), /denied/);
 	await assert.rejects(reopened.read(), /deviceChanged/);
+	assert(await needsDeviceSync(user.uid, site));
 	revoked = false;
 	const synced = await reconcile(user, site, password);
 	assert.deepEqual(synced?.lots, sheet.lots);
+	assert.equal(await needsDeviceSync(user.uid, site), false);
 	await checkEnrollment(user.uid, [{ ...site, role: "store" }]);
 	await assert.rejects(localShift(password), /denied/);
 	const serve = globalThis.fetch;

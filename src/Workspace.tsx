@@ -20,7 +20,7 @@ import { readAttachment } from "./attachment";
 import { BackupPanel } from "./BackupPanel";
 import { ActionIcon } from "./Brand";
 import { DeviceForm } from "./DeviceForm";
-import { deviceActions, type Shift } from "./device";
+import { deviceActions, needsDeviceSync, watchDeviceSync, type Shift } from "./device";
 import {
 	batches,
 	historicalTypes,
@@ -93,6 +93,12 @@ export function Workspace({
 	const [count, setCount] = useState("");
 	const [action, choose] = useState("");
 	const [message, say] = useState("");
+	const [syncBeforeClose, setSyncBeforeClose] = useState(true);
+	useEffect(() => {
+		if (device || site.industry !== "mill" || site.role !== "owner") return;
+		setSyncBeforeClose(true);
+		return watchDeviceSync(user.uid, site, setSyncBeforeClose);
+	}, [device, site, user.uid]);
 	const preset =
 		action === "make"
 			? view?.presets?.find((p) => p.name === presetName)
@@ -267,6 +273,7 @@ export function Workspace({
   let id="";
   try{
    if((await q.list()).length)throw Error("pendingFirst");
+   if(command.action==="closePeriod" && await needsDeviceSync(user.uid,site))throw Error("pendingFirst");
    id=commandId();
    const response=await request(user,"/api/"+encodeURIComponent(site.tenant)+"/"+encodeURIComponent(site.branch),
     {id,command:change},site.role);
@@ -762,7 +769,7 @@ export function Workspace({
 					{!device&&site.industry==="mill"&&(site.role==="owner"||view.financeRead)&&
  <FinanceAccess key={JSON.stringify([user.uid,site.tenant,site.branch,site.role])} site={site} user={user} t={t} w={w} money={money} today={view.today}
  blocked={busy||!!action||!!pending.length||locked} changeAccess={saveFinance}/>}
- {view.events&&site.industry==="mill"&&site.role==="owner"&&!device&&<MillLedger lots={view.lots} closeMonth={through=>saveFinance({action:"closePeriod",through})} saveCode={change=>saveFinance({action:"accountCode",...change})} blocked={busy||locked||!!action||!!pending.length} events={view.events} site={site} today={view.today} money={money} w={w} t={t}/>}
+ {view.events&&site.industry==="mill"&&site.role==="owner"&&!device&&<MillLedger syncBeforeClose={syncBeforeClose} lots={view.lots} closeMonth={through=>saveFinance({action:"closePeriod",through})} saveCode={change=>saveFinance({action:"accountCode",...change})} blocked={busy||locked||!!action||!!pending.length} events={view.events} site={site} today={view.today} money={money} w={w} t={t}/>}
  {view.events&&site.industry==="mill"&&site.role==="owner"&&<DestinationHistory events={view.events} date={date} t={t} money={money} w={w}/>}
  {view.totals && (
 						<section>
