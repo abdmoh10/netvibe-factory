@@ -21,7 +21,7 @@ test("close the mill across financing, equipment, interest-only and final paymen
  post(state,"2027-01-04",{...flow,kind:"repay",reference:"Interest",loanId,cents:100,interestCents:100});
  post(state,"2027-01-18",{...flow,kind:"repay",reference:"Part",loanId,cents:3200,interestCents:200});
  post(state,"2027-01-19",{...flow,kind:"draw",reference:"Draw",cents:500});
- post(state,"2027-02-28",{action:"disposeEquipment",assetId,reference:"Sale",funds:"bank",cents:6500});
+ post(state,"2027-02-28",{action:"disposeEquipment",assetId,note:"Synthetic sale",reference:"Sale",funds:"bank",cents:6500});
  post(state,"2027-02-28",{...flow,kind:"repay",reference:"Final",loanId,cents:7100,interestCents:100});
  const dec=reconcilePeriod(demoSite,state,"2026-12-31");
  assert.deepEqual([dec.investing,dec.financing,dec.result,dec.movement.assets[0].closing],[-9001,10000,2700,9001]);
