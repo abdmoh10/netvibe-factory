@@ -2,7 +2,7 @@ import {createHash} from "node:crypto";
 import {closeSync,constants,fstatSync,openSync,readFileSync} from "node:fs";
 import {join} from "node:path";
 import {requiredArchiveDay} from "../src/snapshots/deadline";
-import {readPoint} from "./retention";
+import {coverageHash,readPoint} from "./retention";
 
 // The independent check gives the 01:45 UTC pull until 02:00 UTC.
 // No token or snapshot key is available to this process.
@@ -25,9 +25,13 @@ export function watchDaily(folder:string,days:number,now:number){
      Date.parse(receipt.completed)>now||requiredArchiveDay(Date.parse(receipt.completed))!==day||
      (days===1&&receipt.latest!==receipt.oldest))
    throw Error("Stale or incomplete receipt");
-  const digest=createHash("sha256").update(readPoint(join(folder,day+".nvfs"))).digest("hex");
+  const latest=readPoint(join(folder,day+".nvfs"));
+  const digest=createHash("sha256").update(latest).digest("hex");
   if(digest!==receipt.sha256)throw Error("Changed retained file");
-  for(let i=1;i<days;i++)readPoint(join(folder,due(i)+".nvfs"));
+  const windowHash=coverageHash();
+  windowHash.add(day,latest);
+  for(let i=1;i<days;i++)windowHash.add(due(i),readPoint(join(folder,due(i)+".nvfs")));
+  if(windowHash.finish()!==receipt.windowSha256)throw Error("Changed retention window");
   return day;
  }finally{closeSync(fd);}
 }

@@ -1,3 +1,4 @@
+import {createHash} from "node:crypto";
 import {closeSync,constants,fstatSync,openSync,readSync} from "node:fs";
 import {requiredArchiveDay} from "../src/snapshots/deadline";
 import {join} from "node:path";
@@ -20,9 +21,20 @@ export function readPoint(path:string){
  }finally{closeSync(fd);}
 }
 
+// Fixed-width UTC day and binary digest, newest first.
+export function coverageHash(){
+ const hash=createHash("sha256").update("Factory coverage v1\n");
+ return {
+  add(day:string,bytes:Uint8Array){
+   hash.update(day).update(createHash("sha256").update(bytes).digest());
+  },
+  finish(){return hash.digest("hex");}
+ };
+}
+
 // Run after the 01:30 UTC pair check. The caller must specify the retention
 // window explicitly. An older file can never substitute for a missing day.
-export async function checkRetention(source:string,folder:string,days:number,secret:string,now:number){
+export async function checkRetention(source:string,folder:string,days:number,secret:string,now:number,coverage?:ReturnType<typeof coverageHash>){
  if(!/^netvibe-factory-[a-z0-9-]+$/.test(source)||!folder||!Number.isInteger(days)||days<1||days>366||
     !Number.isFinite(now)||!constants.O_NOFOLLOW)throw Error("Invalid retention configuration");
  const key=await loadKey(secret);
@@ -30,7 +42,9 @@ export async function checkRetention(source:string,folder:string,days:number,sec
  for(let offset=0;offset<days;offset++){
   const date=requiredArchiveDay(now,offset);
   try{
-   const point=await drillArchive(readPoint(join(folder,date+".nvfs")),key,source,date,now);
+   const bytes=readPoint(join(folder,date+".nvfs"));
+   coverage?.add(date,bytes);
+   const point=await drillArchive(bytes,key,source,date,now);
    if(!offset&&now-Date.parse(point.created)>36*3600000)throw Error("Stale");
    points.push(point);
   }catch{

@@ -19,7 +19,7 @@ try {
   catch(error){
    if((error as NodeJS.ErrnoException).code!=="EEXIST")throw error;
    const prior=JSON.parse(readFileSync(path,"utf8"));
-   for(const field of ["source","latest","oldest","sha256","days"] as const)
+   for(const field of ["source","latest","oldest","sha256","windowSha256","days"] as const)
     if(prior[field]!==result[field])throw Error("Receipt conflict");
   }finally{unlinkSync(temp);}
  }

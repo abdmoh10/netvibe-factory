@@ -1,10 +1,12 @@
 # Historical records and branch recovery
 
+The independent watchdog now compares every retained day against a single digest computed from the ciphertext used for each restore. Upgrade pull and watchdog together before the next UTC pull. Older receipts lack this digest and fail closed. Preserve them. Live independent retention and alert delivery still require verification.
+
 ## Missed daily copy
 
 Add `--receipt` after the day count in the daily pull command below. After successful verification it publishes YYYY-MM-DD.success in the private directory and preserves existing receipts. A failed retry still requires immediate investigation.
 
-Run `node --import tsx checks/checkDaily.ts "$PRIVATE_DIRECTORY" "$DAYS"` independently at 02:00 UTC (05:00 Addis Ababa) from the repository root. The watchdog needs read access alone. It checks the due date, completion time, coverage, latest ciphertext digest and presence and size of earlier files. The pull performs the authenticated restores. Protect the directory since anyone able to replace both files could forge a success signal. Feed nonzero exits from both commands and absence of the watchdog itself into existing approved monitoring. Confirm receipt of an alert using a disposable empty directory before relying on delivery. No notification is sent by these commands.
+Run `node --import tsx checks/checkDaily.ts "$PRIVATE_DIRECTORY" "$DAYS"` independently at 02:00 UTC (05:00 Addis Ababa) from the repository root. The watchdog needs read access alone. It checks the due date, completion time, coverage, latest ciphertext digest and digest of the full retention window. The pull performs the authenticated restores. Protect the directory since anyone able to replace both files could forge a success signal. Feed nonzero exits from both commands and absence of the watchdog itself into existing approved monitoring. Confirm receipt of an alert using a disposable empty directory before relying on delivery. No notification is sent by these commands.
 
 ## Daily off-account copy
 
