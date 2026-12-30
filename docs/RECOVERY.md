@@ -1,5 +1,17 @@
 # Historical records and branch recovery
 
+## Daily off-account copy
+
+On an existing trusted independent Linux host with Node 24 and installed repository dependencies, use an owner-only directory outside the repository with an absolute canonical path, mode 0700 and hard link support. Keep the snapshot key and Factory D1 Read token separate from retained files. Supply them through private file descriptors. Use only existing approved credentials. Never place them in arguments, logs or GitHub. Run from the repository root after the 01:30 UTC monitor, for example at 01:45 UTC (04:45 Addis Ababa).
+
+```sh
+node --import tsx checks/pullDaily.ts "$PRIVATE_DIRECTORY" "$DAYS" 3< "$READ_TOKEN_FILE" < "$KEY_FILE"
+```
+
+The command uses the [D1 query API](https://developers.cloudflare.com/api/d1/methods/query/) with fixed SELECT statements against the production archive and replica only. Each request reads a marker or one part. It checks the newest verified point for the due UTC day in both stores, compares ciphertext and restores in memory. It publishes only the encrypted YYYY-MM-DD.nvfs using a new file and a hard link. An identical retry preserves the original. A different point for the same day requires investigation. Keep both versions separately using the paired drill. No files expire automatically.
+
+DAYS is the required 1–366 day window under one key. A gap returns failure even after saving today's valid copy. Use the paired drill for historical gaps. Monitor nonzero exits and missing daily success independently on the approved host. Keep the digest and coverage result private. Verify actual delivery with an approved synthetic exercise. No host, scheduler, token or notification channel is configured by this command. Manual owner exports remain separate.
+
 The D1 reader checks the stored part count against the first part before joining bytes. The local scheduled drill includes thirteen 64 KiB synthetic report attachments across three encrypted parts. It simulates primary loss, rejects incomplete, duplicate, reordered and altered exports, then restores the replica and checks owner file contents, staff restrictions and the mill ledger together. This leaves the live snapshot and monitor Workers unchanged. Before release verify an independently retained service copy in isolation and confirm failure notification delivery. A manual owner export cannot satisfy either check.
 
 Routine branch reads and sync now leave private report files in D1. Owners can download one report or include all files in a manual encrypted export. Each export query loads at most twelve files and checks ownership again. If a page fails, the API withholds the entire export. A retry compares the original file bytes. Synthetic checks cover 25 maximum-size reports and interrupted access. Manual exports remain separate from scheduled service backups. Verify a signed-in staging export and reopen it on the intended device before release.

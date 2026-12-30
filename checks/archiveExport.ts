@@ -7,7 +7,10 @@ if (!stat.isFile() || stat.size > 18 * 1024 * 1024) throw Error("Invalid export 
 const result = JSON.parse(readFileSync(input,"utf8"));
 if (!Array.isArray(result) || result.length !== 1 || result[0]?.success !== true)
     throw Error("Expected one successful D1 query");
-const rows = result[0].results;
+return {...decodeParts(source,expected,result[0].results),stat};
+}
+
+export function decodeParts(source:string,expected:string,rows:unknown){
 if (!Array.isArray(rows) || rows.length < 1 || rows.length > 17) throw Error("Invalid part count");
 const path = rows[0]?.path;
 const prefix = source + "/" + expected.slice(0,10) + "/";
@@ -23,5 +26,5 @@ const chunks = rows.map((row,index)=>{
 const bytes = new Uint8Array(Buffer.concat(chunks));
 if (!validArchiveSize(bytes.length)) throw Error("Invalid snapshot size");
 
-return {path,bytes,stat};
+return {path,bytes};
 }

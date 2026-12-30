@@ -4,7 +4,7 @@ import {join} from "node:path";
 import {loadKey,validArchiveSize} from "../src/snapshots/format";
 import {drillArchive} from "./serverRecovery";
 
-function readPoint(path:string){
+export function readPoint(path:string){
  const fd=openSync(path,constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);
  try{
   const stat=fstatSync(fd);
