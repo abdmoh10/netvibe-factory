@@ -1,5 +1,7 @@
 # NetVibeFactory
 
+The [retention watchdog](docs/RECOVERY.md#missed-daily-copy) detects missing daily results, incorrect coverage and changed ciphertext without a snapshot key. External scheduling and alert delivery remain unverified.
+
 The startup screen and sign-in panel use a night skyline palette. The skyline animation respects reduced motion.
 
 The [daily retention command](docs/RECOVERY.md#daily-off-account-copy) can pull and verify both encrypted Factory archives on an independent Linux host. Live scheduling and alert delivery remain open.
