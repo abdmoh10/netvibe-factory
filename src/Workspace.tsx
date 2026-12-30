@@ -1,3 +1,4 @@
+import {retryReceipts} from "./retryReceipts";
 import {equipmentRegister} from "./equipment";
 import type {Account} from "./chart";
 import {Funds} from "./Funds";
@@ -78,6 +79,8 @@ export function Workspace({
 	const reportRef = useRef<HTMLTextAreaElement>(null);
 	const [q] = useState(() => queue<View>(user, site));
 	const [view, show] = useState<View>();
+	const [recoveredIds,recoverIds]=useState<string[]>([]);
+	const recovered=useMemo(()=>retryReceipts(site,user.uid,view,recoveredIds),[site,user.uid,view,recoveredIds]);
 	const [reportDate, setReportDate] = useState("");
 	const daily = useMemo(
 		() =>
@@ -159,6 +162,7 @@ export function Workspace({
 			wait(true);
 			try {
 				show(await q.sync());
+				recoverIds(pending.map(row=>row.id));
 				if (!device) await q.list().then(update, () => lock(true));
 				say("saved");
 			} catch (error) {
@@ -260,6 +264,7 @@ export function Workspace({
     "ተዛማጅ መዝገብ አልተገኘም። ለዳግም ማመሳሰል ለማቆየት ይሰርዙ። መዝገቡን መተው ከፈለጉ ብቻ ቅጂውን ያስወግዱ። የተላከ ጥያቄን አያቋርጥም።"
    ))){say("retryKept");return;}
    await q.discard(id);
+   if(status==="saved")recoverIds([id]);
    say(status==="saved"?"alreadySaved":status==="review"?"review":"retryRemoved");
   }catch{say("retry");}
   finally{
@@ -311,7 +316,7 @@ export function Workspace({
 			navigate(
 				another ? action : "",
 				another ? "form" : "home",
-				site.industry === "mill" && action === "sell" ? savedId : "",
+				site.industry === "mill" && (action === "sell" || (!device && action === "transfer")) ? savedId : "",
 			);
 		}
 		if (syncing.current) return;
@@ -452,6 +457,7 @@ export function Workspace({
 			}
 			show(await q.sync());
 			if (data) finish();
+			if (pending.length) recoverIds(pending.map(row=>row.id));
 			say(data || pending.length ? "saved" : "");
 		} catch (e) {
 			// A durable queued command may already have reached the server.
@@ -513,7 +519,7 @@ export function Workspace({
 		initialId: receipt,
 		proceed: receipt
 			? {
-					label: action ? t("Next sale", "ቀጣይ ሽያጭ") : t("Done", "ተጠናቋል"),
+					label: action === "transfer" ? t("Next transfer","ቀጣይ ዝውውር") : action ? t("Next sale", "ቀጣይ ሽያጭ") : t("Done", "ተጠናቋል"),
 					run: () => {
 						if (action) {
 							setReceipt("");
@@ -612,6 +618,18 @@ export function Workspace({
 							? t("Choose a future expiry date", "የወደፊት ቀን ይምረጡ")
 							: w(message)}
 			</p>
+			{!action && !device && !receipt && recovered.length>0 && (
+				<article>
+					<strong>{t("Confirmed after sync","ከማመሳሰል በኋላ የተረጋገጠ")}</strong>
+					{recovered.map(row=>(
+						<button key={row.id} type="button" disabled={busy}
+							onClick={()=>navigate("","home",row.id)}>
+							{row.transfer?t("Transfer note","የዝውውር ሰነድ"):t("Sales receipt","የሽያጭ ደረሰኝ")} · {row.customer} · #{row.id.slice(0,8).toUpperCase()}
+						</button>
+					))}
+					<button type="button" onClick={()=>recoverIds([])}>{t("Dismiss","ዝጋ")}</button>
+				</article>
+			)}
 			{pending.map((p) => (
 				<article key={p.id}>
 					{t("Awaiting confirmation", "ማረጋገጫ በመጠበቅ ላይ")} · {w(p.command.action)}
