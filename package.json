@@ -5,7 +5,7 @@
   "scripts": {
     "test": "node --import tsx --test tests/*.test.ts",
     "build:production": "node checks/production.cjs && npm run build",
-    "build": "vite build && node checks/buildShell.cjs && node checks/startup.cjs && esbuild src/worker.ts --bundle --format=esm --platform=browser --conditions=workerd --outfile=dist-worker/index.js && esbuild src/snapshots/worker.ts --bundle --format=esm --platform=browser --conditions=workerd --outfile=dist-worker/snapshot.js && esbuild src/snapshots/monitor.ts --bundle --format=esm --platform=browser --outfile=dist-worker/monitor.js && esbuild src/snapshots/watchdog.ts --bundle --format=esm --platform=browser --outfile=dist-worker/watchdog.js && esbuild src/snapshots/d1Monitor.ts --bundle --format=esm --platform=browser --outfile=dist-worker/d1Monitor.js",
+    "build": "vite build && node checks/buildShell.cjs && node checks/startup.cjs && node checks/buildApi.cjs && esbuild src/snapshots/worker.ts --bundle --format=esm --platform=browser --conditions=workerd --outfile=dist-worker/snapshot.js && esbuild src/snapshots/monitor.ts --bundle --format=esm --platform=browser --outfile=dist-worker/monitor.js && esbuild src/snapshots/watchdog.ts --bundle --format=esm --platform=browser --outfile=dist-worker/watchdog.js && esbuild src/snapshots/d1Monitor.ts --bundle --format=esm --platform=browser --outfile=dist-worker/d1Monitor.js",
     "dev": "vite",
     "typecheck": "tsc --noEmit",
     "lint": "biome lint src tests checks vite.config.ts",
