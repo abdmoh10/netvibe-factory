@@ -1,3 +1,4 @@
+import {salesRegister} from "./salesRegister";
 import {wheatMovement,wheatMatches} from "./wheatMovement";
 import {productionAudit} from "./productionAudit";
 import {fundMovement,fundsMatch} from "./fundMovement";
@@ -359,8 +360,9 @@ function calculate(unique:State["events"],from:string,to:string){
  }
  const wheatFlow=wheatMovement(unique,from,to);
  const wheatValid=wheatMatches(wheatFlow,wheat,inventory);
- const reconciled=wheatValid&&payments.valid&&fundsValid&&capitalValid&&trade.matches&&scheduleMatch&&vat.closing<=0&&breakdownValid&&settlementsValid&&statementsMatch&&stockValid&&checks.every(row=>Number.isSafeInteger(row.expected)&&row.difference===0);
- return {wheatFlow,wheatValid,payments,batchStock,fundActivity,fundsValid,movement,capitalValid,trade,schedules,oneTime,scheduleMatch,retired,proceeds,gain,vatPayments,ownerMovement,interestPaid,assetsHeld,loans,investing,financing,taxes,direct,invoices,aging,settlementsValid,codes:branchCodes(through),inventory,stockValid,checks,reconciled,flow,transferred,capital:0-capital.closing,trial,rows,debits:sum("debit"),credits:sum("credit"),
+ const salesBook=salesRegister(through,from,rows,vat);
+ const reconciled=salesBook.valid&&wheatValid&&payments.valid&&fundsValid&&capitalValid&&trade.matches&&scheduleMatch&&vat.closing<=0&&breakdownValid&&settlementsValid&&statementsMatch&&stockValid&&checks.every(row=>Number.isSafeInteger(row.expected)&&row.difference===0);
+ return {register:salesBook,wheatFlow,wheatValid,payments,batchStock,fundActivity,fundsValid,movement,capitalValid,trade,schedules,oneTime,scheduleMatch,retired,proceeds,gain,vatPayments,ownerMovement,interestPaid,assetsHeld,loans,investing,financing,taxes,direct,invoices,aging,settlementsValid,codes:branchCodes(through),inventory,stockValid,checks,reconciled,flow,transferred,capital:0-capital.closing,trial,rows,debits:sum("debit"),credits:sum("credit"),
   gross,result,adjustments,operatingCash,openingEquity,closingEquity,statementsMatch,netCash:flow.incoming-flow.outgoing,
   assets:equipment.closing+accumulated.closing+prepaid.closing+flow.closing+receivable.closing+wheat.closing+products.closing+shop.closing,
   liabilities:0-loan.closing-accrued.closing-wagesDue.closing-payable.closing-vat.closing,earnings:0-revenue.closing-cost.closing-expense.closing-salary.closing-depreciation.closing-trial.disposal.closing};

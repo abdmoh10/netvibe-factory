@@ -106,6 +106,7 @@ export function MillLedger({site,events,lots,today,t,w,money,closeMonth,saveCode
  <div>VAT · {money(g.tax)}</div>
  <div>{t("Total","ድምር")} · {money(g.gross)}</div>
  </article>)}
+ {!readOnly&&<ReceiptRegister key={"receipts-"+prefix} register={report.register} t={t} money={money}/>} 
  </details>
  <h3>{t("Profit and loss","ትርፍና ኪሳራ")}</h3>
  <p>{label("revenue")} · {money(report.trial.revenue.credit)}<br/>{label("cost")} · {money(report.trial.cost.debit)}<br/>{t("Gross profit","ጠቅላላ ትርፍ")} · {money(report.gross)}<br/>{label("salary")} · {money(report.trial.salary.debit)}<br/>{label("expense")} · {money(report.trial.expense.debit-report.interestPaid)}<br/>{w("interestCents")} · {money(report.interestPaid)}<br/>{label("depreciation")} · {money(report.trial.depreciation.debit)}<br/>{label("disposal")} · {money(report.gain)}</p>
@@ -435,5 +436,33 @@ function WheatLots({flow,valid,t,money}:{flow:ReturnType<typeof ledger>["wheatFl
    </article>)}
    {rows.length>limit&&<button type="button" onClick={()=>more(limit+10)}>{t("Show more","ተጨማሪ አሳይ")}</button>}
   </>}
+ </details>;
+}
+
+function ReceiptRegister({register,t,money}:{register:ReturnType<typeof ledger>["register"];t:(a:string,b:string)=>string;money:(n:number)=>string}){
+ const [open,expand]=useState(false);
+ const [query,search]=useState("");
+ const [limit,more]=useState(12);
+ const term=query.trim().toLowerCase().replace(/^#/,"");
+ const matches=useMemo(()=>open?register.receipts.filter(r=>!term||[r.id,r.customer,r.lot,r.date].some(v=>v.toLowerCase().includes(term))):[],[open,register,term]);
+ if(!register.valid)return <p role="alert">{t("Check sales and VAT payments before closing.","ወሩን ከመዝጋት በፊት ሽያጮችንና የተ.እ.ታ ክፍያዎችን ያረጋግጡ።")}</p>;
+ if(!register.receipts.length)return null;
+ return <details onToggle={e=>expand(e.currentTarget.open)}>
+ <summary>{t("Check individual sales","እያንዳንዱን ሽያጭ ያረጋግጡ")} · {register.receipts.length}</summary>
+ {open&&<>
+ <small>{t("Amounts at sale. Later collections do not change VAT or the original credit shown here.","የሽያጭ ጊዜ መጠኖች። በኋላ የተሰበሰበ ገንዘብ ተ.እ.ታን ወይም እዚህ የሚታየውን የመጀመሪያ ዱቤ አይቀይርም።")}</small>
+ <label>{t("Receipt, customer, batch or date","ደረሰኝ፣ ደንበኛ፣ የምርት ቡድን ወይም ቀን")}<input type="search" value={query} onChange={e=>{search(e.target.value);more(12);}}/></label>
+ {!matches.length&&<p>{t("No matching sales","ተዛማጅ ሽያጭ የለም")}</p>}
+ {matches.slice(0,limit).map(r=><article key={r.id} style={{overflowWrap:"anywhere"}}>
+ <strong>{r.date} · #{r.id.slice(0,8)}</strong>
+ <div>{r.customer} · {r.lot}</div>
+ <div>{t("Total","ድምር")} · {money(r.gross)}</div>
+ <div>{t("Before VAT","ከታክስ በፊት")} · {money(r.net)}</div>
+ <div>{r.rate?"VAT "+r.rate/100+"%":t("No VAT recorded","ታክስ አልተመዘገበም")} · {money(r.tax)}</div>
+ <div>{t("Paid at sale","በሽያጭ ጊዜ የተከፈለ")} · {money(r.paid)}</div>
+ <div>{t("Original credit","የመጀመሪያ ዱቤ")} · {money(r.credit)}</div>
+ </article>)}
+ {matches.length>limit&&<button type="button" onClick={()=>more(limit+12)}>{t("Show more","ተጨማሪ አሳይ")}</button>}
+ </>}
  </details>;
 }
