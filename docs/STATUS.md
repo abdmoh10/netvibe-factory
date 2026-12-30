@@ -1,5 +1,9 @@
 # Development status · 30 December 2026
 
+Mill owner → General ledger → Wheat by supplier lot. Find a wheat delivery by supplier, wheat lot or this period's flour or bran batch. Review the intake date, expiry and quality decisions through the cutoff, then opening, purchased, milled and closing weights and costs. Milling lines show material cost before overhead. Held and blocked wheat still carries value. Month close and isolated recovery check wheat received and used against the mill report and compare each remaining lot's weight and value with the ledger. Late sync preserves the original journal rounding order.
+
+PR #75 passed 139 tests with synthetic recovery and public staging revision 2d7f8f9680df. Signed-in staging and physical-device acceptance remain outstanding.
+
 Mill reconnect now waits for the refreshed sheet to include the signed-in user's acknowledged journal count for the same branch. This covers stock, production, overhead and expense writes in the encrypted queue and offline shifts. Sales and transfers retain their individual ID checks. The count belongs only to that account, includes recorded reviews, and uses existing requests. A missing or stale count leaves the original pending IDs on the device. Retry sync after reconnecting without re-entering records. An older API must be updated before new clients can finish these retries.
 
 PR #74 passed 136 tests, synthetic recovery, Android debug packaging, Windows checks and bilingual Chromium and WebKit checks after removing a duplicate React key that left a stale panel on period change. Physical device acceptance remains outstanding.

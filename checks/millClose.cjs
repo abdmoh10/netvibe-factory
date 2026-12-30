@@ -46,6 +46,12 @@ module.exports = async function checkClose(context,url){
    await summary(lang?"መሣሪያ፣ ብድርና ካፒታል":"Equipment, loans and capital").click();
    await page.getByText(lang?/ቀሪ ዋና ዕዳ.*80\.00/:/Principal remaining.*80\.00/).waitFor();
    await page.getByText(lang?/መዝጊያ የመዝገብ ዋጋ.*70\.00/:/Closing book value.*70\.00/).waitFor();
+   await summary(lang?"ስንዴ በአቅራቢ ሎት":"Wheat by supplier lot").click();
+   await page.getByLabel(lang?"የስንዴ ሎት፣ አቅራቢ ወይም የምርት ባች ይፈልጉ":"Find wheat lot, supplier or output batch").fill("F-B");
+   await page.getByRole("button",{name:/W · Farm · 0 /}).click();
+   await page.getByText(lang?/ፉርሽካ · F-B · 20 ኪግ/:/Bran · F-B · 20 kg/).waitFor();
+   await page.getByText(lang?/ጸድቋል · ok/:/Approved · ok/).waitFor();
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    await summary(lang?"የምርት ክፍያዎች በባች":"Production payments by batch").click();
    await page.getByLabel(lang?"ክፍያ፣ ማስታወሻ ወይም ባች ይፈልጉ":"Find payment, note or batch").fill("power");
    await page.getByRole("button",{name:/Energy-1.*20\.00/}).click();
