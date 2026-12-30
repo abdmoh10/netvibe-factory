@@ -1,9 +1,8 @@
+import { nativeTarget } from "./nativeTarget";
 export const bundled = import.meta.env?.MODE === "factory-native";
 export function stagingURL(origin: string, path: string) {
 	if (
-		!/^https:\/\/netvibefactory-staging\.[a-z0-9-]+\.workers\.dev$/.test(
-			origin,
-		) ||
+		!nativeTarget(origin, import.meta.env?.VITE_FIREBASE_APP_ID, import.meta.env?.VITE_FIREBASE_API_KEY) ||
 		!/^\/api(?:\/|\?|$)/.test(path)
 	)
 		throw Error("Invalid Factory staging URL");
@@ -12,21 +11,23 @@ export function stagingURL(origin: string, path: string) {
 		throw Error("Invalid Factory API path");
 	return url.href;
 }
+async function digest(bytes: ArrayBuffer) {
+	const hash = await crypto.subtle.digest("SHA-256", bytes);
+	return btoa(String.fromCharCode(...new Uint8Array(hash)));
+}
 export async function checkBundle() {
 	try {
 		const manifest = await fetch("/factory-files.json");
 		if (!manifest.ok) return false;
-		const files: Record<string, string> = await manifest.json();
-		if (!Object.keys(files).some((path) => path.endsWith(".js"))) return false;
+		const pin = document.querySelector<HTMLMetaElement>('meta[name="factory-files"]')?.content;
+		const bytes = await manifest.arrayBuffer();
+		if (!pin || (await digest(bytes)) !== pin) return false;
+		const files: Record<string, string> = JSON.parse(new TextDecoder().decode(bytes));
 		for (const [path, expected] of Object.entries(files)) {
 			if (!/^\/assets\/[a-zA-Z0-9_.-]+\.(js|css)$/.test(path)) return false;
 			const file = await fetch(path);
 			if (!file.ok) return false;
-			const hash = await crypto.subtle.digest(
-				"SHA-256",
-				await file.arrayBuffer(),
-			);
-			if (btoa(String.fromCharCode(...new Uint8Array(hash))) !== expected)
+			if ((await digest(await file.arrayBuffer())) !== expected)
 				return false;
 		}
 		return true;

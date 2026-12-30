@@ -23,6 +23,7 @@ async function drill() {
 			viewport: { width: 320, height: 640 },
 		});
 		let missing = false;
+		let partial = false;
 		const external = [];
 		await page.route("**/*", (route) => {
 			const url = new URL(route.request().url());
@@ -38,6 +39,13 @@ async function drill() {
 				(missing && path === paths[0])
 			)
 				return route.fulfill({ status: 404 });
+			if (partial && path === "/factory-files.json") {
+				const files = JSON.parse(readFileSync(root + path, "utf8"));
+				const workspace = paths.find(name => name.startsWith("/assets/Workspace-"));
+				assert(workspace);
+				delete files[workspace];
+				return route.fulfill({ json: files });
+			}
 			return route.fulfill({ path: root + path });
 		});
 		await page.goto(origin);
@@ -61,6 +69,9 @@ async function drill() {
 		});
 		await page.addScriptTag({ content: source.outputFiles[0].text });
 		assert(await page.evaluate(() => window.fixture.checkBundle()));
+		partial = true;
+		assert.equal(await page.evaluate(() => window.fixture.checkBundle()), false);
+		partial = false;
 		missing = true;
 		assert.equal(
 			await page.evaluate(() => window.fixture.checkBundle()),
@@ -73,7 +84,7 @@ async function drill() {
 			});
 		assert.deepEqual(external, []);
 		console.log(
-			"Packaged Android and Windows assets match. Local start and missing-file rejection passed in Chromium.",
+			"Packaged Android and Windows assets match. Local start and rejection of incomplete manifests and missing files passed in Chromium.",
 		);
 	} finally {
 		await browser.close();

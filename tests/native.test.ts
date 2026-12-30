@@ -1,14 +1,23 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { nativeTarget } from "../src/nativeTarget";
 import { stagingURL } from "../src/native";
 import { local } from "./local";
 test("bundled clients pin requests to the staging Worker", () => {
-	const origin = "https://netvibefactory-staging.synthetic.workers.dev";
+	const origin = "https://netvibefactory-staging.netvibefactory.workers.dev";
+	const fixture = "https://netvibefactory-staging.synthetic.workers.dev";
+	assert(nativeTarget(fixture, "1:123:web:abc", "synthetic"));
+	assert(!nativeTarget(origin, "1:123:web:abc", "synthetic"));
+	assert(!nativeTarget(fixture, "1:123:web:abc", "other"));
+	assert(!nativeTarget(fixture, "1:456:web:abc", "synthetic"));
+	assert(!nativeTarget(fixture, "1:456:web:abc", "other"));
 	assert.equal(
 		stagingURL(origin, "/api/demo/main?upload=report"),
 		origin + "/api/demo/main?upload=report",
 	);
 	for (const url of [
+		fixture,
+		"https://netvibefactory-staging.other.workers.dev",
 		origin + ".example.com",
 		origin.replace("https", "http"),
 		"https://example.com",
