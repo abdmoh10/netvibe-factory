@@ -3,10 +3,8 @@ import { bundled } from "./native";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { grants, type Scope } from "./access";
-import { BillingPanel } from "./BillingPanel";
 import { Brand } from "./Brand";
 import { logo } from "./logo";
-import { SetupPanel } from "./SetupPanel";
 import { login, request, type Session } from "./session";
 import { words } from "./words";
 import "./style.css";
@@ -89,6 +87,8 @@ function App() {
 		};
 	}, []);
 	const [loading, busy] = useState(false);
+ const [panels,setPanels]=useState<typeof import("./OwnerPanels")>();
+ const {BillingPanel,SetupPanel}=panels??{};
 	const [Workspace, setWorkspace] =
 		useState<typeof import("./Workspace").Workspace>();
 	const [user, sign] = useState<Session>();
@@ -233,10 +233,14 @@ function App() {
 									return;
 								}
 								const {scopes,workspace}=await startSession(
-         u,()=>request<Scope[]>(u,"/api"),()=>import("./Workspace"),
+         u,()=>request<Scope[]>(u,"/api"),()=>Promise.all([
+          import("./Workspace"),
+          u.staff?undefined:import("./OwnerPanels")
+         ]),
          async(uid,branches)=>(await import("./device")).checkEnrollment(uid,branches)
         );
-        setWorkspace(() => workspace.Workspace);
+        setWorkspace(() => workspace[0].Workspace);
+        setPanels(workspace[1]);
 
 								load(scopes);
 								pick(0);
@@ -387,7 +391,7 @@ function App() {
 							{t("Sign out", "ይውጡ")}
 						</button>
 					</div>
-					{!user.staff && (
+					{!user.staff && BillingPanel && SetupPanel && (
 						<>
 							<BillingPanel
 								key={sites[index]?.tenant}

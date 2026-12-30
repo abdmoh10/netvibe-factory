@@ -1,5 +1,7 @@
 # Offline delivery plan
 
+Sign-in keeps the 100,000-byte gzip limit. Owner setup and billing load together with the workspace after authentication, with the same sign-out path if files are unavailable. Offline installation still includes the complete shell. Mobile CI uses synthetic staging settings for the web build. Review high and critical npm findings against actual bundled code before release.
+
 Mill owner → Offline entries to review → Compare saved entries. Expand a held entry to compare posted records from this branch snapshot by operation and lot, plus exact customer or shop name for dispatches, or exact note for expenses. Check original payment account, credit and sales VAT before correcting. A similar entry does not prove duplication and a missing match does not prove nothing was saved. Refresh and check physical records. Comparison does not post, retry, link or close anything. A resolution note still leaves corrections separate.
 
 Mill pending entries → Check if saved. A read-only check compares the signed-in user, branch, request ID and original entry with the journal. It never submits the entry for posting. Confirmed saves and owner reviews can leave the local retry list without replaying unrelated entries. Missing entries stay pending unless the user explicitly abandons the local retry. Removing a retry cannot cancel an in-flight request. Check history before entering anything again. An unavailable, mismatched or unsupported response keeps the local copy. Offline shifts still use Sync and renew.
