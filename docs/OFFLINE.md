@@ -1,5 +1,7 @@
 # Offline delivery plan
 
+The API pins username-based staff requests to their original invitation during journal replay. Replacing a worker at the same role interrupts an in-flight read, retry check, duplicate acknowledgement or append. A fresh authorized request can retry the same operation ID. Preserve pending records and confirm the account and branch before syncing. This does not revoke offline access on a disconnected device. Test revocation during reconnect on each physical client.
+
 Before testing signed staging packages, use the [installer verification steps](OFFLINE.md#signed-staging-packages). Debug APKs and unsigned Windows setup files remain disposable CI fixtures. No signing materials or distributable builds are included.
 
 Mill staff with report permission can view monthly totals online. Reports clear when hidden, disconnected, refreshed or after five minutes. Choose View report to reload with a fresh permission check. The server checks active membership and the journal boundary together before returning totals. Revocation blocks a new read. An already displayed snapshot can remain visible until it clears. The synthetic client drill covers owner sharing, staff username sign-in and revocation. Live staging acceptance and physical device tests remain separate.
