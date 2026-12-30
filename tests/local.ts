@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { api } from "../src/api";
-export function local(db = new DatabaseSync(":memory:")) {
+export function local(db = new DatabaseSync(":memory:"), staff?: {uid:string;email:string}) {
 	db.exec(readFileSync("migrations/0001_factory.sql", "utf8"));
 	db.exec(readFileSync("migrations/0002_setup.sql", "utf8"));
 	db.exec(readFileSync("migrations/0003_billing.sql", "utf8"));
@@ -33,6 +33,7 @@ export function local(db = new DatabaseSync(":memory:")) {
 		},
 		async (auth) => {
 			const uid = auth.replace(/^Bearer /, "");
+			if(staff && uid===staff.uid)return {...staff,staff:true};
 			return { uid, email: `${uid}@example.org` };
 		},
 	);

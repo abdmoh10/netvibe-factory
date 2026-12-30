@@ -6,7 +6,14 @@ module.exports = async function session(page, origin, hideAsset, restart) {
 	const { DatabaseSync } = require("node:sqlite");
 	const db = new DatabaseSync(":memory:");
 	try {
-		const api = local(db);
+		const { staffAddress } = require("../src/staffLogin.ts");
+		const username = "mill-sales";
+		const staff = {uid:"test-sales",email:staffAddress(username)};
+		const invitation = crypto.randomUUID();
+		const api = local(db, staff);
+		db.prepare("INSERT INTO invitations VALUES (?,'demo','mill',?,'sales',?,NULL)")
+			.run(invitation,staff.email,Date.now()+60000);
+		db.prepare("UPDATE invitations SET accepted=? WHERE id=?").run(staff.uid,invitation);
 		const { demoMill, demoSite } = require("../src/demoMill.ts");
 		const { ledger } = require("../src/ledger.ts");
 		const prior = (await demoMill(false)).at(-1).snapshot.events;
@@ -17,9 +24,9 @@ module.exports = async function session(page, origin, hideAsset, restart) {
 			insert.run(i + 1, event.id, event.actor, "2025-12-29T08:00:00.000Z", JSON.stringify(event.command));
 		// Give this synthetic owner exactly one branch, independent of sort order.
 		db.exec("INSERT INTO members VALUES ('mill-owner','demo','mill','owner')");
-		const uid = "mill-owner",
-			email = "mill-owner@example.org",
-			password = "synthetic passphrase";
+		let uid = "mill-owner",
+			email = "mill-owner@example.org";
+		const password = "synthetic passphrase";
 		let offline = false;
 	 let dropFirstScope = true;
 		const unexpected = [];
@@ -45,10 +52,11 @@ module.exports = async function session(page, origin, hideAsset, restart) {
 				const profile = {
 					localId: uid,
 					email,
-					emailVerified: true,
+					emailVerified: uid !== staff.uid,
 					providerUserInfo: [],
 				};
-				if (url.pathname === "/v1/accounts:signInWithPassword")
+				if (url.pathname === "/v1/accounts:signInWithPassword") {
+					assert.equal(req.postDataJSON().email, email);
 					return route.fulfill({
 						headers,
 						json: {
@@ -58,6 +66,7 @@ module.exports = async function session(page, origin, hideAsset, restart) {
 							expiresIn: "3600",
 						},
 					});
+				}
 				if (url.pathname === "/v1/accounts:lookup")
 					return route.fulfill({ headers, json: { users: [profile] } });
 			}
@@ -218,6 +227,47 @@ module.exports = async function session(page, origin, hideAsset, restart) {
 		assert.deepEqual([report.result,report.assets,report.liabilities,report.closingEquity],
 			[2700,28900,6200,22700]);
 		console.log("Pending shift blocked close. Lost close response recovered once and 289 = 62 + 227 ETB");
+		await summary("Financial report access").click();
+		await click("Show staff");
+		page.once("dialog",dialog=>dialog.accept());
+		await click("Allow reports");
+		await page.getByText(/Report access granted/).waitFor();
+		const grant = writes.at(-1);
+		assert.equal(grant.command.invitation,invitation);
+		await click("Sign out");
+		await page.locator('input[name="email"]').waitFor();
+		uid=staff.uid;
+		email=staff.email;
+		await fill("email",username);
+		await fill("password",password);
+		await click("Sign in");
+		const monthly=summary("Monthly financial report");
+		await monthly.click();
+		assert.equal(await summary("General ledger").count(),0);
+		assert.equal(await summary("Financial report access").count(),0);
+		const panel=monthly.locator("..");
+		await panel.locator('input[type="month"]').fill("2025-12");
+		await click("View report");
+		const profit=panel.getByText(/Profit or loss.*27\.00/).first();
+		await profit.waitFor();
+		await panel.getByText(/Assets.*289\.00/).waitFor();
+		assert(!/Demo buyer|Energy-1|Staging delivery/.test(await panel.textContent()));
+		await page.evaluate(()=>window.dispatchEvent(new Event("offline")));
+		await profit.waitFor({state:"detached"});
+		await click("View report");
+		await profit.waitFor();
+		const revoke = await api.request("/api/demo/mill",{
+			method:"POST",headers:{Authorization:"Bearer mill-owner","Content-Type":"application/json"},
+			body:JSON.stringify({id:crypto.randomUUID(),command:{...grant.command,enabled:false,previous:grant.id}}),
+		});
+		assert(revoke.ok);
+		await click("View report");
+		await panel.getByText(/Check access and reload/).waitFor();
+		assert.equal(await profit.count(),0);
+		await click("Refresh");
+		await monthly.waitFor({state:"detached"});
+		assert.equal(writes.length,4,"Staff report viewing must not post entries");
+		console.log("Owner grant, username-only staff sign-in, aggregate report and revocation passed");
 		assert.deepEqual(unexpected, []);
 		console.log(
 			"Mill offline restart and lost acknowledgement retry passed with one journal entry",

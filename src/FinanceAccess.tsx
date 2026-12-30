@@ -37,8 +37,17 @@ export function FinanceAccess({site,user,t,w,money,today,blocked,changeAccess}:{
    window.removeEventListener("offline",clear);
   };
  },[clear]);
+ // Limit the lifetime of a staff snapshot without background polling.
+ useEffect(()=>{
+  if(!owner&&blocked)clear();
+ },[owner,blocked,clear]);
+ useEffect(()=>{
+  if(!report)return;
+  const timer=window.setTimeout(clear,5*60*1000);
+  return ()=>window.clearTimeout(timer);
+ },[report,clear]);
  async function load(person?:Person){
-  if(busy)return;
+  if(busy||(!owner&&blocked)||document.hidden)return;
   if(person&&!confirm((person.enabled?t("Remove report access for ","የሪፖርት ፈቃድ ይወገድ "):t("Share branch financial totals with ","የቅርንጫፍ ሂሳብ ድምር ይጋራ "))+person.name+"?"))return;
   clear();
   const current=generation.current;
@@ -62,8 +71,10 @@ export function FinanceAccess({site,user,t,w,money,today,blocked,changeAccess}:{
     }
     setTeam(data.team);
    }else{
+    const started=Date.now();
     const data=await request<Statement>(user,path+"?finance="+encodeURIComponent(month),undefined,site.role);
     if(current!==generation.current)return;
+    if(document.hidden||Date.now()-started>=5*60*1000)throw Error("retry");
     const last=monthEnd(month+"-01");
     if(data.from!==month+"-01"||data.to!==(last<today?last:today))throw Error("period");
     verifyStatement(data);
@@ -76,7 +87,8 @@ export function FinanceAccess({site,user,t,w,money,today,blocked,changeAccess}:{
  <summary>{owner?w("financeAccess"):t("Monthly financial report","ወርሃዊ የፋይናንስ ሪፖርት")}</summary>
  {owner?<p>{t("Read only. Includes profit, salary totals and balances for all months in this branch. No individual records or closing rights.","ለንባብ ብቻ። የቅርንጫፉን የሁሉም ወራት ትርፍ፣ የደመወዝ ድምርና ሂሳብ ያሳያል። ዝርዝር መዝገብና የመዝጋት ፈቃድ አይሰጥም።")}</p>:
  <label>{t("Month","ወር")}<input type="month" disabled={busy} max={today.slice(0,7)} value={month} onChange={e=>{setReport(undefined);setMonth(e.target.value)}}/></label>}
- <button type="button" disabled={busy} onClick={()=>load()}>{owner?t("Show staff","ሠራተኞችን አሳይ"):t("View report","ሪፖርት አሳይ")}</button>
+ <button type="button" disabled={busy||(!owner&&blocked)} onClick={()=>load()}>{owner?t("Show staff","ሠራተኞችን አሳይ"):t("View report","ሪፖርት አሳይ")}</button>
+ {!owner&&<p>{t("Totals hide after five minutes. Choose View report to check access and load them again.","የሂሳብ ድምሮች ከአምስት ደቂቃ በኋላ ይደበቃሉ። ፈቃድዎን ለማረጋገጥና ድጋሚ ለማየት ሪፖርት አሳይ ይምረጡ።")}</p>}
  {confirmed&&<p role="status">{confirmed}</p>}
  {failed&&<p role="alert">{owner?t("Access unconfirmed. Show staff and check the current permission before retrying.","ፈቃዱ አልተረጋገጠም። ከመድገምዎ በፊት ሠራተኞችን አሳይ በመጫን ፈቃዱን ያረጋግጡ።"):t("Check access and reload before retrying.","ፈቃድዎን ያረጋግጡና እንደገና ይጫኑ።")}</p>}
  {team?.length===0&&<p>{t("No active staff","ንቁ ሠራተኛ የለም")}</p>}

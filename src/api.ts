@@ -205,7 +205,17 @@ export function api(
      .find(row=>permissions.get(String(row.id))?.enabled);
    if(finance!==undefined){
     c.header("Cache-Control","private, no-store");
-    if(s.industry!=="mill"||(await db.query("SELECT 1 FROM journal WHERE tenant=? AND branch=? AND seq>? LIMIT 1",tenant,branch,last)).length>0)
+    if(s.industry!=="mill")return c.json({error:"retry"},409);
+    // Membership can be revoked without appending a journal record.
+    // Read the current grant and journal boundary in the same D1 statement.
+    if(delegated){
+     const [guard]=await db.query(
+      `SELECT EXISTS(${activeStaff} AND i.accepted=? AND i.role=? AND i.id=? AND i.email=?) AS authorized,
+       EXISTS(SELECT 1 FROM journal WHERE tenant=? AND branch=? AND seq>?) AS advanced`,
+      tenant,branch,uid,s.role,String(delegated.id),String(delegated.email),tenant,branch,last);
+     if(guard?.authorized!==1)return c.json({error:"denied"},403);
+     if(guard.advanced!==0)return c.json({error:"retry"},409);
+    }else if((await db.query("SELECT 1 FROM journal WHERE tenant=? AND branch=? AND seq>? LIMIT 1",tenant,branch,last)).length>0)
      return c.json({error:"retry"},409);
     if(finance==="team"&&s.role==="owner"){
      const team=(await db.query(activeStaff,tenant,branch)).map(row=>{
