@@ -161,8 +161,11 @@ export function Workspace({
 				show(await q.sync());
 				if (!device) await q.list().then(update, () => lock(true));
 				say("saved");
-			} catch {
-				say("retry");
+			} catch (error) {
+				if (error instanceof Error && error.message === "deviceChanged") {
+					await q.list().then(update, () => lock(true));
+					say("deviceChanged");
+				} else say("retry");
 			} finally {
 				syncing.current = false;
 				wait(false);

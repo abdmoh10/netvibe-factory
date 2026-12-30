@@ -87,3 +87,49 @@ test("offline sales stay ordered and isolated through partial replay and reconne
 	);
 	assert.equal((await q.list()).length, 0);
 });
+
+test("mill tabs preserve reservations when another tab changes the queue during reconnect",async()=>{
+ const scope:Scope={tenant:"mill",branch:"north",role:"sales",industry:"mill"};
+ const user={uid:"clerk",token:async()=>"test",logout:async()=>{}};
+ const a=queue(user,scope);
+ const b=queue(user,scope);
+ const sale={action:"sell",lot:"flour",qty:1000,customer:"Demo",cents:4500} as const;
+ const first=await a.add(sale);
+ const second=await a.add(sale);
+ const sent:string[]=[];
+ const original=globalThis.fetch;
+ let phase="discard";
+ try{
+  globalThis.fetch=async(_,init)=>{
+   if(init?.body){
+    const {id,checkId}=JSON.parse(String(init.body));
+    if(checkId){
+     await b.discard(checkId);
+     return Response.json({...scope,lots:[],retryCheck:{id:checkId,status:"missing"}});
+    }
+    sent.push(id);
+    if(phase==="discard")await b.discard(second);
+    return Response.json({ok:true,id,review:false});
+   }
+   if(phase==="append")await b.add(sale);
+   if(phase==="race"){
+    phase="winning";
+    await b.sync();
+   }
+   return Response.json({...scope,lots:[],confirmedSales:[...new Set(sent)]});
+  };
+  await assert.rejects(a.sync(),/deviceChanged/);
+  assert.deepEqual(sent,[first]);
+  phase="append";
+  await assert.rejects(a.sync(),/deviceChanged/);
+  const pending=await b.list();
+  assert.equal(pending.length,2);
+  assert.equal(pending[0].id,first);
+  phase="race";
+  await assert.rejects(a.sync(),/deviceChanged/);
+  assert.deepEqual(await a.list(),[]);
+  assert.deepEqual([...new Set(sent)],pending.map(row=>row.id));
+  const check=await a.add(sale);
+  await assert.rejects(a.checkRetry(check),/deviceChanged/);
+ }finally{globalThis.fetch=original;}
+});

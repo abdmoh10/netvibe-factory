@@ -1,5 +1,7 @@
 # Offline delivery plan
 
+Mill reconnect checks pending entries before sending each retry and compares the ordered queue inside the transaction that clears it. If another tab changes the queue, reload the branch and retry remaining entries. Removing a local copy cannot cancel a request already sent. Synthetic tests simulate removal, a new sale during refresh and competing syncs. Confirm on physical devices separately.
+
 The API pins username-based staff requests to their original invitation during journal replay. Replacing a worker at the same role interrupts an in-flight read, retry check, duplicate acknowledgement or append. A fresh authorized request can retry the same operation ID. Preserve pending records and confirm the account and branch before syncing. This does not revoke offline access on a disconnected device. Test revocation during reconnect on each physical client.
 
 Before testing signed staging packages, use the [installer verification steps](OFFLINE.md#signed-staging-packages). Debug APKs and unsigned Windows setup files remain disposable CI fixtures. No signing materials or distributable builds are included.
