@@ -1,5 +1,9 @@
 # Development status · 30 December 2026
 
+Mill pending entries → Check if saved. A read-only check compares the signed-in user, branch, request ID and original entry with the journal. It never submits the entry for posting. Confirmed saves and owner reviews can leave the local retry list without replaying unrelated entries. Missing entries stay pending unless the user explicitly abandons the local retry. Removing a retry cannot cancel an in-flight request. Check history before entering anything again. An unavailable, mismatched or unsupported response keeps the local copy. Offline shifts still use Sync and renew.
+
+PR #76 passed 142 tests, synthetic recovery, bilingual Chromium and WebKit checks, Android debug packaging and Windows checks. These automated checks do not establish physical device acceptance.
+
 Mill owner → General ledger → Wheat by supplier lot. Find a wheat delivery by supplier, wheat lot or this period's flour or bran batch. Review the intake date, expiry and quality decisions through the cutoff, then opening, purchased, milled and closing weights and costs. Milling lines show material cost before overhead. Held and blocked wheat still carries value. Month close and isolated recovery check wheat received and used against the mill report and compare each remaining lot's weight and value with the ledger. Late sync preserves the original journal rounding order.
 
 PR #75 passed 139 tests with synthetic recovery and public staging revision 2d7f8f9680df. Signed-in staging and physical-device acceptance remain outstanding.

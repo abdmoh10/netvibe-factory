@@ -236,6 +236,26 @@ export function Workspace({
 		if (action) say("");
 		navigate("", target);
 	}
+ async function checkPending(id:string){
+  if(syncing.current||busy||device)return;
+  syncing.current=true;
+  wait(true);
+  try{
+   const {snapshot,status}=await q.checkRetry(id);
+   show(snapshot);
+   if(status==="missing"&&!confirm(t(
+    "No matching record found yet. Cancel to keep it for Retry sync. Remove this device’s copy only if you meant to abandon the entry. This cannot cancel a request already sent.",
+    "ተዛማጅ መዝገብ አልተገኘም። ለዳግም ማመሳሰል ለማቆየት ይሰርዙ። መዝገቡን መተው ከፈለጉ ብቻ ቅጂውን ያስወግዱ። የተላከ ጥያቄን አያቋርጥም።"
+   ))){say("retryKept");return;}
+   await q.discard(id);
+   say(status==="saved"?"alreadySaved":status==="review"?"review":"retryRemoved");
+  }catch{say("retry");}
+  finally{
+   await q.list().then(update,()=>lock(true));
+   syncing.current=false;
+   wait(false);
+  }
+ }
 	async function saveFinance(command:AccessChange|{action:'closePeriod';through:string}|{action:'accountCode';account:Account;code:string;previousCode:string}){
   if(!view?.events||device||busy||syncing.current||pending.length||action||locked)return;
   syncing.current=true;
@@ -590,7 +610,13 @@ export function Workspace({
 							{money(p.command.cents)}
 						</div>
 					)}
-					<button
+					{site.industry==="mill"?<>
+      {"reference" in p.command&&<div>{p.command.reference}</div>}
+      {"note" in p.command&&<div>{p.command.note}</div>}
+      {"cents" in p.command&&p.command.cents!==undefined&&p.command.action!=="sell"&&<div>{money(p.command.cents)}</div>}
+      {(p.command.action==="make"||p.command.action==="receive")&&<div>{p.command.lot} · {p.command.qty/1000} {w("kg")}</div>}
+      <button type="button" disabled={busy} onClick={()=>checkPending(p.id)}>{t("Check if saved","መቀመጡን ያረጋግጡ")}</button>
+     </>:<button
 						type="button"
 						disabled={busy}
 						onClick={async () => {
@@ -615,7 +641,7 @@ export function Workspace({
 						}}
 					>
 						{t("Remove retry", "ከወረፋ ያስወግዱ")}
-					</button>
+					</button>}
 				</article>
 			))}
 			{view && (

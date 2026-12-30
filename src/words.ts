@@ -199,5 +199,8 @@ export const words: Record<string, [string, string]> = {
 		"Check username and password. Owners must verify their email.",
 		"ስምና የይለፍ ቃል ያረጋግጡ። ባለቤቶች ኢሜይላቸውን ያረጋግጡ።",
 	],
+ alreadySaved:["Already saved. Local retry cleared.","ቀድሞ ተቀምጧል። ከዳግም ሙከራ ወረፋ ተወግዷል።"],
+ retryKept:["Kept on this device. Use Retry sync.","በመሣሪያው ላይ ቆይቷል። እንደገና ያመሳስሉ።"],
+ retryRemoved:["Local retry removed. Check history before entering it again.","የዳግም ሙከራ ቅጂ ተወግዷል። እንደገና ከማስገባትዎ በፊት ታሪኩን ያረጋግጡ።"],
 	retry: ["Check connection and retry.", "ግንኙነትዎን ያረጋግጡና ይድገሙ።"],
 };
