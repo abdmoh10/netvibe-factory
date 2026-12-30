@@ -1,3 +1,5 @@
+import { api } from "../src/api";
+import { openSnapshot, seal } from "../src/snapshots/format";
 import {drillArchive} from "./serverRecovery";
 import {loadKey as retentionKey} from "../src/snapshots/format";
 import {millScenario} from "../tests/millScenario";
@@ -75,6 +77,16 @@ try {
   for(const through of ["2026-09-30","2026-10-31","2026-11-30"]){
    await append("owner",{action:"closePeriod",through,entries:journal.length},"2026-12-02");
   }
+  const grant = crypto.randomUUID();
+  const revoked = crypto.randomUUID();
+  for (const [id, uid] of [[grant,"clerk"],[revoked,"former"]] as const) {
+   await app.prepare("INSERT INTO invitations VALUES (?,'mill','main',?,'sales',1,NULL)")
+    .bind(id,uid+"@staff.netvibefactory.invalid").run();
+   await app.prepare("UPDATE invitations SET accepted=? WHERE id=?").bind(uid,id).run();
+   await append("owner",{action:"financeAccess",invitation:id,enabled:true,previous:null},"2026-12-03");
+  }
+  // Revoking membership leaves the old report grant in the immutable journal.
+  await app.prepare("DELETE FROM invitations WHERE id=?").bind(revoked).run();
   const scope={tenant:"mill",branch:"main",industry:"mill",role:"owner"} as const;
   const before=ledger(scope,journal,"2026-12-01","2026-12-31");
   assert.equal(before.reconciled,true);
@@ -121,9 +133,55 @@ try {
         const memory=await drillArchive(new Uint8Array(readFileSync(retained)),await retentionKey(key),source,metadata.created.slice(0,10),Date.now());
         assert.equal(memory.events,journal.length);
         assert.equal(memory.sites,1);
+        const fixtureKey = await retentionKey(key);
+        const original = await openSnapshot(bytes,fixtureKey,source);
+        for (const problem of ["owner","role","branch","orphan","duplicate","extraOwner"]) {
+         const snapshot = structuredClone(original);
+         const {members,invitations,workplaces} = snapshot.rows;
+         const invitation = invitations[0];
+         if (problem==="owner") workplaces[0].owner="stranger";
+         if (problem==="role") invitation.role="store";
+         if (problem==="branch") workplaces[0].branch="other";
+         if (problem==="orphan") invitations.length=0;
+         if (problem==="duplicate") invitations.push({...invitation,id:crypto.randomUUID(),email:"other@example.invalid"});
+         if (problem==="extraOwner") members.push({...members[0],uid:"stranger",role:"owner"});
+         const invalid = await seal(snapshot,fixtureKey);
+         const destination = join(dir,"invalid-access.sqlite");
+         await assert.rejects(recoverServer(invalid,key,source,destination),/Inconsistent recovered access/);
+         assert(!existsSync(destination));
+        }
         const result = await recoverServer(new Uint8Array(readFileSync(retained)), key, source, join(dir, "d1-recovery.sqlite"),metadata.created);
 		assert.equal(result.sites, 1);
   assert.equal(result.events,journal.length);
+  // Exercise the actual authorization queries on the disposable recovery only.
+  const isolated = new DatabaseSync(join(dir,"d1-recovery.sqlite"));
+  try {
+   const service = api({
+    async query(sql,...args){ return isolated.prepare(sql).all(...args); },
+   },async uid=>uid==="owner"?uid:{uid,email:uid+"@staff.netvibefactory.invalid",staff:true});
+   const read = (uid:string,query="finance=2026-11",branch="main") =>
+    service.request("/api/mill/"+branch+"?"+query,{headers:{Authorization:uid}});
+   const team = await read("owner","finance=team");
+   assert.equal(team.status,200);
+   const roster = await team.json() as {team:{id:string;enabled:boolean}[]};
+   assert.deepEqual(roster.team.map(row=>[row.id,row.enabled]),[[grant,true]]);
+   const report = await read("clerk");
+   assert.equal(report.status,200);
+   const totals = await report.json() as Record<string,unknown>;
+   assert.deepEqual([totals.result,totals.investing,totals.financing,totals.operatingCash],[3000,9500,-10000,-500]);
+   for (const field of ["events","reportTypes","lots","team"]) assert(!Object.hasOwn(totals,field));
+   assert.equal((await read("clerk","attachments=full")).status,403);
+   assert.equal((await read("clerk","finance=2026-11","other")).status,403);
+   assert.equal((await read("former")).status,403);
+   isolated.exec("BEGIN");
+   try {
+    isolated.prepare("DELETE FROM invitations WHERE id=?").run(grant);
+    assert.equal((await read("clerk")).status,403);
+    assert.equal(isolated.prepare("SELECT count(*) AS n FROM members WHERE uid='clerk'").get()?.n,0);
+   } finally { isolated.exec("ROLLBACK"); }
+   assert.equal((await read("clerk")).status,200);
+   console.log("Recovered owner, scoped staff totals, revoked grants and access consistency passed");
+  } finally { isolated.close(); }
   const recovered=new DatabaseSync(join(dir,"d1-recovery.sqlite"),{readOnly:true});
   try{
    const events:State["events"]=recovered.prepare(
