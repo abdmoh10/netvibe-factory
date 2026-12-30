@@ -1,5 +1,9 @@
 # Development status · 30 December 2026
 
+Mill reconnect now waits for the refreshed sheet to include the signed-in user's acknowledged journal count for the same branch. This covers stock, production, overhead and expense writes in the encrypted queue and offline shifts. Sales and transfers retain their individual ID checks. The count belongs only to that account, includes recorded reviews, and uses existing requests. A missing or stale count leaves the original pending IDs on the device. Retry sync after reconnecting without re-entering records. An older API must be updated before new clients can finish these retries.
+
+PR #74 passed 136 tests, synthetic recovery, Android debug packaging, Windows checks and bilingual Chromium and WebKit checks after removing a duplicate React key that left a stale panel on period change. Physical device acceptance remains outstanding.
+
 Mill owner → General ledger → Production payments by batch. Find a payment by reference, note or batch and open it to see the funding account, flour plus bran weight and allocated cost for every selected batch. The payment date determines the period even when production was earlier. Each cumulative share is checked against its exact weight quota with half cents rounded up. Month close and isolated recovery compare the factory and own-shop value of each original batch, including stock returned under another lot number. No additional staff entries or changes to historical costs.
 
 PR #73 passed 133 tests and synthetic recovery. The public staging shell served revision 42f8364a4a44. Signed-in staging acceptance remains separate.

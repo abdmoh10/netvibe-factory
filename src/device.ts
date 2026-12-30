@@ -12,7 +12,7 @@ import {
 	type Recipe,
 	type State,
 } from "./domain";
-import { commandId, confirmedReview, queue, verifyMillDispatches } from "./queue";
+import { commandId, millSync, queue, verifyMillDispatches } from "./queue";
 import { request, type Session } from "./session";
 
 export const shift = 12 * 3600000;
@@ -98,11 +98,12 @@ export async function checkEnrollment(uid: string, scopes: Scope[]) {
 	);
 	if (!tags.includes(current.scopeTag ?? "")) await suspend(current.rev);
 }
-async function fresh(user: Session, site: Scope, accepted:string[]=[]): Promise<Data> {
+async function fresh(user: Session, site: Scope, accepted:string[]=[],sync=millSync(site)): Promise<Data> {
 	if ((await queue(user, site).list()).length) throw Error("pendingFirst");
-	const v = await request<Sheet & {events?:State["events"]}>(user, path(site), undefined, site.role);
+	const v = await request<Sheet & {events?:State["events"]}>(user, sync.read(path(site)), undefined, site.role);
 	if (!same(v, site)) throw Error("denied");
-	verifyMillDispatches(site,v,accepted);
+	sync.verify(v);
+ verifyMillDispatches(site,v,accepted);
 	if(!Array.isArray(v.lots)||!v.today||v.lots.some(l=>!l||!l.lot||!Number.isSafeInteger(l.qty)||l.qty<0))throw Error("retry");
 	const now = Date.now();
 	return {
@@ -264,21 +265,22 @@ export async function reconcile(
 		const initial = await fresh(user, site);
 		let reviews = 0;
 		const accepted:string[]=[];
+  const sync=millSync(site);
 		for (const { id, command, time } of data.pending) {
 			if (!deviceActions.includes(command.action)) throw Error("denied");
 			const response = await request<{ review?: boolean }>(
 				user,
-				path(site),
+				sync.path(path(site),command.action),
 				{
 					id,
 					command: { ...command, recordedAt: time },
 				},
 				site.role,
 			);
-			if (confirmedReview(response, id)) reviews++;
+			if (sync.acknowledge(response,id,command.action)) reviews++;
 			else if(command.action==="sell"||command.action==="transfer")accepted.push(id);
 		}
-		const replacement = data.pending.length ? await fresh(user, site, accepted) : initial;
+		const replacement = data.pending.length ? await fresh(user, site, accepted,sync) : initial;
 		await write(replacement, key, locked.salt, locked.rev);
 		return { ...replacement.sheet, reviews };
 	} catch (e) {

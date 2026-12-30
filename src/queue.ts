@@ -25,6 +25,33 @@ export function verifyMillDispatches(site:Scope,snapshot:unknown,ids:string[]){
  if(ids.some(id=>!confirmed.has(id)))throw Error("retry");
 }
 
+// Sale and dispatch IDs already have explicit receipts in the refreshed sheet.
+// Other writes need an actor-specific lower bound, including offline reviews.
+export function millSync(site:Scope){
+ let minimum=0;
+ function path(url:string,action:Command["action"]){
+  return site.industry==="mill"&&action!=="sell"&&action!=="transfer"
+   ?url+(url.includes("?")?"&":"?")+"sync=1":url;
+ }
+ function acknowledge(response:unknown,id:string,action:Command["action"]){
+  const review=confirmedReview(response,id);
+  if(site.industry==="mill"&&action!=="sell"&&action!=="transfer"){
+   const count=(response as {ownCount?:number}).ownCount;
+   if(typeof count!=="number"||!Number.isSafeInteger(count)||count<1)throw Error("retry");
+   minimum=Math.max(minimum,count);
+  }
+  return review;
+ }
+ function verify(snapshot:unknown){
+  if(!minimum)return;
+  const v=snapshot as Partial<Scope>&{ownCount?:number;lots?:unknown};
+  if(!v||v.tenant!==site.tenant||v.branch!==site.branch||v.role!==site.role||
+   v.industry!==site.industry||!Array.isArray(v.lots)||typeof v.ownCount!=="number"||
+   !Number.isSafeInteger(v.ownCount)||v.ownCount<minimum)throw Error("retry");
+ }
+ return {path,acknowledge,verify,read:(url:string)=>minimum?url+"?sync=1":url};
+}
+
 export function commandId() {
 	if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
 	const bytes = crypto.getRandomValues(new Uint8Array(16));
@@ -151,15 +178,17 @@ export function queue<T>(session: Session, s: Scope) {
 		},
 		async sync() {
 			const entries = await list();
+   const sync=millSync(s);
 			for (const { id, command } of entries) {
 				const url =
 					command.action === "archive" && command.attachment
 						? `${path}?upload=report`
 						: path;
-				const response = await request(session, url, { id, command }, s.role);
-				if (confirmedReview(response, id)) throw Error("retry");
+				const response = await request(session, sync.path(url,command.action), { id, command }, s.role);
+				if (sync.acknowledge(response,id,command.action)) throw Error("retry");
 			}
-			const snapshot = await request<T>(session, path, undefined, s.role);
+			const snapshot = await request<T>(session, sync.read(path), undefined, s.role);
+   sync.verify(snapshot);
 			verifyMillDispatches(s,snapshot,entries.filter(({command:c})=>c.action==="sell"||c.action==="transfer").map(e=>e.id));
 			await db.pending.bulkDelete(entries.map((p) => p.id));
 			return snapshot;

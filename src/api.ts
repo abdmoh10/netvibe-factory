@@ -166,6 +166,10 @@ export function api(
 				});
 			}
 		}
+		// Opt-in read barrier for the append-only mill journal. Never expose a
+		// branch-wide sequence or other staff activity. Count only this actor.
+		const sync=s.industry==="mill"&&c.req.query("sync")==="1";
+		const ownCount=sync?state.events.reduce((n,e)=>n+Number(e.actor===uid),0):0;
 		if (c.req.method === "GET") {
 			const current = await db.query(
 				`${membership} AND tenant=? AND branch=? AND role=? AND industry=?`,
@@ -225,6 +229,7 @@ export function api(
 			return c.json({
 				...s,
     ...(delegated?{financeRead:true}:{}),
+    ...(sync?{ownCount}:{}),
 				lots:
 					s.role === "sales"
 						? state.lots.map(
@@ -329,7 +334,7 @@ RETURNING seq`,
 			const prior = JSON.stringify(stored);
 			return previous.actor === uid &&
 				(prior === payload || prior === withoutTime)
-				? c.json({ id, ok: true, review: previous.command.action === "review" })
+				? c.json({ id, ok: true, review: previous.command.action === "review",...(sync?{ownCount}:{}) })
 				: c.json({ error: "duplicate" }, 409);
 		}
 		const time = new Date().toISOString();
@@ -391,7 +396,7 @@ SELECT ?,?,?,?,?,?,? WHERE EXISTS (${membership} AND tenant=? AND branch=? AND r
 			s.industry,
 		);
 		return result.length
-			? c.json({ id, ok: true, review })
+			? c.json({ id, ok: true, review,...(sync?{ownCount:ownCount+1}:{}) })
 			: c.json({ error: "retry" }, 409);
 	});
 	return app;
