@@ -13,10 +13,11 @@ test("Factory production build rejects unapproved commits and cross-environment 
 		WORKERS_CI_COMMIT_SHA: "a".repeat(40),
 		FACTORY_RELEASE_SHA: "a".repeat(40),
 		VITE_FIREBASE_PROJECT_ID: "netvibefactory-production",
-		VITE_FIREBASE_APP_ID: "1:123:web:abc",
-		VITE_FIREBASE_API_KEY: "synthetic",
+		VITE_FIREBASE_APP_ID: "1:456:web:abc",
+		VITE_FIREBASE_API_KEY: "local-test-value",
 	};
-	verify(env);
+	verify(env, prod, "a".repeat(40));
+	assert.throws(() => verify(env, prod, "b".repeat(40)));
 	for (const change of [
 		{ WORKERS_CI_BRANCH: "feat/factory-web" },
 		{ FACTORY_RELEASE_SHA: "b".repeat(40) },
@@ -24,6 +25,8 @@ test("Factory production build rejects unapproved commits and cross-environment 
 		{ VITE_FIREBASE_PROJECT_ID: stage.name },
 		{ VITE_FIREBASE_APP_ID: "" },
 		{ VITE_FIREBASE_API_KEY: " " },
+		{ VITE_FIREBASE_API_KEY: " synthetic " },
+		{ VITE_FIREBASE_APP_ID: "1:123:web:abc" },
 		{ VITE_FACTORY_API_ORIGIN: "https://example.invalid" },
 	]) assert.throws(() => verify({ ...env, ...change }));
 	for (const change of [

@@ -1,5 +1,7 @@
 # Historical records and branch recovery
 
+30 December · Before release, run `node --import tsx checks/schemaPreflight.ts` at the candidate revision. It emits one read-only SQL query. In the Factory account select production D1 `331cff2c-e791-4932-9fd0-fb39039810d4`, confirm the ID independently and run only that query. Expect 14 matches across eight tables, three indexes and three triggers. Record the target, UTC time, commit and result. Missing, changed or unexpected objects require investigation, including formatting differences. Never auto-apply migrations. This compares stored definitions only and does not read business records or verify backup contents. The production build compares Git HEAD with the approved commit and rejects the known CI Firebase fixtures. Confirm real project credentials separately.
+
 30 December 2026 · Factory uses Firebase App and Auth directly at the same locked versions. The umbrella Firebase package pulled in unused Firestore, compatibility and gRPC packages. The root audit attributed four high findings to this chain and four to development tooling. No database or authentication policy changes.
 
 The dedicated production Worker already exists as a private placeholder, version 38c9f17f. Keep its public routes off until release approval checks pass. Never create a second target. Use the production D1 already specified in wrangler.production.json only after schema, restore and rollback verification. No application was published by this change.
