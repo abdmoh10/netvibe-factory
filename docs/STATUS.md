@@ -1,5 +1,7 @@
 # Development status · 30 December 2026
 
+30 December · PR #83 passed 152 tests, the synthetic client login, offline checks, Android debug assembly and local recovery. The root audit returned zero findings. Its 99,313-byte staging-configured build left only 687 bytes below the 100,000-byte cap. Optimize the 180 px Apple touch icon separately and verify the decoded dimensions and per-channel difference against the resized source. This does not change the logo used inside the app or the startup threshold.
+
 The dependency update cleared the root npm audit but its first web build exceeded the sign-in limit at 103,971 bytes. The entry now keeps only sign-in labels. Demo, offline and authenticated screens load their complete bilingual labels on demand. The generated install icons use a smaller palette. The original in-app logo is unchanged. CI reports each initial asset separately.
 
 The 30 December staging check for PR #82 matched API and shell a766018bcb74, with all 20 files verified. The staging-configured web entry measured 97,167 gzip bytes. The synthetic API drill passed the sharing and revocation checks, chart configuration and the 200 / 481 / 342 ETB trial totals. Authenticated staging, physical devices and live recovery remain separate.
