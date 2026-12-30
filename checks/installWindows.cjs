@@ -19,6 +19,11 @@ module.exports = async function install() {
 	const setups = readdirSync(dist).filter(name => name.endsWith(".exe"));
 	assert.equal(setups.length, 1);
 	const setup = join(dist, setups[0]);
+	const { verifyWindows, windowsInfo } = require("./nativeSigning.cjs");
+	const signing = windowsInfo(setup);
+	assert.equal(signing.status,"NotSigned");
+	assert.throws(() => verifyWindows(signing,"0".repeat(64)), /missing Windows signature/);
+	console.log("Unsigned synthetic setup rejected by the Windows signing check");
 	const programs = join(env.LOCALAPPDATA, "Programs");
 	const name = "NetVibeFactory Staging.exe";
 	const find = () => existsSync(programs)

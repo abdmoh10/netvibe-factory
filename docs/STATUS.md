@@ -1,5 +1,7 @@
 # Development status · 30 December 2026
 
+Before testing signed staging packages, use the [installer verification steps](OFFLINE.md#signed-staging-packages). Debug APKs and unsigned Windows setup files remain disposable CI fixtures. No signing materials or distributable builds are included.
+
 Mill staff with report permission can view monthly totals online. Reports clear when hidden, disconnected, refreshed or after five minutes. Choose View report to reload with a fresh permission check. The server checks active membership and the journal boundary together before returning totals. Revocation blocks a new read. An already displayed snapshot can remain visible until it clears. The synthetic client drill covers owner sharing, staff username sign-in and revocation. Live staging acceptance and physical device tests remain separate.
 
 Mill month close now checks pending offline work for this branch in the current device profile. The enrolled user must sign in and choose Offline access → Sync and renew. An unconfirmed sync keeps closing blocked. The local marker contains no amounts, records or staff names. Older copies without the marker require renewal when the enrolled owner matches. Check all other devices and browser profiles separately, including older staff copies. The server still checks the journal length, reviews and balances. The synthetic native drill exercises the close after a lost expense response and drops the close response too. Live owner and staff acceptance remains separate.

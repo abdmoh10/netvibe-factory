@@ -1,5 +1,7 @@
 # Offline delivery plan
 
+Before testing signed staging packages, use the [installer verification steps](OFFLINE.md#signed-staging-packages). Debug APKs and unsigned Windows setup files remain disposable CI fixtures. No signing materials or distributable builds are included.
+
 Mill staff with report permission can view monthly totals online. Reports clear when hidden, disconnected, refreshed or after five minutes. Choose View report to reload with a fresh permission check. The server checks active membership and the journal boundary together before returning totals. Revocation blocks a new read. An already displayed snapshot can remain visible until it clears. The synthetic client drill covers owner sharing, staff username sign-in and revocation. Live staging acceptance and physical device tests remain separate.
 
 Mill month close now checks pending offline work for this branch in the current device profile. The enrolled user must sign in and choose Offline access → Sync and renew. An unconfirmed sync keeps closing blocked. The local marker contains no amounts, records or staff names. Older copies without the marker require renewal when the enrolled owner matches. Check all other devices and browser profiles separately, including older staff copies. The server still checks the journal length, reviews and balances. The synthetic native drill exercises the close after a lost expense response and drops the close response too. Live owner and staff acceptance remains separate.
@@ -226,3 +228,12 @@ Use a PR branch starting with `verify/factory-clients-` for a synthetic client c
 ### Record navigation
 
 Home and Back ask before discarding changes. Save & Add Another on an unlocked device starts a new entry only after the encrypted write succeeds. Check the pending count before locking. If storage is full, preserve the open draft and free space outside the app.
+
+## Signed staging packages
+
+Use Node 24 on a trusted build host. Use the approved release record for this revision to obtain the expected package SHA-256 and public signer certificate SHA-256 independently of the file under test. Set FACTORY_PACKAGE_SHA256 and FACTORY_SIGNER_SHA256 to those 64-digit hexadecimal values. Do not use a private key or trust a fingerprint read from the candidate itself. Stop if the approval record or an expected digest is missing.
+
+- Android on Linux or macOS requires the matching prepared native/web output, unzip, and FACTORY_ANDROID_BUILD_TOOLS pointing to the SDK directory containing aapt and apksigner. Run `node checks/nativeSigning.cjs android /path/to/signed.apk 19` with the actual previously installed version code in place of 19, or 0 only for a first install. The check verifies the APK signature, signer, staging identity, version increase and packaged web files. It rejects debug APKs.
+- On Windows use PowerShell 7 (pwsh.exe) with its bundled Microsoft.PowerShell.Security module. Set FACTORY_EXE_SHA256 to the approved unpacked application digest. Before installation run `node checks/nativeSigning.cjs windows "path/to/setup.exe" "path/to/win-unpacked/NetVibeFactory Staging.exe"`. Authenticode must validate both files with the approved publisher. This verifies signatures and approved file hashes. It does not install either file or establish that setup extracts the expected application. Repeat with the installed EXE on an isolated test device and compare the application archive to the approved build.
+
+Record the hashes, revision, previous version, OS and test results. Perform the separate physical upgrade, offline restart and reconnect checks. Never distribute the synthetic CI installers.
