@@ -7,7 +7,8 @@ import {FinanceAccess} from "./FinanceAccess";
 import {MillLedger} from "./MillLedger";
 import { FixedExpenses } from "./FixedExpenses";
 import { DestinationHistory } from "./DestinationHistory";
-import { shiftDirectory, directory, returnable, type Destination, apply, type State as DispatchState } from "./domain";
+import {returnOptions} from "./shopMovement";
+import { shiftDirectory, directory, type Destination, apply, type State as DispatchState } from "./domain";
 import { ActivityDays } from "./ActivityDays";
 import { MillReceipts } from "./MillReceipts";
 import { MillBalances } from "./MillBalances";
@@ -177,6 +178,8 @@ export function Workspace({
 	const [receipt, setReceipt] = useState("");
 	const [partyId,setParty]=useState("");
  const rates=view?.events?latestRates(view.events):view?.rates;
+ const shopOptions=useMemo(()=>view?.events&&site.industry==="mill"&&site.role==="owner"?
+  returnOptions({events:view.events,lots:view.lots},view.today):[],[view,site.industry,site.role]);
  const parties=useMemo(()=>view?.events?shiftDirectory(view.events):view?.destinations??[],[view]);
  const party=parties.find(d=>d.id===partyId);
  const internal=action==="sell"&&party?.kind==="ownShop";
@@ -828,7 +831,7 @@ export function Workspace({
  <button type="button" disabled={busy} onClick={()=>navigate("moveFunds","form")}>{w("moveFunds")}</button>
  <button type="button" disabled={busy} onClick={()=>navigate("batchCost","form")}>{w("batchCost")}</button>
  <button type="button" disabled={busy} onClick={()=>navigate("destination","form")}>{w("destination")}</button>
- {view.events?.some(e=>e.command.action==="transfer")&&<button type="button" disabled={busy} onClick={()=>navigate("shopReturn","form")}>{w("shopReturn")}</button>}
+ {shopOptions.length>0&&<button type="button" disabled={busy} onClick={()=>navigate("shopReturn","form")}>{w("shopReturn")}</button>}
  </>}
  {grants[site.role]
 								.filter((a) => !device || deviceActions.includes(a))
@@ -974,10 +977,7 @@ export function Workspace({
  {["contact","phone","address","tin"].map(k=><label key={k}>{w(k)}<input name={k} maxLength={80}/></label>)}
  {kind==="wholesaler"&&<label>{w("limitCents")}<input name="limitCents" type="number" min="0" step="0.01" max="10000000"/></label>}
  </details></>}
- {action==="shopReturn"&&<>
- <label>{w("transfer")}<select required name="dispatchId"><option value="">—</option>{view.events?.slice().reverse().map(e=>e.command.action==="transfer"&&returnable(view.events??[],e.id)>0?<option key={e.id} value={e.id}>{date(e.time)} · {e.command.customer} · {e.command.lot} · {returnable(view.events??[],e.id)/1000} kg · {e.id.slice(0,8)}</option>:null)}</select></label>
- {field("lot",t("New return batch code","አዲስ የተመላሽ ምርት ኮድ"))}{field("qty",w("qty"),w("kg"))}
- <p>{t("Held for inspection before resale.","ከሽያጭ በፊት ለምርመራ ይቆያል።")}</p></>}
+ {action==="shopReturn"&&<ShopReturnFields date={date} key={entry} options={shopOptions} w={w} t={t}/>}
  {action === "pack" && (
 										<>
 											<label>
@@ -1746,4 +1746,24 @@ export function Workspace({
 			)}
 		</>
 	);
+}
+
+function ShopReturnFields({options,w,t,date}:{date:(s:string)=>string;options:ReturnType<typeof returnOptions>;w:(key:string)=>string;t:(a:string,b:string)=>string}){
+ const [id,select]=useState("");
+ const selected=options.find(o=>o.eligible&&o.id===id);
+ const eligible=options.filter(o=>o.eligible);
+ return <>
+ <label>{w("transfer")}<select required name="dispatchId" value={selected?.id??""} onChange={e=>select(e.target.value)}>
+ <option value="">—</option>
+ {eligible.map(o=><option key={o.id} value={o.id}>{date(o.date)} · {o.shop} · {o.lot} · {o.remaining/1000} {w("kg")} · #{o.id.slice(0,8)}</option>)}
+ </select></label>
+ {options.length>eligible.length&&<p>{t("Unavailable dispatches. Check release status and expiry before returning stock.","የማይመለሱ ጭነቶች። ከመመለስ በፊት የፈቃድ ሁኔታና የማብቂያ ቀን ያረጋግጡ።")} · {options.length-eligible.length}</p>}
+ {selected&&<p>{selected.shop} · {selected.lot}<br/>
+ {t("Sent","የተላከ")} · {selected.qty/1000} {w("kg")}<br/>
+ {t("Already returned","ቀድሞ የተመለሰ")} · {(selected.qty-selected.remaining)/1000} {w("kg")}<br/>
+ {t("Available to return","መመለስ የሚቻል")} · {selected.remaining/1000} {w("kg")}</p>}
+ <label>{t("New return batch code","አዲስ የተመላሽ ምርት ኮድ")}<input key={"lot-"+id} required name="lot" maxLength={80}/></label>
+ <label>{w("qty")} {w("kg")}<input key={"qty-"+id} required type="number" name="qty" step="0.001" min="0.001" max={selected?selected.remaining/1000:undefined}/></label>
+ <p>{t("Held for inspection before resale. No cash or debt changes.","ከሽያጭ በፊት ለምርመራ ይቆያል። ገንዘብ ወይም ዕዳ አይቀየርም።")}</p>
+ </>;
 }

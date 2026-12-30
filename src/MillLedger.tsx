@@ -159,6 +159,7 @@ export function MillLedger({site,events,lots,today,t,w,money,closeMonth,saveCode
  <div>{t("Other expenses paid","ሌሎች የተከፈሉ ወጪዎች")} · {money(report.direct.expenses)}</div><div>{w("interestCents")} · {money(report.interestPaid)}</div><div>{w("draw")} · {money(report.trial.capital.debit)}</div><div>{label("loan")} (−) · {money(report.trial.loan.debit)}</div><div>{label("equipment")} · {money(report.trial.equipment.debit)}</div>
  </details>
  <p>{t("Net cash movement","የገንዘብ ለውጥ")} · {money(report.netCash)}</p>
+ {!readOnly&&(!report.shopFlow.valid||report.shopFlow.entries.length>0)&&<ShopStock key={"shops-"+prefix} flow={report.shopFlow} t={t} money={money}/>}
  {!readOnly&&report.wheatFlow.rows.length>0&&<WheatLots key={"wheat-"+prefix} flow={report.wheatFlow} valid={report.wheatValid} t={t} money={money}/>}
  {!readOnly&&report.payments.entries.length>0&&<ProductionPayments key={"payments-"+prefix} payments={report.payments} money={money} t={t} label={label}/>}
  <details>
@@ -463,6 +464,35 @@ function ReceiptRegister({register,t,money}:{register:ReturnType<typeof ledger>[
  <div>{t("Original credit","የመጀመሪያ ዱቤ")} · {money(r.credit)}</div>
  </article>)}
  {matches.length>limit&&<button type="button" onClick={()=>more(limit+12)}>{t("Show more","ተጨማሪ አሳይ")}</button>}
+ </>}
+ </details>;
+}
+
+function ShopStock({flow,t,money}:{flow:ReturnType<typeof ledger>["shopFlow"];t:(a:string,b:string)=>string;money:(n:number)=>string}){
+ const [open,expand]=useState(false);
+ const [query,search]=useState("");
+ const [limit,more]=useState(10);
+ const term=query.trim().toLowerCase().replace(/^#/,"");
+ const matches=open?flow.entries.filter(d=>!term||[d.id,d.lot,d.shop,...d.returns.map(r=>r.lot)].some(v=>v.toLowerCase().includes(term))):[];
+ if(!flow.valid)return <p role="alert">{t("Check own-shop dispatches and returns before closing.","ወሩን ከመዝጋት በፊት ወደ ራስ ሱቅ የተላኩና የተመለሱ ዕቃዎችን ያረጋግጡ።")}</p>;
+ const totals=flow.totals;
+ return <details onToggle={e=>expand(e.currentTarget.open)}>
+ <summary>{t("Own-shop dispatches and returns","የራስ ሱቅ ጭነቶችና ተመላሾች")} · {money(totals.closing)}</summary>
+ {open&&<>
+ <p>{t("All shops at cost. Transfers and returns create no sales or debt. Check physical stock separately.","የሁሉም ሱቆች ክምችት በወጪ ዋጋ። ዝውውርና ተመላሽ ሽያጭ ወይም ዕዳ አይፈጥሩም። ተጨባጭ ክምችትን ለብቻ ያረጋግጡ።")}</p>
+ <div>{t("Opening","መነሻ")} · {money(totals.opening)}</div>
+ <div>{t("Sent","የተላከ")} · {money(totals.sent)}</div>
+ <div>{t("Returned","የተመለሰ")} · {money(totals.returned)}</div>
+ <label>{t("Find shop, dispatch or batch","ሱቅ፣ ጭነት ወይም ባች ይፈልጉ")}<input type="search" value={query} onChange={e=>{search(e.target.value);more(10);}}/></label>
+ {!matches.length&&<p>{t("No matching dispatches","ተዛማጅ ጭነት የለም")}</p>}
+ {matches.slice(0,limit).map(d=><article key={d.id} style={{overflowWrap:"anywhere"}}>
+ <strong>{d.shop} · {d.lot} · #{d.id.slice(0,8)}</strong>
+ <div>{d.date} · {d.qty/1000} {t("kg","ኪግ")}</div>
+ <div>{d.carried?t("Opening","መነሻ"):t("Sent","የተላከ")} · {(d.carried?d.startQty:d.qty)/1000} {t("kg","ኪግ")} · {money(d.carried?d.opening:d.sent)}</div>
+ {d.returns.map(r=><div key={r.id}>{t("Returned","የተመለሰ")} · {r.date} · {r.lot} · {r.qty/1000} {t("kg","ኪግ")} · {money(r.cents)}</div>)}
+ <strong>{t("At shop","በሱቅ ያለ")} · {d.remaining/1000} {t("kg","ኪግ")} · {money(d.closing)}</strong>
+ </article>)}
+ {matches.length>limit&&<button type="button" onClick={()=>more(limit+10)}>{t("Show more","ተጨማሪ አሳይ")}</button>}
  </>}
  </details>;
 }
