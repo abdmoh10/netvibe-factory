@@ -1,3 +1,4 @@
+import {trialBalance,verifyStatement} from "./trialBalance";
 import {shopMovement} from "./shopMovement";
 import {salesRegister} from "./salesRegister";
 import {wheatMovement,wheatMatches} from "./wheatMovement";
@@ -28,9 +29,11 @@ export function staffStatement(scope:Scope,events:State["events"],activeInvitati
  if(scope.industry!=="mill"||!financePermissions(unique).get(activeInvitation)?.enabled)throw Error("denied");
  const r=calculate(unique,from,to);
  if(!r.reconciled)throw Error("closeMismatch");
- return {from,to,codes:r.codes,trial:r.trial,flow:r.flow,gross:r.gross,result:r.result,
+ const statement={from,to,codes:r.codes,trial:r.trial,flow:r.flow,gross:r.gross,result:r.result,
   operatingCash:r.operatingCash,investing:r.investing,financing:r.financing,netCash:r.netCash,
   assets:r.assets,liabilities:r.liabilities,equity:r.closingEquity};
+ verifyStatement(statement);
+ return statement;
 }
 
 function distinct(events:State["events"]){
@@ -363,10 +366,12 @@ function calculate(unique:State["events"],from:string,to:string){
  }
  const wheatFlow=wheatMovement(unique,from,to);
  const wheatValid=wheatMatches(wheatFlow,wheat,inventory);
+ const codes=branchCodes(through);
+ trialBalance(trial,codes);
  const shopFlow=shopMovement(through,from,shopCosts,inventory,rows,shop);
  const salesBook=salesRegister(through,from,rows,vat);
  const reconciled=shopFlow.valid&&salesBook.valid&&wheatValid&&payments.valid&&fundsValid&&capitalValid&&trade.matches&&scheduleMatch&&vat.closing<=0&&breakdownValid&&settlementsValid&&statementsMatch&&stockValid&&checks.every(row=>Number.isSafeInteger(row.expected)&&row.difference===0);
- return {shopFlow,register:salesBook,wheatFlow,wheatValid,payments,batchStock,fundActivity,fundsValid,movement,capitalValid,trade,schedules,oneTime,scheduleMatch,retired,proceeds,gain,vatPayments,ownerMovement,interestPaid,assetsHeld,loans,investing,financing,taxes,direct,invoices,aging,settlementsValid,codes:branchCodes(through),inventory,stockValid,checks,reconciled,flow,transferred,capital:0-capital.closing,trial,rows,debits:sum("debit"),credits:sum("credit"),
+ return {shopFlow,register:salesBook,wheatFlow,wheatValid,payments,batchStock,fundActivity,fundsValid,movement,capitalValid,trade,schedules,oneTime,scheduleMatch,retired,proceeds,gain,vatPayments,ownerMovement,interestPaid,assetsHeld,loans,investing,financing,taxes,direct,invoices,aging,settlementsValid,codes,inventory,stockValid,checks,reconciled,flow,transferred,capital:0-capital.closing,trial,rows,debits:sum("debit"),credits:sum("credit"),
   gross,result,adjustments,operatingCash,openingEquity,closingEquity,statementsMatch,netCash:flow.incoming-flow.outgoing,
   assets:equipment.closing+accumulated.closing+prepaid.closing+flow.closing+receivable.closing+wheat.closing+products.closing+shop.closing,
   liabilities:0-loan.closing-accrued.closing-wagesDue.closing-payable.closing-vat.closing,earnings:0-revenue.closing-cost.closing-expense.closing-salary.closing-depreciation.closing-trial.disposal.closing};

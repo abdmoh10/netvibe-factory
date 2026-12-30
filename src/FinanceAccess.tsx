@@ -1,6 +1,9 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import type {Scope} from "./access";
-import {chart,accounts,type staffStatement} from "./ledger";
+import type {staffStatement} from "./ledger";
+import {TrialPanel} from "./TrialPanel";
+import {verifyStatement} from "./trialBalance";
+import {monthEnd} from "./domain";
 import {activePermission,type AccessChange} from "./financeConfirmation";
 import {request,type Session} from "./session";
 
@@ -60,7 +63,11 @@ export function FinanceAccess({site,user,t,w,money,today,blocked,changeAccess}:{
     setTeam(data.team);
    }else{
     const data=await request<Statement>(user,path+"?finance="+encodeURIComponent(month),undefined,site.role);
-    if(current===generation.current)setReport(data);
+    if(current!==generation.current)return;
+    const last=monthEnd(month+"-01");
+    if(data.from!==month+"-01"||data.to!==(last<today?last:today))throw Error("period");
+    verifyStatement(data);
+    setReport(data);
    }
   }catch{if(current===generation.current)fail(true);}
   finally{wait(false);}
@@ -78,6 +85,16 @@ export function FinanceAccess({site,user,t,w,money,today,blocked,changeAccess}:{
  {report&&<>
  <p>{report.from} – {report.to}</p>
  <strong>{t("Profit or loss","ትርፍ ወይም ኪሳራ")} · {money(report.result)}</strong>
+ <details><summary>{t("Profit and loss","ትርፍና ኪሳራ")}</summary>
+ <div>{t("Net sales","የተጣራ ሽያጭ")} · {money(report.trial.revenue.credit)}</div>
+ <div>{t("Cost of sales","የተሸጠ ምርት ወጪ")} · {money(report.trial.cost.debit)}</div>
+ <strong>{t("Gross profit","ጠቅላላ ትርፍ")} · {money(report.gross)}</strong>
+ <div>{t("Salary expense","የደመወዝ ወጪ")} · {money(report.trial.salary.debit)}</div>
+ <div>{t("Other expenses","ሌሎች ወጪዎች")} · {money(report.trial.expense.debit)}</div>
+ <div>{t("Depreciation","የዋጋ ቅናሽ")} · {money(report.trial.depreciation.debit)}</div>
+ <div>{t("Equipment gain or loss","የመሣሪያ ማስወገጃ ትርፍ ወይም ኪሳራ")} · {money(report.trial.disposal.credit-report.trial.disposal.debit)}</div>
+ <strong>{t("Profit or loss","ትርፍ ወይም ኪሳራ")} · {money(report.result)}</strong>
+ </details>
  <p>{t("Assets","ንብረት")} · {money(report.assets)}<br/>{t("Liabilities","ዕዳ")} · {money(report.liabilities)}<br/>{t("Equity","የባለቤት ድርሻ")} · {money(report.equity)}</p>
  <p>{t("Cash received","የገባ ገንዘብ")} · {money(report.flow.incoming)}<br/>{t("Paid","የተከፈለ")} · {money(report.flow.outgoing)}</p>
  {Number.isSafeInteger(report.netCash)&&<details>
@@ -88,8 +105,6 @@ export function FinanceAccess({site,user,t,w,money,today,blocked,changeAccess}:{
  {t("Financing","ፋይናንስ")} · {money(report.financing)}</p>
  <strong>{t("Closing cash, bank and mobile","መዝጊያ ጥሬ ገንዘብ፣ ባንክና ሞባይል")} · {money(report.flow.closing)}</strong>
  </details>}
- <details><summary>{t("Trial balance","የሙከራ ሚዛን")}</summary>
- {accounts.map(a=><article key={a}>{report.codes[a]} · {t(chart[a][0],chart[a][1])}<br/>{t("Debit","ዴቢት")} {money(report.trial[a].debit)} · {t("Credit","ክሬዲት")} {money(report.trial[a].credit)}</article>)}
- </details></>}
+ <TrialPanel trial={report.trial} codes={report.codes} t={t} money={money}/></>}
  </details>
 }

@@ -1,3 +1,4 @@
+import {TrialPanel} from "./TrialPanel";
 import {compareStock} from "./stockCount";
 import {nextClose} from "./closing";
 import type {Account} from "./chart";
@@ -270,12 +271,7 @@ export function MillLedger({site,events,lots,today,t,w,money,closeMonth,saveCode
  {activity.length>lineLimit&&<button type="button" onClick={()=>moreLines(lineLimit+15)}>{t("Show earlier entries","የቀድሞ መዝገቦችን አሳይ")}</button>}
  </>}
  </details>
- <details><summary>{t("Trial balance","የሙከራ ሚዛን")}</summary>
- <p>{dr} {money(report.debits)} · {cr} {money(report.credits)}</p>
- {accounts.map(a=>{const row=report.trial[a];return <article key={a}><strong>{label(a)}</strong>
- <div>{t("Opening","መነሻ")} · {amount(row.opening)}</div>
- <div>{dr} {money(row.debit)} · {cr} {money(row.credit)}</div>
- <div>{t("Closing","መዝጊያ")} · {amount(row.closing)}</div></article>})}</details>
+ <TrialPanel key={"trial-"+prefix} trial={report.trial} codes={report.codes} t={t} money={money}/>
  <details><summary>{t("Journal","የዕለት መዝገብ")} · {report.rows.length}</summary>
  {report.rows.slice(-limit).reverse().map(r=><article key={r.id+r.date+r.debit+r.credit}>
  <strong>{r.date} · {w(r.action)} · #{r.id.slice(0,8)}</strong>

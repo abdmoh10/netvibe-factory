@@ -38,6 +38,14 @@ module.exports = async function checkClose(context,url){
    const summary=name=>page.locator("summary").filter({hasText:name});
    await summary(lang?"ዋና መዝገብ":"General ledger").click();
    await page.getByRole("button",{name:lang?/ቀጥሎ የሚዘጋው/:/Next month to close/}).click();
+   const trial=summary(lang?"የሙከራ ሚዛን":"Trial balance");
+   await trial.click();
+   const panel=trial.locator("..");
+   await panel.getByText(lang?"መዝጊያ ሂሳቦች":"Closing balances").waitFor();
+   await panel.getByLabel(lang?"ጥቅም ላይ ያልዋሉ ሂሳቦችን አካትት":"Include unused accounts").check();
+   await panel.getByText(/1510 · /).waitFor();
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   await trial.click();
    const rates=summary(lang?"ሽያጭ በተጨማሪ እሴት ታክስ መጠን":"Sales by VAT rate");
    await rates.click();
    await summary(lang?"እያንዳንዱን ሽያጭ ያረጋግጡ":"Check individual sales").click();

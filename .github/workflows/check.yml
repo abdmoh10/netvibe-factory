@@ -10,7 +10,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: npm ci
+      - run: npm ci --no-audit
+      - name: Report high and critical dependencies by install scope
+        run: node checks/dependencyReport.cjs
       - run: npm run lint && npm run typecheck && npm test && npm run build
       - run: npm run test:snapshot
       - name: Check Factory Android debug package without publishing
@@ -45,6 +47,10 @@ jobs:
           node-version: 24
       - run: npm ci
       - run: npm run build
+        env:
+          VITE_FIREBASE_PROJECT_ID: netvibefactory-staging
+          VITE_FIREBASE_API_KEY: synthetic
+          VITE_FIREBASE_APP_ID: '1:123:web:abc'
       - run: CHROME_BIN="$(command -v google-chrome)" node checks/offline.cjs --mill
       - run: node node_modules/playwright-core/cli.js install --with-deps webkit
       - run: node checks/offline.cjs --mill --webkit
