@@ -39,6 +39,13 @@ async function brand() {
 			const size = Math.round(Math.min(width, height) * scale);
 			if (!Number.isSafeInteger(size) || size < 1 || width > 4096 || height > 4096)
 				throw Error("Unexpected Android image dimensions");
+			// Keep full-size launcher pixels, including alpha, identical to the web icon.
+			if (scale === 1) {
+				if (width !== height) throw Error("Expected square launcher");
+				await sharp("web/factory-512.png").resize(width, height).ensureAlpha().png().toFile(dest);
+				rendered++;
+				continue;
+			}
 			if (!icons.has(size))
 				icons.set(size, await sharp("web/factory-512.png").resize(size, size).png().toBuffer());
 			const icon = icons.get(size);
