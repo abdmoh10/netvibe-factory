@@ -1,5 +1,7 @@
 # Offline delivery plan
 
+The mill browser drill now reuses the sale form for two buyers after a failed storage write. Four 2 kg bags leave 2 kg from 10 kg. Check 50/20/30 and 65/40/25 ETB for total, paid and due. Verify the first receipt after reopening and the second after the Chromium shell update, including print copies and locking. WebKit covers reopening separately. Physical and authenticated acceptance remain open.
+
 Mill retries now compare all queued IDs after token refresh, including before retry inspection. Replacing a different sale in another tab stops the stale request even if the count stays constant. Refresh and retry from the current queue. Previously sent writes may still arrive. The queue copies payment details and reservation IDs before encryption. Verify two-tab reconnect on signed-in staging and installed devices.
 
 The anonymous production health check now recomputes the offline shell ID and checks startup dependencies and the 100,000-byte gzip limit using the same downloaded assets. PR #110 verified staging base 6a5ccf04572c at 97,887 bytes on 31 December. Production coverage is synthetic until release. Keep the dedicated Worker private pending signed-in, device, recovery, schema and rollback evidence.
