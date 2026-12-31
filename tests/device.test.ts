@@ -214,6 +214,25 @@ test("offline mill balances, holds and revoked sync retain pending records", asy
 	await checkEnrollment("other", []);
 	await checkEnrollment(user.uid, [site]);
 	assert.equal((await localShift(password)).count(), 2);
+	// Another tab suspends the device while the second write obtains its token.
+	// The first command was accepted. Retrying must reuse its original ID.
+	const send = globalThis.fetch;
+	const posted: string[] = [];
+	globalThis.fetch = async (url, init) => {
+		if (init?.method === "POST") posted.push(JSON.parse(String(init.body)).id);
+		return send(url, init);
+	};
+	const interrupted = {
+		...user,
+		token: async () => {
+			if (posted.length === 1) await checkEnrollment(user.uid, []);
+			return user.token();
+		},
+	};
+	await assert.rejects(reconcile(interrupted, site, password), /deviceChanged/);
+	assert.equal(posted.length, 1);
+	assert(await needsDeviceSync(user.uid, site));
+	await assert.rejects(localShift(password), /denied/);
 	revoked = true;
 	await assert.rejects(reconcile(user, site, password), /denied/);
 	await assert.rejects(localShift(password), /denied/);
@@ -222,6 +241,13 @@ test("offline mill balances, holds and revoked sync retain pending records", asy
 	revoked = false;
 	const synced = await reconcile(user, site, password);
 	assert.deepEqual(synced?.lots, sheet.lots);
+	assert.equal(posted.length, 3);
+	assert.equal(posted[0], posted[1]);
+	assert.notEqual(posted[1], posted[2]);
+	const ledger = await db.request(path, { headers: { Authorization: "owner" } });
+	const { events } = await ledger.json() as { events: { id: string }[] };
+	for (const id of new Set(posted))
+		assert.equal(events.filter(event => event.id === id).length, 1);
 	assert.equal(await needsDeviceSync(user.uid, site), false);
 	await checkEnrollment(user.uid, [{ ...site, role: "store" }]);
 	await assert.rejects(localShift(password), /denied/);
