@@ -290,14 +290,25 @@ export async function reconcile(
 		return;
 	}
 	try {
-		const initial = await fresh(user, site);
+		// A token refresh can outlive this copy. Recheck the revision after
+		// authentication for each request. Never hold IndexedDB over the network.
+		const current: Session = {
+			...user,
+			token: async () => {
+				const token = await user.token();
+				if ((await db.slot.get(id))?.rev !== locked.rev)
+					throw Error("deviceChanged");
+				return token;
+			},
+		};
+		const initial = await fresh(current, site);
 		let reviews = 0;
 		const accepted:string[]=[];
   const sync=millSync(site);
 		for (const { id, command, time } of data.pending) {
 			if (!deviceActions.includes(command.action)) throw Error("denied");
 			const response = await request<{ review?: boolean }>(
-				user,
+				current,
 				sync.path(path(site),command.action),
 				{
 					id,
@@ -308,7 +319,7 @@ export async function reconcile(
 			if (sync.acknowledge(response,id,command.action)) reviews++;
 			else if(command.action==="sell"||command.action==="transfer")accepted.push(id);
 		}
-		const replacement = data.pending.length ? await fresh(user, site, accepted,sync) : initial;
+		const replacement = data.pending.length ? await fresh(current, site, accepted,sync) : initial;
 		await write(replacement, key, locked.salt, locked.rev);
 		return { ...replacement.sheet, reviews };
 	} catch (e) {

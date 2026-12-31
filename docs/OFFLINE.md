@@ -1,5 +1,7 @@
 # Offline delivery plan
 
+Encrypted offline reconciliation checks the device revision after each token refresh. A change in another tab stops subsequent requests. Already sent records can still reach the server. Reopen the current copy and retry with the same account and branch. Synthetic mill coverage suspends the copy between production and sale, then checks each ID posts once in the journal. Physical reconnect acceptance remains open.
+
 Three CI runners stopped after Capacitor sync before confirming Android assets. Android artwork generation now limits Sharp to one thread, reuses resized icons and logs completion. Asset checks still compare every byte but omit large binary diffs. The bounded assertion exposed a launcher pixel mismatch. Full-size square and round icons now preserve the resized Factory PNG including alpha. The splash and inset foreground keep their background. Physical installation and upgrade tests remain separate.
 
 Offline unlock clears the password on submit and ignores delayed verification failures from a previous shift. The mill browser drill checks a rejected unlock, the same pending receipt and print copy before and after reopening, and removal of both on lock. Check these on physical devices separately.
