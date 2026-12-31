@@ -11,6 +11,8 @@ import {
 	reconcile,
 	shift,
 } from "../src/device";
+import { ledger as financialReport } from "../src/ledger";
+import type { State } from "../src/domain";
 import { local } from "./local";
 
 test("offline restart, authorization, stale tabs, expiry and retry after lost acknowledgement", async (t) => {
@@ -147,15 +149,18 @@ test("offline mill balances, holds and revoked sync retain pending records", asy
 			: db.request(String(path), init);
 	const expiry = "2099-01-01";
 	const path = "/api/demo/mill";
+	const shop = crypto.randomUUID();
 	for (const command of [
 		{
 			action: "receive",
 			lot: "grain",
 			supplier: "farm",
 			qty: 50000,
-			cents: 50000,
+			cents: 47500,
+			paidCents: 30000,
 			expiry,
 		},
+		{ action: "destination", kind: "ownShop", name: "Outlet" },
 		{ action: "release", lot: "grain", record: "ok" },
 		{
 			action: "make",
@@ -172,7 +177,7 @@ test("offline mill balances, holds and revoked sync retain pending records", asy
 		const res = await db.request(path, {
 			method: "POST",
 			headers: { Authorization: "owner" },
-			body: JSON.stringify({ command, id: crypto.randomUUID() }),
+			body: JSON.stringify({ command, id: command.action === "destination" ? shop : crypto.randomUUID() }),
 		});
 		assert(res.ok);
 	}
@@ -196,24 +201,34 @@ test("offline mill balances, holds and revoked sync retain pending records", asy
 		packs: 2,
 		customer: "Market",
 		cents: 20000,
+		paidCents: 8000,
+		funds: "mobile" as const,
 	};
-	await localCopy.add(sale);
+	const saving = localCopy.add(sale);
+	sale.paidCents = 1000;
+	await saving;
+	sale.cents = 12345;
+	await localCopy.add({action:"transfer",lot:"first",qty:1000,customer:"Outlet",destinationId:shop});
 	await assert.rejects(localCopy.add(sale), /stock/);
 	await assert.rejects(localCopy.add({ ...sale, lot: "second" }), /stock/);
 
 	const reopened = await localShift(password);
-	assert.equal(reopened.count(), 2);
+	assert.equal(reopened.count(), 3);
+	const pending = reopened.pendingSales()[0].command;
+	assert(pending.action === "sell");
+	assert.equal(pending.cents,20000);
+	assert.equal(pending.paidCents,8000);
 	assert(await needsDeviceSync(user.uid, site));
 	assert(await needsDeviceSync("another-owner", site));
 	assert.equal(await needsDeviceSync(user.uid, {...site, tenant:"other"}), false);
 	assert.equal(await needsDeviceSync(user.uid, {...site, branch:"other"}), false);
 	const sheet = await reopened.read();
 	assert.equal(sheet.lots.find((l) => l.lot === "grain")?.qty, 20000);
-	assert.equal(sheet.lots.find((l) => l.lot === "first")?.qty, 2500);
+	assert.equal(sheet.lots.find((l) => l.lot === "first")?.qty, 1500);
 	assert.equal(sheet.lots.find((l) => l.lot === "second-B")?.status, "hold");
 	await checkEnrollment("other", []);
 	await checkEnrollment(user.uid, [site]);
-	assert.equal((await localShift(password)).count(), 2);
+	assert.equal((await localShift(password)).count(), 3);
 	// Another tab suspends the device while the second write obtains its token.
 	// The first command was accepted. Retrying must reuse its original ID.
 	const send = globalThis.fetch;
@@ -241,11 +256,23 @@ test("offline mill balances, holds and revoked sync retain pending records", asy
 	revoked = false;
 	const synced = await reconcile(user, site, password);
 	assert.deepEqual(synced?.lots, sheet.lots);
-	assert.equal(posted.length, 3);
+	assert.equal(posted.length, 4);
+	assert.equal(new Set(posted).size, 3);
 	assert.equal(posted[0], posted[1]);
 	assert.notEqual(posted[1], posted[2]);
 	const ledger = await db.request(path, { headers: { Authorization: "owner" } });
-	const { events } = await ledger.json() as { events: { id: string }[] };
+	const { events } = await ledger.json() as State;
+	// 47,500 purchase less 5,000 sold leaves 42,500 in three stock accounts.
+	const report = financialReport(site, events, new Date(Date.now()-86400000).toISOString().slice(0,10), new Date(Date.now()+86400000).toISOString().slice(0,10));
+	assert.equal(report.reconciled, true);
+	assert.equal(report.debits, report.credits);
+	const {wheat,goods,shop:outlet,revenue,cost,cash,mobile,receivable,payable} = report.trial;
+	assert.deepEqual([wheat.closing,goods.closing,outlet.closing],[19000,22500,1000]);
+	assert.deepEqual([revenue.credit,cost.debit,report.result],[20000,5000,15000]);
+	assert.deepEqual([cash.closing,mobile.closing,report.netCash],[-30000,8000,-22000]);
+	assert.deepEqual([receivable.closing,payable.closing],[12000,-17500]);
+	assert.equal(report.assets,32500);
+	assert.equal(report.assets,report.liabilities+report.earnings);
 	for (const id of new Set(posted))
 		assert.equal(events.filter(event => event.id === id).length, 1);
 	assert.equal(await needsDeviceSync(user.uid, site), false);
