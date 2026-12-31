@@ -133,3 +133,50 @@ test("mill tabs preserve reservations when another tab changes the queue during 
   await assert.rejects(a.checkRetry(check),/deviceChanged/);
  }finally{globalThis.fetch=original;}
 });
+
+test("mill reservations and payment values freeze before encryption", async () => {
+	const site: Scope = { tenant:"mill", branch:"freeze", role:"sales", industry:"mill" };
+	const q = queue({ uid:"operator", token:async () => "test", logout:async () => {} }, site);
+	const sale = { action:"sell" as const, lot:"first", qty:1000, customer:"Market",
+		cents:20000, paidCents:8000, funds:"mobile" as const };
+	const expected: string[] = [];
+	const saving = q.add(sale, expected);
+	expected.push("another");
+	sale.paidCents = 0;
+	const id = await saving;
+	const [saved] = await q.list();
+	assert.equal(saved.id,id);
+	assert.deepEqual(saved.command,{...sale,paidCents:8000});
+	const stale: string[] = [];
+	const rejected = q.add(sale,stale);
+	stale.push(id);
+	await assert.rejects(rejected,/deviceChanged/);
+	assert.equal((await q.list()).length,1);
+});
+
+test("mill replay and retry inspection stop on equal-size replacement during authentication", async t => {
+	const original = globalThis.fetch;
+	t.after(() => { globalThis.fetch = original; });
+	let requests = 0;
+	globalThis.fetch = async () => {
+		requests++;
+		throw Error("unexpected network request");
+	};
+	for (const branch of ["sync","inspect"]) {
+		const site: Scope = { tenant:"mill", branch, role:"sales", industry:"mill" };
+		const user = { uid:"operator", token:async () => "test", logout:async () => {} };
+		const other = queue(user,site);
+		const sale = { action:"sell" as const, lot:"first", qty:1000, customer:"Market", cents:100 };
+		const first = await other.add(sale);
+		const second = await other.add({...sale,customer:"Second"});
+		let replacement = "";
+		const q = queue({...user,token:async () => {
+			await other.discard(second);
+			replacement = await other.add({...sale,customer:"Replacement"});
+			return "test";
+		}},site);
+		await assert.rejects(branch === "sync" ? q.sync() : q.checkRetry(first), /deviceChanged/);
+		assert.deepEqual((await other.list()).map(row => row.id),[first,replacement]);
+		assert.equal(requests,0);
+	}
+});
