@@ -204,10 +204,29 @@ test("offline mill balances, holds and revoked sync retain pending records", asy
 		paidCents: 8000,
 		funds: "mobile" as const,
 	};
+	// Mutating a rendered view must never lift a hold, inflate stock or
+	// erase the shop and pack settings used by the next encrypted write.
+	const view = await localCopy.read();
+	const firstLot = view.lots.find(l => l.lot === "first");
+	const heldLot = view.lots.find(l => l.lot === "second");
+	assert(firstLot && heldLot);
+	firstLot.qty = 90000;
+	heldLot.status = firstLot.status;
+	view.packOptions?.splice(0);
+	view.destinations?.splice(0);
+	const freshView = await localCopy.read();
+	assert.equal(freshView.lots.find(l => l.lot === "first")?.qty, 7500);
+	assert.equal(freshView.lots.find(l => l.lot === "second")?.status, "hold");
+	assert(freshView.packOptions?.some(p => p.packName === "small"));
+	assert(freshView.destinations?.some(d => d.id === shop));
+	await assert.rejects(localCopy.add({ ...sale, lot: "second" }), /stock/);
 	const saving = localCopy.add(sale);
 	sale.paidCents = 1000;
 	await saving;
 	sale.cents = 12345;
+	const preview = localCopy.pendingSales()[0].command;
+	assert(preview.action === "sell");
+	preview.paidCents = 0;
 	await localCopy.add({action:"transfer",lot:"first",qty:1000,customer:"Outlet",destinationId:shop});
 	await assert.rejects(localCopy.add(sale), /stock/);
 	await assert.rejects(localCopy.add({ ...sale, lot: "second" }), /stock/);

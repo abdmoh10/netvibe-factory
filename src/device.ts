@@ -206,7 +206,7 @@ export async function localShift(password: string) {
 	if (locked.suspended) throw Error("denied");
 	checkTime(data);
 	let rev = locked.rev;
-	async function read() {
+	async function currentSheet() {
 		checkTime(data);
 		if ((await db.slot.get(id))?.rev !== rev) throw Error("deviceChanged");
 		checkTime(data);
@@ -216,13 +216,14 @@ export async function localShift(password: string) {
 		site: scopeOf(data.sheet),
 		expires: data.expires,
 		created: data.created,
-		read,
+		// Only UI reads need a detached copy. The write path already copies lots.
+		read: async () => structuredClone(await currentSheet()),
 		pendingSales: () => {
 			if (Date.now() < data.created || Date.now() >= data.expires) return [];
 			return data.sheet.industry === "mill"
 				? data.pending
 						.filter((e) => e.command.action === "sell" || e.command.action==="transfer")
-						.map((e) => ({ ...e, command: { ...e.command } }))
+						.map((e) => structuredClone(e))
 				: [];
 		},
 		count: () => data.pending.length,
@@ -231,7 +232,7 @@ export async function localShift(password: string) {
 			// an earlier pending record when the next encrypted snapshot is saved.
 			const command = structuredClone(input);
 			if (!deviceActions.includes(command.action)) throw Error("denied");
-			const base = await read();
+			const base = await currentSheet();
  // Pre-upgrade shifts lack a credit policy. Require renewal before taking credit.
  if(command.action==="sell" && command.destinationId && command.paidCents!==undefined &&
     command.paidCents<command.cents && base.destinations?.find(d=>d.id===command.destinationId)?.availableCents===undefined)

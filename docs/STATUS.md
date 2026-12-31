@@ -1,5 +1,7 @@
 # Development status · 31 December 2026
 
+Offline screens receive separate copies of stock and pending receipts. The synthetic mill test edits displayed quantities, holds, pack options, shop settings and payment amounts before saving and reopening. Physical device and signed-in staging checks remain open.
+
 Offline entries now copy the submitted command before the first asynchronous read. Reusing a form cannot change a prior sale in the next encrypted save. The synthetic reconnect drill includes partial mobile payment, own-shop transfer and a suspended retry. Verify the resulting journal, stock, balances and cash flow on signed-in staging and physical devices before release.
 
 Encrypted offline reconciliation checks the device revision after each token refresh. A change in another tab stops subsequent requests. Already sent records can still reach the server. Reopen the current copy and retry with the same account and branch. Synthetic mill coverage suspends the copy between production and sale, then checks each ID posts once in the journal. Physical reconnect acceptance remains open.
