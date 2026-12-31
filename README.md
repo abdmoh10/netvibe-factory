@@ -1,5 +1,9 @@
 # NetVibeFactory
 
+Three CI runners stopped after Capacitor sync before confirming Android assets. Android artwork generation now limits Sharp to one thread, reuses resized icons and logs completion. Asset checks still compare every byte but omit large binary diffs. The bounded assertion exposed a launcher pixel mismatch. Full-size square and round icons now preserve the resized Factory PNG including alpha. The splash and inset foreground keep their background. Physical installation and upgrade tests remain separate.
+
+Offline unlock clears the password on submit and ignores delayed verification failures from a previous shift. The mill browser drill checks a rejected unlock, the same pending receipt and print copy before and after reopening, and removal of both on lock. Check these on physical devices separately.
+
 From a clean trusted release checkout run `node --import tsx checks/verifySchema.ts "$FULL_CANDIDATE_SHA" 3<"$PRIVATE_D1_READ_TOKEN_FILE"` with an existing Factory D1 Read token file outside the repository. This optional alternative to console comparison sends only the generated schema query to the pinned production D1. Save the resulting commit, UTC time, account, database, match count and query digest privately. On failure use the manual comparison and keep publication blocked. Synthetic tests exercise SQLite and simulated responses. Live compatibility, backup and rollback still require evidence.
 
 The independent watchdog now compares every retained day against a single digest computed from the ciphertext used for each restore. Upgrade pull and watchdog together before the next UTC pull. Older receipts lack this digest and fail closed. Preserve them. Live independent retention and alert delivery still require verification.

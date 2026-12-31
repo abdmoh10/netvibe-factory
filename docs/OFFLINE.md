@@ -1,5 +1,9 @@
 # Offline delivery plan
 
+Three CI runners stopped after Capacitor sync before confirming Android assets. Android artwork generation now limits Sharp to one thread, reuses resized icons and logs completion. Asset checks still compare every byte but omit large binary diffs. The bounded assertion exposed a launcher pixel mismatch. Full-size square and round icons now preserve the resized Factory PNG including alpha. The splash and inset foreground keep their background. Physical installation and upgrade tests remain separate.
+
+Offline unlock clears the password on submit and ignores delayed verification failures from a previous shift. The mill browser drill checks a rejected unlock, the same pending receipt and print copy before and after reopening, and removal of both on lock. Check these on physical devices separately.
+
 After a successful mill retry, the home screen links to confirmed receipts and internal transfer notes from that batch. Staff see only their own entries still in the latest twenty dispatches. Dismissing the links leaves history intact. Synthetic tests cover scope and partial payments. Check a dropped acknowledgement on signed-in staging and physical devices before release.
 
 Mill reconnect checks pending entries before sending each retry and compares the ordered queue inside the transaction that clears it. If another tab changes the queue, reload the branch and retry remaining entries. Removing a local copy cannot cancel a request already sent. Synthetic tests simulate removal, a new sale during refresh and competing syncs. Confirm on physical devices separately.
