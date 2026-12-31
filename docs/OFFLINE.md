@@ -1,5 +1,7 @@
 # Offline delivery plan
 
+Pinned staging checks now recompute the shell identifier from the served service worker body and ordered assets, then apply the same 100,000-byte gzip sign-in limit as the build. They reuse the downloaded files and reject missing startup dependencies. The public banner for PR #108 matched 291e0cf3fe47. A full pinned probe and signed-in physical checks remain pending.
+
 Offline screens receive separate copies of stock and pending receipts. The synthetic mill test edits displayed quantities, holds, pack options, shop settings and payment amounts before saving and reopening. Physical device and signed-in staging checks remain open.
 
 Offline entries now copy the submitted command before the first asynchronous read. Reusing a form cannot change a prior sale in the next encrypted save. The synthetic reconnect drill includes partial mobile payment, own-shop transfer and a suspended retry. Verify the resulting journal, stock, balances and cash flow on signed-in staging and physical devices before release.
