@@ -282,16 +282,21 @@ async function run() {
 			assert.equal(await second.locator(".sale-slip, .print-sale, body.printing-sale").count(), 0);
 			assert.equal(await second.getByText(/Private-rolls/).count(), 0);
 		};
-		const receiptText = async () => {
+		const receiptText = async (later = false) => {
 			const slip = second.locator("#root .sale-slip");
 			await slip.getByText(/unconfirmed sale/).waitFor();
 			const content = await slip.textContent();
-			for (const value of ["Market", "Private-rolls", "2 × Bag", "Total · 50.00", "Paid at sale · 20.00", "Balance at sale · 30.00", "Internal copy only"])
+			for (const value of [later ? "Valley" : "Market", "Private-rolls", "2 × Bag",
+				later ? "Total · 65.00" : "Total · 50.00",
+				later ? "Paid at sale · 40.00" : "Paid at sale · 20.00",
+				later ? "Balance at sale · 25.00" : "Balance at sale · 30.00", "Internal copy only"])
 				assert(content.includes(value), "Missing receipt detail: " + value);
+			assert(!content.includes(later ? "Market" : "Valley"));
 			assert.equal(await second.locator(".print-sale .sale-slip").textContent(), content);
 			return content;
 		};
-		let savedReceipt;
+		let savedReceipt, laterReceipt;
+		const pendingCount = mill ? /Pending sync · 2/ : /Pending sync · 1/;
 		await openCopy();
 		await click("Record sale");
 		for (const name of ["Home", "Back"]) {
@@ -341,8 +346,20 @@ async function run() {
 		await second.waitForFunction(
 			() => document.querySelector('input[name="customer"]')?.value === "",
 		);
+		if (mill) {
+			// Reuse the form before locking. A second payment must never edit the first.
+			await fill("customer", "Valley");
+			await second.getByLabel("Sell by").selectOption("Bag");
+			await fill("packs", "2");
+			await fill("cents", "65");
+			await second.getByRole("combobox", { name: "Payment", exact: true }).selectOption("partial");
+			await fill("paidCents", "40");
+			await click("Save & Add Another");
+			laterReceipt = await receiptText(true);
+			await click("Next sale");
+		}
 		await click("Home");
-		await second.getByText(/Pending sync · 1/).waitFor();
+		await second.getByText(pendingCount).waitFor();
 		if (useWebKit && !persistent) {
 			await second.close();
 		} else {
@@ -366,13 +383,14 @@ async function run() {
 		}
 		await openCopy();
 		await second
-			.getByText(mill ? /6 kg/ : /6 pieces/)
+			.getByText(mill ? /2 kg/ : /6 pieces/)
 			.filter({ visible: true })
 			.first()
 			.waitFor();
-		await second.getByText(/Pending sync · 1/).waitFor();
+		await second.getByText(pendingCount).waitFor();
 		if (mill) {
 			await second.getByText(/Sales awaiting sync/).click();
+			await second.getByRole("button", { name: /Valley/ }).waitFor();
 			await second.getByRole("button", { name: /Market/ }).click();
 			await second
 				.locator("#root .sale-slip")
@@ -402,7 +420,7 @@ async function run() {
 		assert.equal(await second.getByText(/Private-rolls/).count(), 0);
 		await fill("unlock", "test only password");
 		await click("Unlock branch");
-		await second.getByText(/Pending sync · 1/).waitFor();
+		await second.getByText(pendingCount).waitFor();
 		await click("Lock and return to sign-in");
 		assert.equal(await second.getByText(/Private-rolls/).count(), 0);
 		if (useWebKit) {
@@ -456,12 +474,21 @@ async function run() {
 		if (!useWebKit) await second.getByText(/Reconnect to sign in/).waitFor();
 		assert.equal(await second.getByText(/Private-rolls/).count(), 0);
 		await openCopy();
-		await second.getByText(/Pending sync · 1/).waitFor();
+		await second.getByText(pendingCount).waitFor();
 		await second
-			.getByText(mill ? /6 kg/ : /6 pieces/)
+			.getByText(mill ? /2 kg/ : /6 pieces/)
 			.filter({ visible: true })
 			.first()
 			.waitFor();
+		if (mill) {
+			await second.getByText(/Sales awaiting sync/).click();
+			await second.getByRole("button", { name: /Market/ }).waitFor();
+			await second.getByRole("button", { name: /Valley/ }).click();
+			assert.equal(await receiptText(true), laterReceipt);
+			await second.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+			await second.locator('input[name="unlock"]').waitFor();
+			await assertLocked();
+		}
 		console.log(
 			"Rejected mixed install and retained queued sale across shell upgrade",
 		);
