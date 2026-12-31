@@ -46,14 +46,12 @@ function verifyAssets(read) {
 		"factory-512.png",
 		"factory.webmanifest",
 	]) {
-		assert.deepEqual(
-			read("public/" + file),
-			readFileSync(join(root, "web", file)),
-			file,
-		);
+		assert(read("public/" + file).equals(readFileSync(join(root, "web", file))),
+			"Android bundle mismatch: " + file);
 	}
 }
 async function verifyProject() {
+	console.log("Checking Android project assets");
 	verifyAssets((name) => readFileSync(join(generated, "assets", name)));
 	assert.match(
 		readFileSync(join(generated, "AndroidManifest.xml"), "utf8"),
@@ -67,7 +65,8 @@ async function verifyProject() {
 		.ensureAlpha()
 		.raw()
 		.toBuffer();
-	assert.deepEqual(await sharp(icon).ensureAlpha().raw().toBuffer(), logo);
+	const actual = await sharp(icon).ensureAlpha().raw().toBuffer();
+	assert(actual.equals(logo), "Android launcher pixels differ from Factory logo");
 	console.log(
 		"Android app identity, local files, launcher branding and backup exclusion verified",
 	);
