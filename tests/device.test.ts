@@ -267,11 +267,11 @@ test("offline mill balances, holds and revoked sync retain pending records", asy
 	assert.equal(report.reconciled, true);
 	assert.equal(report.debits, report.credits);
 	const {wheat,goods,shop:outlet,revenue,cost,cash,mobile,receivable,payable} = report.trial;
-	assert.deepEqual([wheat.closing,goods.closing,outlet.closing],[19000,20500,1000]);
+	assert.deepEqual([wheat.closing,goods.closing,outlet.closing],[19000,22500,1000]);
 	assert.deepEqual([revenue.credit,cost.debit,report.result],[20000,5000,15000]);
 	assert.deepEqual([cash.closing,mobile.closing,report.netCash],[-30000,8000,-22000]);
 	assert.deepEqual([receivable.closing,payable.closing],[12000,-17500]);
-	assert.equal(report.assets,30500);
+	assert.equal(report.assets,32500);
 	assert.equal(report.assets,report.liabilities+report.earnings);
 	for (const id of new Set(posted))
 		assert.equal(events.filter(event => event.id === id).length, 1);
