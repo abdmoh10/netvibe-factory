@@ -278,6 +278,20 @@ async function run() {
 				.waitFor();
 			assert.equal(await second.getByText("Approve batch").count(), 0);
 		};
+		const assertLocked = async () => {
+			assert.equal(await second.locator(".sale-slip, .print-sale, body.printing-sale").count(), 0);
+			assert.equal(await second.getByText(/Private-rolls/).count(), 0);
+		};
+		const receiptText = async () => {
+			const slip = second.locator("#root .sale-slip");
+			await slip.getByText(/unconfirmed sale/).waitFor();
+			const content = await slip.textContent();
+			for (const value of ["Market", "Private-rolls", "2 × Bag", "Total · 50.00", "Paid at sale · 20.00", "Balance at sale · 30.00", "Internal copy only"])
+				assert(content.includes(value), "Missing receipt detail: " + value);
+			assert.equal(await second.locator(".print-sale .sale-slip").textContent(), content);
+			return content;
+		};
+		let savedReceipt;
 		await openCopy();
 		await click("Record sale");
 		for (const name of ["Home", "Back"]) {
@@ -320,7 +334,7 @@ async function run() {
 			await slip
 				.getByText(/Balance at sale · 30.00/)
 				.waitFor({ timeout: 5000 });
-			await slip.getByText(/unconfirmed sale/).waitFor();
+			savedReceipt = await receiptText();
 			await click("Next sale");
 		}
 
@@ -341,6 +355,15 @@ async function run() {
 		if (!useWebKit) assert(reopened.fromServiceWorker());
 		if (!useWebKit) await second.getByText(/Reconnect to sign in/).waitFor();
 		assert.equal(await second.getByText(/Private-rolls/).count(), 0);
+		if (mill) {
+			await click("Open offline");
+			await fill("unlock", "wrong synthetic password");
+			await click("Unlock branch");
+			await second.locator("form:has(input[name=unlock]) [role=alert]").filter({hasText:/\S/}).waitFor();
+			assert.equal(await second.locator("input[name=unlock]").inputValue(), "");
+			await assertLocked();
+			await click("Back to sign-in");
+		}
 		await openCopy();
 		await second
 			.getByText(mill ? /6 kg/ : /6 pieces/)
@@ -359,10 +382,12 @@ async function run() {
 				.locator("#root .sale-slip")
 				.getByText(/2 × Bag/)
 				.waitFor();
+			assert.equal(await receiptText(), savedReceipt);
 		}
 		await second.evaluate(() => window.dispatchEvent(new Event("pagehide")));
 		const password = second.locator('input[name="unlock"]');
 		await password.waitFor();
+		await assertLocked();
 		assert.equal(await second.getByText(/Private-rolls/).count(), 0);
 		await fill("unlock", "test only password");
 		// Leave during password derivation, before the asynchronous unlock can resolve.

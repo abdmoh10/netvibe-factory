@@ -51,7 +51,8 @@ export default function Offline({
 		}
 		const shiftEnd = shift.expires;
 		const verify = setInterval(() => {
-			shift.read().catch(() => set(undefined));
+			// A late failure from a previous session must not lock a new one.
+			shift.read().catch(() => set(current => current === shift ? undefined : current));
 		}, 30000);
 		reset();
 		window.addEventListener("pointerdown", reset);
@@ -79,12 +80,12 @@ export default function Offline({
 						const attempt = generation.current;
 						const form = e.currentTarget;
 						const pass = String(new FormData(form).get("unlock"));
+						form.reset();
 						wait(true);
 						say("");
 						try {
 							const unlocked = await localShift(pass);
 							if (attempt !== generation.current || document.hidden) return;
-							form.reset();
 							set(unlocked);
 						} catch (e) {
 							if (attempt !== generation.current) return;
@@ -107,6 +108,7 @@ export default function Offline({
 							type="password"
 							autoComplete="off"
 							name="unlock"
+							readOnly={busy}
 							required
 							minLength={12}
 						/>
