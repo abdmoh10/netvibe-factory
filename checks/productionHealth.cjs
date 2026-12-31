@@ -11,6 +11,7 @@ function releaseId(commit, bytes) {
 
 async function checkProduction(send, commit, approved) {
 	assert.match(approved,/^[0-9a-f]{64}$/, "Use the release ID recorded by the production build");
+	assert.match(commit, /^[0-9a-f]{40}$/, "Use the full reviewed main commit");
 	const observed = [];
 	await checkShell(async (path, init) => {
 		const response = await send(path, init);
@@ -24,7 +25,7 @@ async function checkProduction(send, commit, approved) {
 			assert.equal(response.headers.get("x-factory-shell"),null,"Staging API on production");
 		}
 		return response;
-	});
+	}, undefined, { production: true });
 	assert.deepEqual(observed,[approved,approved],"Missing or mixed production API release");
 	console.log("Anonymous API and shell match supplied release", approved);
 }
