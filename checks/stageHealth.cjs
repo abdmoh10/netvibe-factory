@@ -25,7 +25,8 @@ function verifyApiShell(observed,shell,required){
   "Staging API and web shell do not match or the API build identifier is missing");
  return true;
 }
-async function checkStage(send,expected) {
+async function checkStage(send, expected, { production = false } = {}) {
+ const verifyAssets = production || expected !== undefined;
  const observed=[];
  const revisions=new Set();
 	for (const path of ["/api", "/api/demo/mill"]) {
@@ -101,7 +102,7 @@ async function checkStage(send,expected) {
 			digests[path],
 			path,
 		);
-		if (expected !== undefined) {
+		if (verifyAssets) {
 			hash.update(path).update(bytes);
 			if (path === "/") html = bytes.toString("utf8");
 			else assets.set(path, bytes);
@@ -123,9 +124,9 @@ async function checkStage(send,expected) {
 		)
 			mill = true;
 	}
-	if (expected !== undefined) {
+	if (verifyAssets) {
 		assert.equal(match[1], "netvibe-factory-shell-" + hash.digest("hex").slice(0, 24),
-			"Staging shell ID differs from deployed worker and assets");
+			"Offline shell ID differs from deployed worker and assets");
 		require("./startup.cjs")(html, path => {
 			assert(assets.has(path), "Startup asset missing from offline shell");
 			return assets.get(path);

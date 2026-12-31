@@ -1,5 +1,7 @@
 # Offline delivery plan
 
+The anonymous production health check now recomputes the offline shell ID and checks startup dependencies and the 100,000-byte gzip limit using the same downloaded assets. PR #110 verified staging base 6a5ccf04572c at 97,887 bytes on 31 December. Production coverage is synthetic until release. Keep the dedicated Worker private pending signed-in, device, recovery, schema and rollback evidence.
+
 The staging-read job on client verification PRs targeting feat/factory-web now checks the deployed integration commit from the GitHub event. It fails on mismatched revisions instead of accepting an older banner. Record the tested base separately from any later merge. A public pass still requires separate signed-in and physical device acceptance.
 
 Pinned staging checks now recompute the shell identifier from the served service worker body and ordered assets, then apply the same 100,000-byte gzip sign-in limit as the build. They reuse the downloaded files and reject missing startup dependencies. The public banner for PR #108 matched 291e0cf3fe47. A full pinned probe and signed-in physical checks remain pending.

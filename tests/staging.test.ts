@@ -88,3 +88,43 @@ test("staging acceptance pins the deployed Factory base and rejects substitution
 			JSON.stringify({pull_request:{base:{...base,...change}}})));
 	}
 });
+
+test("production verifies the deployed offline shell and login dependencies without staging headers", async () => {
+	const { checkProduction, releaseId } = createRequire(import.meta.url)("../checks/productionHealth.cjs");
+	const commit = "c".repeat(40);
+	async function run(entry: string, changeWorker = false, mixedApi = false) {
+		const assets = {
+			"/": entry,
+			"/factory.webmanifest": '{"display":"standalone","start_url":"/"}',
+			"/factory-180.png": "180",
+			"/factory-192.png": "192",
+			"/factory-512.png": "512",
+			"/assets/Workspace-test.js": '["Sales awaiting sync"]',
+		};
+		const hash = createHash("sha256").update("// worker");
+		const digests: Record<string,string> = {};
+		for (const [path, body] of Object.entries(assets)) {
+			hash.update(path).update(body);
+			digests[path] = createHash("sha256").update(body).digest("base64");
+		}
+		const version = "netvibe-factory-shell-" + hash.digest("hex").slice(0,24);
+		let worker = `const version="${version}", files=${JSON.stringify(Object.keys(assets))},digests=${JSON.stringify(digests)};\n// worker`;
+		if (changeWorker) worker += " changed";
+		const approved = releaseId(commit, Buffer.from(worker));
+		const send = async (path: string, init?: RequestInit) => {
+			if (init?.method === "OPTIONS") return new Response(null, {status:204, headers:{
+				"access-control-allow-origin": new Headers(init.headers).get("origin") ?? "",
+				"access-control-allow-headers":"authorization,content-type,x-factory-role",
+			}});
+			if (path.startsWith("/api")) return Response.json({error:"signin"}, {status:401,
+				headers:{"cache-control":"no-store","x-factory-release":mixedApi && path === "/api/demo/mill" ? "0".repeat(64) : approved}});
+			return new Response(path === "/sw.js" ? worker : assets[path as keyof typeof assets]);
+		};
+		await checkProduction(send,commit,approved);
+	}
+	const entry = '<script src="/assets/Workspace-test.js"></script>';
+	await run(entry);
+	await assert.rejects(run(entry,true), /shell ID differs/);
+	await assert.rejects(run(entry,false,true), /mixed production API/);
+	await assert.rejects(run(entry + '<link href="/assets/missing.css">'), /Startup asset missing/);
+});
