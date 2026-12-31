@@ -147,6 +147,22 @@ export function queue<T>(session: Session, s: Scope) {
 			current.some((row,index) => row.id !== entries[index].id))
 			throw Error("deviceChanged");
 	}
+	// A refresh may outlive the displayed queue. Compare the complete set of
+	// immutable IDs after authentication, without fetching report attachments.
+	function guarded(entries: Pending[]): Session {
+		if (s.industry !== "mill") return session;
+		const expected = new Set(entries.map(row => row.id));
+		return {
+			...session,
+			token: async () => {
+				const token = await session.token();
+				const ids = await db.pending.where("key").equals(key).primaryKeys();
+				if (ids.length !== expected.size || ids.some(id => !expected.has(id)))
+					throw Error("deviceChanged");
+				return token;
+			},
+		};
+	}
 	const list = async () => {
 		const stored = await rows();
 		if (!stored.length) return [];
@@ -161,7 +177,9 @@ export function queue<T>(session: Session, s: Scope) {
 	return {
 		list,
 		read: () => request<T>(session, path, undefined, s.role),
-		async add(command: Command, expected?: string[]) {
+		async add(input: Command, reservation?: string[]) {
+			const command = structuredClone(input);
+			const expected = reservation?.slice();
 			return db.transaction("rw", db.pending, db.secrets, async () => {
 				const existing = await rows();
                 // Refuse a stale reservation if another tab changed this branch's queue.
@@ -186,22 +204,17 @@ export function queue<T>(session: Session, s: Scope) {
 		},
 		async sync() {
 			const entries = await list();
-   const sync=millSync(s);
+			const sync = millSync(s);
+			const current = guarded(entries);
 			for (const { id, command } of entries) {
-				if (s.industry === "mill") {
-					// Read only the indexed keys between requests, never all report bytes.
-					if (await db.pending.where("key").equals(key).count() !== entries.length ||
-						!(await db.pending.where(":id").equals(id).count()))
-						throw Error("deviceChanged");
-				}
 				const url =
 					command.action === "archive" && command.attachment
 						? `${path}?upload=report`
 						: path;
-				const response = await request(session, sync.path(url,command.action), { id, command }, s.role);
+				const response = await request(current, sync.path(url,command.action), { id, command }, s.role);
 				if (sync.acknowledge(response,id,command.action)) throw Error("retry");
 			}
-			const snapshot = await request<T>(session, sync.read(path), undefined, s.role);
+			const snapshot = await request<T>(current, sync.read(path), undefined, s.role);
    sync.verify(snapshot);
 			verifyMillDispatches(s,snapshot,entries.filter(({command:c})=>c.action==="sell"||c.action==="transfer").map(e=>e.id));
 			await db.transaction("rw", db.pending, async () => {
@@ -218,7 +231,7 @@ export function queue<T>(session: Session, s: Scope) {
    const {command}=entry;
    const url=path+"?inspect=retry"+(command.action==="archive"&&command.attachment?"&upload=report":"");
    const snapshot=await request<T&Scope&{lots:unknown;retryCheck?:{id:string;status:string}}>(
-    session,url,{checkId:id,command},s.role);
+    guarded(entries),url,{checkId:id,command},s.role);
    const receipt=snapshot?.retryCheck;
    if(!receipt||receipt.id!==id||snapshot.tenant!==s.tenant||snapshot.branch!==s.branch||
     snapshot.role!==s.role||snapshot.industry!==s.industry||!Array.isArray(snapshot.lots))throw Error("retry");
