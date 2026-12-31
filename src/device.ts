@@ -226,7 +226,10 @@ export async function localShift(password: string) {
 				: [];
 		},
 		count: () => data.pending.length,
-		async add(command: Command) {
+		async add(input: Command) {
+			// Detach nested inputs before any await. A reused form must never edit
+			// an earlier pending record when the next encrypted snapshot is saved.
+			const command = structuredClone(input);
 			if (!deviceActions.includes(command.action)) throw Error("denied");
 			const base = await read();
  // Pre-upgrade shifts lack a credit policy. Require renewal before taking credit.
