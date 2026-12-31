@@ -1,5 +1,7 @@
 # Development status · 31 December 2026
 
+Isolated mill recovery verifies running balances for each account at recorded closes and the snapshot date. Adjacent periods must carry forward every account, cash and equity, including December to January. Skipped months require separate review because intervening movements can change balances. Synthetic checks do not establish live independent retention or alert delivery.
+
 The mill browser drill now reuses the sale form for two buyers after a failed storage write. Four 2 kg bags leave 2 kg from 10 kg. Check 50/20/30 and 65/40/25 ETB for total, paid and due. Verify the first receipt after reopening and the second after the Chromium shell update, including print copies and locking. WebKit covers reopening separately. Physical and authenticated acceptance remain open.
 
 Mill retries now compare all queued IDs after token refresh, including before retry inspection. Replacing a different sale in another tab stops the stale request even if the count stays constant. Refresh and retry from the current queue. Previously sent writes may still arrive. The queue copies payment details and reservation IDs before encryption. Verify two-tab reconnect on signed-in staging and installed devices.
