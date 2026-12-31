@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import test from "node:test";
@@ -18,4 +19,56 @@ test("staging accepts only Factory branch and configured Firebase client", () =>
 		{ VITE_FIREBASE_API_KEY: "" },
 	])
 		assert.throws(() => verify({ ...valid, ...change }));
+});
+
+test("sign-in budget counts each linked asset once and rejects oversized builds", () => {
+	const startup = createRequire(import.meta.url)("../checks/startup.cjs");
+	const html = '<script src="/entry.js"></script><img src="/icon.png"><link href="/icon.png">';
+	const seen: string[] = [];
+	startup(html, (path: string) => {
+		seen.push(path);
+		return Buffer.from("small");
+	});
+	assert.deepEqual(seen, ["/entry.js", "/icon.png"]);
+	assert.throws(() => startup("<html/>", () => ""), /Missing entry/);
+	const large = Buffer.alloc(120000);
+	let seed = 12345;
+	for (let i = 0; i < large.length; i++) {
+		seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+		large[i] = seed >>> 24;
+	}
+	assert.throws(() => startup(html, () => large), /gzip budget/);
+});
+
+test("pinned mill probe detects a changed worker even with intact asset digests", async () => {
+	const check = createRequire(import.meta.url)("../checks/stageHealth.cjs");
+	const revision = "abcdef123456";
+	const assets = {
+		"/": '<script src="/assets/Workspace-test.js"></script>',
+		"/factory.webmanifest": '{"display":"standalone","start_url":"/"}',
+		"/factory-180.png": "180",
+		"/factory-192.png": "192",
+		"/factory-512.png": "512",
+		"/assets/Workspace-test.js": '["Testing only. Use sample data.","Build","abcdef123456","Sales awaiting sync"]',
+	};
+	const hash = createHash("sha256").update("// worker");
+	const digests: Record<string,string> = {};
+	for (const [path, body] of Object.entries(assets)) {
+		hash.update(path).update(body);
+		digests[path] = createHash("sha256").update(body).digest("base64");
+	}
+	const version = "netvibe-factory-shell-" + hash.digest("hex").slice(0,24);
+	let worker = `const version="${version}", files=${JSON.stringify(Object.keys(assets))},digests=${JSON.stringify(digests)};\n// worker`;
+	const send = async (path: string, init?: RequestInit) => {
+		if (init?.method === "OPTIONS") return new Response(null, {status:204, headers:{
+			"access-control-allow-origin": new Headers(init.headers).get("origin") ?? "",
+			"access-control-allow-headers":"authorization,content-type,x-factory-role",
+		}});
+		if (path.startsWith("/api")) return Response.json({error:"signin"}, {status:401,
+			headers:{"cache-control":"no-store","x-factory-shell":version}});
+		return new Response(path === "/sw.js" ? worker : assets[path as keyof typeof assets]);
+	};
+	assert.equal(await check(send,revision),revision);
+	worker += " changed";
+	await assert.rejects(check(send,revision), /shell ID differs/);
 });

@@ -63,7 +63,11 @@ async function checkStage(send,expected) {
 	console.log("Anonymous API rejection and native preflight passed");
 	const sw = await send("/sw.js");
 	assert.equal(sw.status, 200, "service worker");
-	const header = (await sw.text()).split("\n", 1)[0];
+	const script = await sw.text();
+	const header = script.split("\n", 1)[0];
+	const hash = createHash("sha256").update(script.slice(header.length + 1));
+	const assets = new Map();
+	let html;
 	const match = header.match(
 		/^const version="(netvibe-factory-shell-[a-f0-9]{24})", files=(\[.*\]),digests=(\{.*\});$/,
 	);
@@ -97,6 +101,11 @@ async function checkStage(send,expected) {
 			digests[path],
 			path,
 		);
+		if (expected !== undefined) {
+			hash.update(path).update(bytes);
+			if (path === "/") html = bytes.toString("utf8");
+			else assets.set(path, bytes);
+		}
 		if(path.endsWith(".js")){
    const revision=stageRevision(bytes);
    if(revision)revisions.add(revision);
@@ -113,6 +122,14 @@ async function checkStage(send,expected) {
 			bytes.includes("Sales awaiting sync")
 		)
 			mill = true;
+	}
+	if (expected !== undefined) {
+		assert.equal(match[1], "netvibe-factory-shell-" + hash.digest("hex").slice(0, 24),
+			"Staging shell ID differs from deployed worker and assets");
+		require("./startup.cjs")(html, path => {
+			assert(assets.has(path), "Startup asset missing from offline shell");
+			return assets.get(path);
+		});
 	}
 	console.log("Public shell verified", match[1], files.length);
 	assert(workspace && mill, "Missing pending mill receipt screen on this build");
