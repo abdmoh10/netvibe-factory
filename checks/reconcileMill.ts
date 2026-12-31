@@ -1,12 +1,36 @@
+import {accounts, accountActivity} from "../src/ledger";
 import {businessDay, type State} from "../src/domain";
 import {reconcilePeriod} from "../src/reconcilePeriod";
+
+type Book = ReturnType<typeof reconcilePeriod>;
+
+// Compare adjacent periods only. A gap can contain legitimate unclosed activity.
+export function verifyCarry(previous: Book, current: Book) {
+ if (previous.flow.closing !== current.flow.opening ||
+     previous.closingEquity !== current.openingEquity ||
+     accounts.some(account => previous.trial[account].closing !== current.trial[account].opening))
+  throw Error("Mill recovery reconciliation failed");
+}
 
 // Only call after replaying a complete isolated branch. Never log private rows.
 export function reconcileMill(tenant:string,branch:string,state:State,asOf:string){
  const scope={tenant,branch,industry:"mill",role:"owner"} as const;
  const fail=():never=>{throw Error("Mill recovery reconciliation failed");};
+ let previous: {end:string; book:Book} | undefined;
  function checked(events:State["events"],end:string){
-  try{return reconcilePeriod(scope,{lots:state.lots,events},end);}
+  try{
+   const book = reconcilePeriod(scope,{lots:state.lots,events},end);
+   // Exercise the same running balances that owners can inspect after restore.
+   for (const account of accounts) accountActivity(book,account);
+   if (previous) {
+    const next = new Date(previous.end + "T00:00:00Z");
+    next.setUTCDate(next.getUTCDate()+1);
+    if (next.toISOString().slice(0,10) === end.slice(0,7)+"-01")
+     verifyCarry(previous.book,book);
+   }
+   previous = {end,book};
+   return book;
+  }
   catch{return fail();}
  }
  const shop=new Map<string,number>();

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {reconcileMill} from "../checks/reconcileMill";
+import {reconcilePeriod} from "../src/reconcilePeriod";
+import {accounts} from "../src/ledger";
+import {reconcileMill,verifyCarry} from "../checks/reconcileMill";
 import {demoMill,demoDay,demoSite} from "../src/demoMill";
 import {apply,type State} from "../src/domain";
 
@@ -36,4 +38,30 @@ test("recovery rejects a stale settlement even when debits and credits balance",
  assert(payment?.action==="settle");
  payment.before++;
  assert.throws(()=>verify(state),/reconciliation failed/);
+});
+
+test("isolated recovery checks each account across year end despite unchanged aggregate totals",async()=>{
+ const steps=await demoMill(false);
+ const state=steps[steps.length-1].snapshot;
+ const december=reconcilePeriod(demoSite,state,"2026-12-31");
+ const january=reconcilePeriod(demoSite,state,"2027-01-01");
+ verifyCarry(december,january);
+ const reject=()=>assert.throws(()=>verifyCarry(december,january),/reconciliation failed/);
+ for(const account of accounts){
+  january.trial[account].opening++;
+  reject();
+  january.trial[account].opening--;
+ }
+ january.trial.cash.opening++;
+ january.trial.mobile.opening--;
+ reject();
+ january.trial.cash.opening--;
+ january.trial.mobile.opening++;
+ january.flow.opening++;
+ reject();
+ january.flow.opening--;
+ january.openingEquity++;
+ reject();
+ january.openingEquity--;
+ verifyCarry(december,january);
 });
