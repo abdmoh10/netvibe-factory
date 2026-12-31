@@ -142,13 +142,29 @@ module.exports = checkStage;
 module.exports.verifyApiShell=verifyApiShell;
 module.exports.stageRevision=stageRevision;
 module.exports.verifyRevision=verifyRevision;
+// Staging follows the integration branch. The candidate PR itself is not deployed.
+function stagingTarget(args, env, read = require("node:fs").readFileSync) {
+	assert(args.length <= 1, "Expected at most one staging commit");
+	if (env.GITHUB_ACTIONS === "true" && env.GITHUB_EVENT_NAME === "pull_request" &&
+		env.GITHUB_BASE_REF === "feat/factory-web") {
+		const base = JSON.parse(read(env.GITHUB_EVENT_PATH, "utf8")).pull_request.base;
+		assert.equal(base.repo.full_name, "abdmoh10/netvibe-factory");
+		assert.equal(base.ref, "feat/factory-web");
+		assert.match(base.sha, /^[a-f0-9]{40}$/);
+		if (args.length) assert.equal(args[0], base.sha, "Cannot override staging base");
+		console.log("Expected deployed Factory base", base.sha);
+		return base.sha;
+	}
+	return args[0];
+}
+module.exports.stagingTarget = stagingTarget;
 if (require.main === module)
 	checkStage((path, init) =>
 		fetch(staging + path, {
 			...init,
 			redirect: "error",
 			signal: AbortSignal.timeout(15000),
-		}),process.argv[2],
+		}),stagingTarget(process.argv.slice(2), process.env),
 	).catch((error) => {
 		console.error(error.message);
 		process.exitCode = 1;

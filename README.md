@@ -1,5 +1,7 @@
 # NetVibeFactory
 
+The staging-read job on client verification PRs targeting feat/factory-web now checks the deployed integration commit from the GitHub event. It fails on mismatched revisions instead of accepting an older banner. Record the tested base separately from any later merge. A public pass still requires separate signed-in and physical device acceptance.
+
 Pinned staging checks now recompute the shell identifier from the served service worker body and ordered assets, then apply the same 100,000-byte gzip sign-in limit as the build. They reuse the downloaded files and reject missing startup dependencies. The public banner for PR #108 matched 291e0cf3fe47. A full pinned probe and signed-in physical checks remain pending.
 
 Offline screens receive separate copies of stock and pending receipts. The synthetic mill test edits displayed quantities, holds, pack options, shop settings and payment amounts before saving and reopening. Physical device and signed-in staging checks remain open.
