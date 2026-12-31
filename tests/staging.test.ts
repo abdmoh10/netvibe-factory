@@ -72,3 +72,19 @@ test("pinned mill probe detects a changed worker even with intact asset digests"
 	worker += " changed";
 	await assert.rejects(check(send,revision), /shell ID differs/);
 });
+
+test("staging acceptance pins the deployed Factory base and rejects substitutions", () => {
+	const { stagingTarget } = createRequire(import.meta.url)("../checks/stageHealth.cjs");
+	const env = { GITHUB_ACTIONS: "true", GITHUB_EVENT_NAME: "pull_request",
+		GITHUB_BASE_REF: "feat/factory-web", GITHUB_EVENT_PATH: "fixture" };
+	const base = { sha: "a".repeat(40), ref: env.GITHUB_BASE_REF,
+		repo: { full_name: "abdmoh10/netvibe-factory" } };
+	const read = () => JSON.stringify({pull_request:{base, head:{sha:"b".repeat(40)}}});
+	assert.equal(stagingTarget([], env, read), base.sha);
+	assert.equal(stagingTarget([base.sha.slice(0,12)], {}), base.sha.slice(0,12));
+	assert.throws(() => stagingTarget(["b".repeat(40)], env, read));
+	for (const change of [{sha:"abc"}, {ref:"other"}, {repo:{full_name:"other"}}]) {
+		assert.throws(() => stagingTarget([], env, () =>
+			JSON.stringify({pull_request:{base:{...base,...change}}})));
+	}
+});
