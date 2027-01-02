@@ -1,0 +1,7 @@
+{
+  "name":"netvibe-factory-staging",
+  "version":"0.1.0",
+  "private":true,
+  "dependencies":{"@capacitor/core":"8.7.2","@capacitor/android":"8.7.2"},
+  "devDependencies":{"@capacitor/cli":"8.7.2"}
+}

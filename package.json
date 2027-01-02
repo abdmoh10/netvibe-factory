@@ -1,0 +1,60 @@
+{
+  "name": "netvibe-factory",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "test": "node --import tsx --test tests/*.test.ts",
+    "build:production": "node checks/production.cjs && npm run build",
+    "build": "vite build && node checks/buildShell.cjs && node checks/startup.cjs && node checks/buildApi.cjs && esbuild src/snapshots/worker.ts --bundle --format=esm --platform=browser --conditions=workerd --outfile=dist-worker/snapshot.js && esbuild src/snapshots/monitor.ts --bundle --format=esm --platform=browser --outfile=dist-worker/monitor.js && esbuild src/snapshots/watchdog.ts --bundle --format=esm --platform=browser --outfile=dist-worker/watchdog.js && esbuild src/snapshots/d1Monitor.ts --bundle --format=esm --platform=browser --outfile=dist-worker/d1Monitor.js",
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome lint src tests checks vite.config.ts",
+    "test:browser": "node checks/browser.cjs",
+    "recover": "node --import tsx checks/recover.ts",
+    "recover:server": "node --import tsx checks/recoverServer.ts",
+    "test:worker": "node --import tsx checks/workerDrill.ts",
+    "test:snapshot": "node --import tsx checks/snapshotDrill.ts && npm run test:worker",
+    "test:offline": "node checks/offline.cjs",
+    "test:webkit": "node checks/offline.cjs --webkit && node checks/offline.cjs --webkit-profile"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "module",
+  "dependencies": {
+    "@firebase/app": "0.13.2",
+    "@firebase/auth": "1.10.8",
+    "dexie": "^4.4.7",
+    "hono": "^4.13.28",
+    "jose": "^6.3.1",
+    "papaparse": "^5.7.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.12",
+    "@cloudflare/workers-types": "^4.20260702.1",
+    "@types/jsdom": "^30.0.0",
+    "@types/node": "^24.19.5",
+    "@types/papaparse": "^5.5.3",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "esbuild": "^0.28.2",
+    "fake-indexeddb": "^6.2.9",
+    "jsdom": "^31.3.0",
+    "miniflare": "^4.20260730.0",
+    "playwright-core": "^1.58.2",
+    "sharp": "0.35.5",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.8"
+  },
+  "private": true,
+  "overrides": {
+    "miniflare": {
+      "sharp": "0.35.5",
+      "undici": "7.30.5",
+      "ws": "8.23.0"
+    }
+  }
+}
