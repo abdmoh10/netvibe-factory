@@ -58,6 +58,7 @@ test("storekeeper retries a delivery, owner makes bread and sells packs", async 
 	await click("Receive stock");
 	await new Promise((r) => setTimeout(r, 30));
 	assert(!document.body.textContent.includes("Record sale"));
+	assert(!document.body.textContent.includes("Bakery report"));
 	for (const [k, v] of Object.entries({
 		supplier: "Farm",
 		lot: "F2",
@@ -175,6 +176,58 @@ test("storekeeper retries a delivery, owner makes bread and sells packs", async 
 	window.confirm = () => true;
 	await click("Home");
 	await pause();
+	const bakeryReport = Array.from(document.querySelectorAll("summary")).find(
+		(s) => s.textContent === "Bakery report",
+	)?.parentElement;
+	assert(bakeryReport instanceof window.HTMLDetailsElement);
+	bakeryReport.querySelector("summary")?.click();
+	await pause();
+	assert.match(bakeryReport.textContent ?? "", /Estimated operating result · 34.00 ETB/);
+	assert.match(bakeryReport.textContent ?? "", /Material cost of products sold · 6.00 ETB/);
+	assert.match(bakeryReport.textContent ?? "", /Produced · 5 pieces/);
+	assert.match(bakeryReport.textContent ?? "", /Sold · 4 pieces/);
+	bakeryReport.querySelector("summary")?.click();
+	for (const command of [
+		{action:"receive",lot:"D1",supplier:"Sample dairy",qty:10000,cents:10000,expiry:"2099-01-01"},
+		{action:"release",lot:"D1",record:"Sample receipt check"},
+		{action:"make",lot:"D2",source:"D1",used:9000,qty:8000,expiry:"2099-01-01",record:"Sample process"},
+		{action:"release",lot:"D2",record:"Sample quality check"},
+		{action:"sell",lot:"D2",customer:"Sample shop",qty:4000,cents:8000},
+	]) {
+		assert.equal((await app.request("/api/demo/dairy", {
+			headers:{Authorization:"owner"},method:"POST",
+			body:JSON.stringify({id:crypto.randomUUID(),command}),
+		})).status, 200);
+	}
+	function workplace(name: string) {
+		const select = document.querySelector("select");
+		assert(select);
+		const option = Array.from(select.options).find(o => o.textContent?.includes(name));
+		assert(option);
+		select.value = option.value;
+		select.dispatchEvent(new window.Event("change", { bubbles: true }));
+	}
+	workplace("Dairy");
+	for (let i = 0; i < 100 && !document.body.textContent.includes("Dairy report"); i++) await pause();
+	const dairyReport = Array.from(document.querySelectorAll("summary")).find(
+		(s) => s.textContent === "Dairy report",
+	)?.parentElement;
+	assert(dairyReport instanceof window.HTMLDetailsElement);
+	assert(!document.body.textContent.includes("Bakery report"));
+	dairyReport.querySelector("summary")?.click();
+	await pause();
+	assert.match(dairyReport.textContent ?? "", /Estimated operating result · 35.00 ETB/);
+	assert.match(dairyReport.textContent ?? "", /Unaccounted input · 1 L/);
+	assert.match(dairyReport.textContent ?? "", /Produced · 8 L/);
+	await click("አማርኛ");
+	await pause();
+	assert.match(document.body.textContent, /የወተት ፋብሪካ ሪፖርት/);
+	assert.match(document.body.textContent, /ያልተቆጠረ ግብዓት · 1 ሊትር/);
+	await click("English");
+	await pause();
+	workplace("Bakery");
+	for (let i = 0; i < 100 && !document.body.textContent.includes("Bakery report"); i++) await pause();
+	assert(!document.body.textContent.includes("Dairy report"));
 	const stock = Array.from(document.querySelectorAll("summary")).find((s) =>
 		s.textContent?.startsWith("Stock · "),
 	)?.parentElement;

@@ -464,6 +464,10 @@ Run `npm run test:webkit` after installing the matching WebKit test browser and 
 
 The local Worker drill verifies routed offline files and rejects signed test identities with future issuance, invalid authentication times or authentication after issuance. A refreshed token may have an earlier sign-in time.
 
+### Bakery and dairy management reports (post-flour development)
+
+Online owners can open **Bakery report** or **Dairy report**, choose today, this Gregorian month or an inclusive date range, and view purchased and consumed ingredients, output, sales, material cost and recorded expenses. Material cost of goods sold is allocated by quantity, including earlier batches, without double-counting purchases. Net cash and estimated operating result are different. Bakery also shows waste records and coverage; dairy shows unaccounted milk volume. Pending, disputed and archived entries are excluded. This is a management estimate, not full accounting, tax profit or validation of food safety. Staff do not receive the report. The draft does not alter the flour release.
+
 ### Flour mill report
 
 Open the mill branch as its owner. Select **Flour mill report** and choose today, the current Gregorian month or an inclusive date range. Switch between kilograms and metric quintals (100 kg). Entries remain in their original units. Flour extraction is total flour produced divided by total wheat milled. The weight difference is wheat used less flour and bran produced. Investigate differences before treating them as losses.

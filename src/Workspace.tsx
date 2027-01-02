@@ -15,6 +15,7 @@ import { MillReceipts } from "./MillReceipts";
 import { MillBalances } from "./MillBalances";
 import { millStock } from "./millMetrics";
 import { MillReport } from "./MillReport";
+import { FoodReport } from "./FoodReport";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { grants, type Scope } from "./access";
 import { readAttachment } from "./attachment";
@@ -715,6 +716,9 @@ export function Workspace({
 							date={date}
 							money={money}
 						/>
+					)}
+					{site.industry !== "mill" && site.role === "owner" && !device && !action && view.events && (
+						<FoodReport key={JSON.stringify([site.tenant, site.branch])} industry={site.industry} events={view.events} today={view.today} t={t} w={w} date={date} money={money}/>
 					)}
 					{pendingMillSales.length > 0 && (
 						<MillReceipts
