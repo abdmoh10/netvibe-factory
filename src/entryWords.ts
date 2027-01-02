@@ -1,4 +1,12 @@
 export const entryWords:Record<string,[string,string]>={
+ ownerEmail:["Enter a valid owner email address, not a staff username.","ትክክለኛ የባለቤት ኢሜይል ያስገቡ።"],
+ ownerPassword:["Choose a password with at least 6 characters.","ቢያንስ 6 ፊደላት ያሉትን የይለፍ ቃል ይምረጡ።"],
+ ownerExists:["This email already has an account. Sign in or resend verification.","ይህ ኢሜይል መለያ አለው። ይግቡ ወይም ማረጋገጫውን ደግመው ይላኩ።"],
+ unverified:["Check your inbox or spam for the verification link. Then sign in.","የኢሜይል መልእክቶችዎን ወይም ስፓም ይፈትሹ። ካረጋገጡ በኋላ ይግቡ።"],
+ verificationDelivery:["Could not send verification. Wait a moment and resend using the same email and password.","ማረጋገጫ መላክ አልተቻለም። ቆይተው በተመሳሳይ ኢሜይልና የይለፍ ቃል ደግመው ይላኩ።"],
+ alreadyVerified:["Your email is verified. Tap Sign in.","ኢሜይልዎ ተረጋግጧል። ይግቡ።"],
+ authLimited:["Too many attempts. Wait before trying again.","ብዙ ሙከራዎች ተደርገዋል። ቆይተው ይሞክሩ።"],
+ registrationUnavailable:["Account creation is temporarily unavailable. Contact NetVibe support.","ለጊዜው መለያ መፍጠር አይቻልም። NetVibeን ያነጋግሩ።"],
 	verify: ["Verify your email, then sign in.", "ኢሜይልዎን ያረጋግጡና ይግቡ።"],
 	reviewer: ["Payment reviewer", "የክፍያ አረጋጋጭ"],
 	newowner: ["New owner", "አዲስ ባለቤት"],

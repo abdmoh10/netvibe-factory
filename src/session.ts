@@ -10,13 +10,15 @@ export async function login(
 	email: string,
 	password: string,
 	role: string,
-	register = false,
+	action: "signin" | "register" | "resend" = "signin",
 ): Promise<Session | null> {
 	if (import.meta.env.DEV)
 		return { uid: role, token: async () => role, logout: async () => {} };
 	email = email.trim().toLowerCase();
 	const staff = !email.includes("@");
-	if (email.endsWith(staffSuffix) || (staff && register)) throw Error("signin");
+	if (email.endsWith(staffSuffix)) throw Error("signin");
+	if (action !== "signin" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw Error("ownerEmail");
+	if (action === "register" && password.length < 6) throw Error("ownerPassword");
 	if (staff) email = staffAddress(email);
 	const { initializeApp, getApps } = await import("@firebase/app");
 	const {
@@ -37,7 +39,7 @@ export async function login(
 		});
 	const auth = getAuth(app);
 	await setPersistence(auth, browserSessionPersistence);
-	if (register) {
+	if (action === "register") {
 		const { user } = await createUserWithEmailAndPassword(
 			auth,
 			email,
@@ -45,12 +47,24 @@ export async function login(
 		);
 		try {
 			await sendEmailVerification(user);
+		} catch {
+			throw Error("verificationDelivery");
 		} finally {
 			await signOut(auth);
 		}
 		return null;
 	}
 	const { user } = await signInWithEmailAndPassword(auth, email, password);
+	if (!staff && (action === "resend" || !user.emailVerified)) {
+		try {
+			if (user.emailVerified) throw Error("alreadyVerified");
+			if (action !== "resend") throw Error("unverified");
+			try { await sendEmailVerification(user); } catch { throw Error("verificationDelivery"); }
+		} finally {
+			await signOut(auth);
+		}
+		return null;
+	}
 	return {
 		uid: user.uid,
 		staff,

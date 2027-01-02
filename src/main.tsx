@@ -7,6 +7,7 @@ import { Brand } from "./Brand";
 import { logo } from "./logo";
 import { login, request, type Session } from "./session";
 import {entryWords} from "./entryWords";
+import {entryError} from "./entryError";
 import "./style.css";
 
 type T = (en: string, am: string) => string;
@@ -222,14 +223,14 @@ function App() {
 							busy(true);
 							fail("");
 							const d = new FormData(e.currentTarget);
+                            const choice = (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value");
+                            const action = choice === "register" || choice === "resend" ? choice : "signin";
 							try {
 								const u = await login(
 									String(d.get("email")),
 									String(d.get("password")),
 									String(d.get("role")),
-									(e.nativeEvent as SubmitEvent).submitter?.getAttribute(
-										"value",
-									) === "register",
+									action,
 								);
 								if (!u) {
 									fail("verify");
@@ -251,10 +252,7 @@ function App() {
 								sign(u);
 								fail("");
 							} catch (reason) {
-        const code=reason instanceof Error?reason.message:"";
-        const network=reason instanceof TypeError||code.includes("auth/network-request-failed");
-        fail(["denied","workspaceUnavailable","sessionCleanup","retry"].includes(code)?code:
-         navigator.onLine===false||network?"retry":"signin");
+        fail(entryError(reason,action,navigator.onLine));
 							} finally {
 								busy(false);
 							}
@@ -357,6 +355,11 @@ function App() {
 								</details>
 							)}
 						<span role="alert">{w(error)}</span>
+                        {!import.meta.env.DEV && ["verify","unverified","verificationDelivery","ownerExists"].includes(error) && (
+                          <button type="submit" value="resend" disabled={loading || offline}>
+                            {t("Resend verification email", "የማረጋገጫ ኢሜይል ደግመው ይላኩ")}
+                          </button>
+                        )}
        {error==="workspaceUnavailable"&&<button type="button" disabled={loading}
         onClick={()=>window.location.reload()}>{t("Reload sign-in","መግቢያውን ያድሱ")}</button>}
 					</form>

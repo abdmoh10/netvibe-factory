@@ -66,7 +66,8 @@ test("owner creates a mill login without sending a password to Factory, clerk si
 						contents: `
  export const getApps=()=>[],getApp=()=>({options:{}}),initializeApp=(_,name)=>({name}),deleteApp=async()=>{},getAuth=()=>({}),setPersistence=async()=>{},initializeAuth=a=>a,browserSessionPersistence={},inMemoryPersistence={};
  let created=false;
- const identity=id=>({user:{uid:id,getIdToken:async()=>id+"-proof"}});
+ // Owner fixture is verified; staff deliberately has no verified email.
+ const identity=id=>({user:{uid:id,emailVerified:id==="owner",getIdToken:async()=>id+"-proof"}});
  export async function createUserWithEmailAndPassword(app,email,password){
  if(!app.name||email!=="desk22@staff.netvibefactory.invalid"||password!=="synthetic staff pass")throw Error();
  created=true;return identity("clerk");
