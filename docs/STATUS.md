@@ -1,4 +1,6 @@
-# Development status · 31 December 2026
+# Development status · 2 January 2027
+
+Post-flour draft only: Bakery and Dairy owners can open a bilingual period report with inputs received and used, products made and sold, total production material cost, allocated cost of sales, recorded expenses and an estimated operating result. Dairy volume differences and bakery waste coverage remain distinct from financial totals. Cost allocations replay in accepted journal order, and sales belong to their Ethiopian business dates. Archived and disputed entries do not enter the estimate. This is not full accounting or food-safety certification. Local TypeScript and lint passed (existing diagnostics remain). The 178-test suite passed except one mobile regression due to the missing system Chromium executable; that test passed on its single rerun with a compatible Chromium. Synthetic staging-configured startup bundle measured 97,840 compressed bytes (under 100,000). A rendered bakery-to-dairy branch switch checked allocated cost, estimate, volume difference, Amharic labels and role visibility. No schema, cloud, or mill release changes; signed-in staging and physical acceptance remain separate.
 
 Isolated mill recovery verifies running balances for each account at recorded closes and the snapshot date. Adjacent periods must carry forward every account, cash and equity, including December to January. Skipped months require separate review because intervening movements can change balances. Synthetic checks do not establish live independent retention or alert delivery.
 
